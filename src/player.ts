@@ -28377,6 +28377,10 @@ export class Player {
       if (this.kiteSwing.active) this.leaveKiteFlight();
       this.resetKite(level);
     }
+    const road = level.downhillRoad;
+    if (this.downhill && road?.ridesAt(this.pos.x,this.pos.z) && road.samePath(this.downhill.road))
+      this.downhill.rebind(road);
+    else if (this.downhill || road) this.syncDownhill(level,true);
     // A rising metal lid, a crate carried around a conveyor, and each
     // member of a grindable row belong to the replacement world too.
     const nextCrate = (old: Crate) => {

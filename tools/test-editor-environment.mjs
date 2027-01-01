@@ -27,12 +27,14 @@ new Function('exports', 'require', atmosphereCode)(atmosphereExports, name => {
   assert.equal(name, 'three'); return THREE;
 });
 const modules = { three: THREE, './levelAtmosphere': atmosphereExports, './audio': {}, './puffs': {}, './tuning': {TUNING:{camDist:6,camHeight:4,camPitch:23,camFov:50,camAirLift:.15}} };
-for (const file of ['buriedCharges', 'minefields', 'editorMinefields', 'editorCourseCamera', 'editorGoals', 'roadLight', 'boulderCameraRun', 'boulderChase', 'editorCoursePath', 'editorChase', 'kiteTow', 'kiteRoute', 'editorKite']) {
+for (const file of ['buriedCharges', 'minefields', 'editorMinefields', 'editorCourseCamera', 'editorGoals', 'roadLight', 'boulderCameraRun', 'boulderChase', 'editorCoursePath', 'editorChase', 'kiteTow', 'kiteRoute', 'editorKite', 'crateDimensions',
+    'downhill/course', 'downhill/traffic', 'downhill/road', 'editorDownhill']) {
   const compiled = ts.transpileModule(await readFile(new URL('../src/' + file + '.ts', import.meta.url), 'utf8'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const mod = modules['./' + file] = {};
   new Function('exports', 'require', compiled)(mod, name => {
+    if (file.startsWith('downhill/')) name = name.startsWith('../') ? name.slice(1) : './downhill/'+name.slice(2);
     assert.ok(name in modules, name);
     return modules[name];
   });
@@ -54,6 +56,14 @@ env = new EditorEnvironment({
   data: () => data,
   levelId: () => levelId,
   cameraFocus: () => [12, 3, -25],
+  road: () => data.downhill ? new modules['./downhill/road'].DownhillRoad(
+    data.components.filter(c=>c.t==='camnode').map(c=>({x:c.p[0],y:c.p[1],z:c.p[2]})),data.downhill) : null,
+  addRoad: fromSelection => {
+    const {downhillDraft,writeDownhill} = modules['./editorDownhill'];
+    writeDownhill(data,downhillDraft(data,fromSelection ? {fromSelection:true} : {halfWidth:5},
+      () => [[0,1,0],[0,0,-160]]));
+    commits();
+  },
   focus: point => assert.ok(point.every(Number.isFinite)),
   commit: commits,
   number(label, get, set) {
@@ -108,6 +118,61 @@ const choose = (label, value) => {
   field.value = value;
   field.listeners.change();
 };
+{
+  const original = clone(data);
+  const {validDownhill}=modules['./downhill/road'];
+  button('use selection for road');
+  assert.equal(data.components.filter(c=>c.t==='camnode').length,3);
+  edit('road half width (m)',6);
+  choose('road surface','dirt');
+  choose('earth colour','#a35926');
+  choose('allow manuals','on');
+  choose('fatal edges','on');
+  choose('frame launches','on');
+  choose('help on bends','on');
+  edit('help ends (m)',120);
+  edit('full help until (m)',30);
+  button('add golf cart');
+  edit('meet at (m)',80);
+  edit('cart speed (m/s)',10);
+  choose('cart direction','down');
+  choose('cart lane','custom');
+  edit('metres right',3);
+  button('add rockfall');
+  edit('meet at (m)',115);
+  choose('fall from','left');
+  button('add road cones');
+  edit('meet at (m)',130);
+  choose('close side','right');
+  edit('cone stretch (m)',23);
+  button('focus meeting');
+  assert.deepEqual(data.downhill.traffic,[
+    {kind:'cart',at:80,speed:10,way:'down',lane:3},
+    {kind:'stones',at:115,from:-1},
+    {kind:'cones',at:130,side:1,length:23}
+  ]);
+  assert.equal(data.downhill.earth,'#a35926');
+  assert.deepEqual(data.downhill.forgiving,[30,120]);
+  assert.ok(data.downhill.fatalEdges && data.downhill.frameLaunches && data.downhill.manuals);
+  button('add free skate area');
+  edit('area x',9);
+  edit('area depth',10);
+  assert.deepEqual(data.downhill.freeSkate,[[3,-30,15,-20]]);
+  assert.ok(validDownhill(data.downhill));
+  choose('traffic','0');
+  button('place on road here');
+  assert.equal(data.downhill.traffic[0].at,25);
+  choose('obstacle','cones');
+  assert.equal(data.downhill.traffic[0].kind,'cones');
+  button('remove obstacle');
+  button('remove free skate area');
+  button('remove downhill road');
+  assert.equal(data.downhill,undefined);
+  assert.equal(data.components.filter(c=>c.t==='camnode').length,3);
+  data=original;
+  env.sync();
+  console.log('PASS downhill lane creation, rules, cart lanes, cone stretches, rockfalls and free skate areas');
+}
 {
   const {validKiteRoute} = modules['./kiteRoute'];
   button('add kite route');

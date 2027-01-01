@@ -3,6 +3,8 @@ import { defaultStartWarpPad } from "./campaign";
 import { canCopyAsPark, courseGoal, goalHint, goalLabels, goalOptions, ordinaryCourse, setCourseGoal } from "./editorGoals";
 import { cameraNumbers, clampCamera, courseCameraSettings, editCourseCamera } from "./editorCourseCamera";
 import { EditorMinefields, type ProjectRows } from "./editorMinefields";
+import { EditorDownhill } from "./editorDownhill";
+import type { DownhillRoad } from "./downhill/road";
 import { EditorKite } from "./editorKite";
 import { EditorChase } from "./editorChase";
 import { ATMOSPHERE_NUMBERS, ATMOSPHERE_COLORS, SKY_PRESETS, atmosphereColorHex, resolveDataAtmosphere, usesNightworksAtmosphere, withPortableAtmosphere,
@@ -106,6 +108,8 @@ interface EnvironmentHooks {
   riderFeet?: () => Point | undefined;
   nearGround?: () => Point | undefined;
   copyAsPark?: () => void;
+  road?: () => DownhillRoad | null;
+  addRoad?: (fromSelection: boolean) => void;
   kiteFromSelection?: () => void;
   chaseFromSelection?: () => void;
 }
@@ -115,6 +119,7 @@ interface EnvironmentHooks {
 export class EditorEnvironment {
   readonly element = document.createElement("details");
   private mines = new EditorMinefields();
+  private downhill = new EditorDownhill();
   private kite = new EditorKite();
   private chase = new EditorChase();
   private sandIndex = 0;
@@ -135,7 +140,14 @@ export class EditorEnvironment {
   private structureKey(): string {
     const d = this.hooks.data();
     const goal = [courseGoal(d), ...goalOptions(d), canCopyAsPark(d), !!d.skatepark].join(",");
-    return `${goal}:${this.chase.structureKey(d)}:${this.kite.structureKey(d)}:${this.mines.structureKey(d)}:${!!d.cameraRig}:${d.cameraAirLift !== undefined}:${!!d.trampolineCamera}:${!!d.verticalLoop}:${!!d.verticalLoop?.twist}:${!!d.lostBoard}:${!!this.hooks.riderFeet?.()}:${canUseArrivalPad(d)}:${!!d.fallRecoveryDrop}:${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
+    return [
+      goal, this.chase.structureKey(d), this.kite.structureKey(d), this.downhill.structureKey(d), this.mines.structureKey(d),
+      !!d.cameraRig, d.cameraAirLift !== undefined, !!d.trampolineCamera, !!d.verticalLoop, !!d.verticalLoop?.twist,
+      !!d.lostBoard, !!this.hooks.riderFeet?.(), canUseArrivalPad(d), !!d.fallRecoveryDrop,
+      d.components.some(c => c.t === "worldmap"), !!d.ocean, d.ocean?.shore?.length ?? 0,
+      d.unitySand?.length ?? 0, d.shoreFoam?.length ?? 0, !!d.atmosphere, d.atmosphere?.fallbackSunColor === null,
+      d.sky ?? "", !!d.jungleAtmosphere
+    ].join(":");
   }
 
   sync(): void {
@@ -151,11 +163,30 @@ export class EditorEnvironment {
     this.headings.clear();
     this.choices = [];
     const summary = document.createElement("summary");
-    summary.textContent = `Environment · ${d.ocean ? 1 : 0} ocean · ${d.unitySand?.length ?? 0} sand · ${d.shoreFoam?.length ?? 0} foam`;
+    summary.textContent = "Traversal, hazards & environment";
+    if (d.ocean || d.unitySand?.length || d.shoreFoam?.length)
+      summary.textContent += ` · ${d.ocean ? 1 : 0} ocean · ${d.unitySand?.length ?? 0} sand · ${d.shoreFoam?.length ?? 0} foam`;
     this.element.append(summary);
+    const jump = document.createElement("select");
+    jump.className = "ed-select ed-jump";
+    jump.setAttribute("aria-label","Jump to course settings");
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Jump to section…";
+    jump.append(placeholder);
+    jump.addEventListener("change", () => {
+      if (jump.value) this.reveal(jump.value);
+      jump.value = "";
+      jump.blur();
+    });
+    this.element.append(jump);
     const heading = (text: string): void => {
       const h = document.createElement("div"); h.className = "ed-sect"; h.textContent = text;
       this.headings.set(text, h);
+      const link = document.createElement("option");
+      link.value = text;
+      link.textContent = text[0] + text.slice(1).toLowerCase();
+      jump.append(link);
       this.element.append(h);
     };
     const button = (text: string, action: () => void): void => {
@@ -322,7 +353,21 @@ export class EditorEnvironment {
       button("remove board pickup", () => change(() => { delete data().lostBoard; }));
     }
 
+    const colorRow = (name: string, get: () => string, set: (value: string) => void) => {
+      const row = document.createElement("label"); row.className = "ed-row";
+      const label = document.createElement("span"); label.textContent = name;
+      const input = document.createElement("input"); input.type = "color";
+      input.setAttribute("aria-label",name);
+      input.value = get(); this.choices.push({element:input, get});
+      input.addEventListener("change", () => {
+        if (/^#[0-9a-fA-F]{6}$/.test(input.value) && input.value.toLowerCase() !== get())
+          change(() => set(input.value));
+        else input.value = get();
+      });
+      row.append(label,input); this.element.append(row);
+    };
     const project: ProjectRows = {
+      color: colorRow,
       data, heading, button, change, num, list, choice, focus,
       at: () => this.hooks.nearGround?.() ?? cameraFocus(),
       note: text => {
@@ -334,6 +379,7 @@ export class EditorEnvironment {
     };
     this.chase.render(project, this.hooks.chaseFromSelection);
     this.kite.render(project, this.hooks.kiteFromSelection);
+    if (this.hooks.road && this.hooks.addRoad) this.downhill.render(project,this.hooks.road,this.hooks.addRoad);
     this.mines.render(project);
 
     heading("ATMOSPHERE");
@@ -350,20 +396,9 @@ export class EditorEnvironment {
       };
       choice("backdrop", ["sky", "painted sky", "fog"], () => resolved().backdrop, value => setAtmosphere("backdrop", value as CustomAtmosphereData["backdrop"]));
       choice("scene fog", ["on", "off"], () => resolved().fogEnabled ? "on" : "off", value => setAtmosphere("fogEnabled", value === "on"));
-      const color = (key: keyof typeof ATMOSPHERE_COLORS): void => {
-        const row = document.createElement("label"); row.className = "ed-row";
-        const label = document.createElement("span"); label.textContent = ATMOSPHERE_COLORS[key];
-        const input = document.createElement("input"); input.type = "color";
-        input.setAttribute("aria-label", ATMOSPHERE_COLORS[key]);
-        const get = () => atmosphereColorHex(resolved()[key] as AtmosphereColor);
-        input.value = get(); this.choices.push({ element: input, get });
-        input.addEventListener("change", () => {
-          if (/^#[0-9a-fA-F]{6}$/.test(input.value) && input.value.toLowerCase() !== get())
-            change(() => setAtmosphere(key, input.value));
-          else input.value = get();
-        });
-        row.append(label, input); this.element.append(row);
-      };
+      const color = (key: keyof typeof ATMOSPHERE_COLORS): void =>
+        colorRow(ATMOSPHERE_COLORS[key],() => atmosphereColorHex(resolved()[key] as AtmosphereColor),
+          value => setAtmosphere(key,value));
       const numeric = (key: keyof typeof ATMOSPHERE_NUMBERS): void => {
         const limits = ATMOSPHERE_NUMBERS[key];
         // Display round-off tails without changing the captured value. The

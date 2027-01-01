@@ -7152,6 +7152,8 @@ export class Level {
     if (!this.builtFromData || !previous.builtFromData) return decks;
     this.time = previous.time;
     this.posedAt = previous.posedAt;
+    if (this.roadTraffic && previous.roadTraffic)
+      this.roadTraffic.inheritPlaytestState(previous.roadTraffic);
     const sameTow = this.kiteRoute?.continues(previous.kiteRoute);
     if (sameTow && this.kiteRoute && previous.kiteRoute) {
       this.kiteDistance = previous.kiteDistance;

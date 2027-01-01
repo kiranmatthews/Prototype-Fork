@@ -1,7 +1,8 @@
+import { downhillDraft, writeDownhill } from "./editorDownhill";
 import { kiteDraft, readKite, writeKite } from "./editorKite";
 import { chaseDraft } from "./editorChase";
 import { planMinefieldChange } from "./editorMinefields";
-import { chaseGuide, kiteGuide, minefieldGuide, moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
+import { chaseGuide, downhillGuide, kiteGuide, minefieldGuide, moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
 import { defaultPathPoints, drawPath, inspectPath, nodeLocalOffset, nodeWorldPosition, planPath, type EditorPath } from "./editorPaths";
 import {
   canConvertDeck, convertDeck, deckDimension, deckVariants, fitsDeck, makePlatform, mechanismOffset,
@@ -2303,6 +2304,7 @@ export class Editor {
   private mineGuide?: THREE.LineSegments;
   private pursuitGuide?: THREE.LineSegments;
   private towGuide?: THREE.LineSegments;
+  private roadGuide?: THREE.LineSegments;
   private snap = true;
   // drag state — a grab on any selected component moves the WHOLE selection
   private dragging = false;
@@ -2840,6 +2842,8 @@ export class Editor {
       courseOptions: { objective: goalOptions(this.data), copyAsPark: canCopyAsPark(this.data) },
       minefieldIds: this.data.minefields?.map(f => f.id) ?? [],
       chaseNodes: this.data.boulderChase?.path.length ?? 0,
+      downhill: !!this.data.downhill, roadLength: this.getLevel().downhillRoad?.length ?? 0,
+      roadNodes: this.data.components.flatMap((piece,i) => piece.t === "camnode" && !piece.cameraView ? [i] : []),
       kiteTow: !!this.data.kiteTow, kiteNodes: this.data.kiteRoute?.path.length ?? 0,
       group, groupIndices: group === undefined ? [] : this.groupMembers(group),
       switchLinks: c && this.switchLinks(c),
@@ -2957,6 +2961,22 @@ export class Editor {
     if (this.sel.length !== 1 || !c ||
         (c.t !== "terrain" && c.t !== "woodpath" && !(c.t === "stone" && c.cue))) return;
     return inspectPath(c)?.nodes.map(({x,y,z}): CustomComponent["p"] => [x,y ?? c.p[1],z]);
+  }
+
+  downhill() {
+    return structuredClone(this.data.downhill ?? null);
+  }
+
+  editDownhill(change: unknown) {
+    this.requireLiveTools();
+    this.changeDownhill(change);
+  }
+
+  private changeDownhill(change: unknown) {
+    const draft = downhillDraft(this.data,change,() => this.selectedRoute());
+    if (!draft.nodes.length && JSON.stringify(draft.road) === JSON.stringify(this.data.downhill)) return;
+    writeDownhill(this.data,draft);
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Downhill change rejected");
   }
 
   kite() {
@@ -3625,7 +3645,7 @@ export class Editor {
     if (this.spawnMarker) {
       this.removeHelper(this.spawnMarker);
       this.spawnMarker = null;
-      this.mineGuide = this.pursuitGuide = this.towGuide = undefined;
+      this.mineGuide = this.pursuitGuide = this.towGuide = this.roadGuide = undefined;
     }
   }
 
@@ -7481,38 +7501,24 @@ export class Editor {
       this.data.spawn[1],
       this.data.spawn[2],
     );
-    if (this.mineGuide) {
-      this.mineGuide.removeFromParent();
-      this.removeHelper(this.mineGuide);
-      this.mineGuide = undefined;
+    for (const guide of [this.mineGuide,this.roadGuide,this.towGuide,this.pursuitGuide]) {
+      if (!guide) continue;
+      guide.removeFromParent();
+      this.removeHelper(guide);
     }
-    if (this.towGuide) {
-      this.towGuide.removeFromParent();
-      this.removeHelper(this.towGuide);
-      this.towGuide = undefined;
-    }
-    const tow = this.data.kiteRoute && this.getLevel().kiteRoute;
-    if (tow) {
-      this.towGuide = kiteGuide(tow);
-      this.towGuide.position.copy(this.spawnMarker.position).negate();
-      this.spawnMarker.add(this.towGuide);
-    }
-    if (this.pursuitGuide) {
-      this.pursuitGuide.removeFromParent();
-      this.removeHelper(this.pursuitGuide);
-      this.pursuitGuide = undefined;
-    }
-    const chase = this.data.boulderChase && this.getLevel().boulder?.course;
-    if (chase) {
-      this.pursuitGuide = chaseGuide(chase);
-      this.pursuitGuide.position.copy(this.spawnMarker.position).negate();
-      this.spawnMarker.add(this.pursuitGuide);
-    }
-    const fields = this.data.minefields?.length && this.getLevel().minefields;
-    if (fields) {
-      this.mineGuide = minefieldGuide(fields);
-      this.mineGuide.position.copy(this.spawnMarker.position).negate();
-      this.spawnMarker.add(this.mineGuide);
+    const level = this.getLevel();
+    const road = this.data.downhill && level.downhillRoad;
+    const tow = this.data.kiteRoute && level.kiteRoute;
+    const chase = this.data.boulderChase && level.boulder?.course;
+    const fields = this.data.minefields?.length && level.minefields;
+    this.mineGuide = fields ? minefieldGuide(fields) : undefined;
+    this.roadGuide = road ? downhillGuide(road,level.roadTraffic?.rules) : undefined;
+    this.towGuide = tow ? kiteGuide(tow) : undefined;
+    this.pursuitGuide = chase ? chaseGuide(chase) : undefined;
+    for (const guide of [this.mineGuide,this.roadGuide,this.towGuide,this.pursuitGuide]) {
+      if (!guide) continue;
+      guide.position.copy(this.spawnMarker.position).negate();
+      this.spawnMarker.add(guide);
     }
   }
 
@@ -7735,6 +7741,7 @@ export class Editor {
     // Course-owned objects live outside the layers list. Search them here
     // and open the same controls used by PROJECT without creating duplicates.
     const projectLinks = [
+      ["DOWNHILL ROAD", "Downhill road", "downhill traffic vehicles golf carts cones rockfall falling stones free skate racing road edges"],
       ["KITE TOW", "Kite tow", "kite aerial flight pickup mooring sail swing release launch route"],
       ["BOULDER CHASE", "Boulder chase", "pursuit route falling rolling rocks shelters refuges head start"],
       ["COURSE GOAL", "Course goal", "exit objective crystal challenge all crystals practice park tokens skatepark copy exploration"],
@@ -7973,6 +7980,11 @@ export class Editor {
     lvl.appendChild(surfBtn);
     projPane2.appendChild(lvl);
     this.environment = new EditorEnvironment({
+      road: () => this.getLevel().downhillRoad,
+      addRoad: fromSelection => {
+        try { this.changeDownhill(fromSelection ? {fromSelection:true} : {halfWidth:5}); }
+        catch (error) { this.showMessage("ROAD REJECTED", (error as Error).message); }
+      },
       kiteFromSelection: () => {
         try { this.changeKite({ fromSelection: true }); }
         catch (error) { this.showMessage("KITE REJECTED", (error as Error).message); }
@@ -10882,6 +10894,16 @@ export class Editor {
         }, .05);
       }
     } else if (c.t === "camnode") {
+      if (this.data.downhill) {
+        num("road width", () => c.w ?? 0, v => {
+          if (v<=0) delete c.w;
+          else c.w = THREE.MathUtils.clamp(v,3,40);
+        },.5);
+        const hint = document.createElement("div");
+        hint.className = "ed-dim";
+        hint.textContent = "Full riding width in metres. Zero uses the road's default. Y follows the road surface.";
+        this.propsEl.appendChild(hint);
+      }
       num(
         "corner radius",
         () => c.radius ?? 0,
@@ -11815,6 +11837,9 @@ export class Editor {
       .ed-environment summary { cursor: pointer; color: #9edab7; line-height: 1.5; }
       .ed-environment > .ed-btn { margin: 3px 2px 3px 0; }
       .ed-environment select { min-width: 0; max-width: 135px; }
+      .ed-environment select.ed-jump { position: sticky; top: 0; z-index: 3; display: block; width: 100%; max-width: none;
+        margin: 6px 0; border-color: #417889; background-color: #142736; color: #b6efff; }
+      .ed-environment > :is(.ed-sect, .ed-row, .ed-btn, .ed-select) { scroll-margin-top: 44px; }
       .ed-row label { cursor: default; }
 
       .ed-test { width: 100%; margin-top: 10px; color: #58e08a; font-weight: bold; padding: 8px; }

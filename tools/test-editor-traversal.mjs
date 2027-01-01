@@ -33,6 +33,97 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
   };
   const shifted = {t:'platform',p:[-55,0,0],s:[4,1,4]};
   {
+    const {downhillDraft,writeDownhill} = await server.ssrLoadModule('/src/editorDownhill.ts');
+    const {downhillGuide} = await server.ssrLoadModule('/src/editorPlatformGuide.ts');
+    const {ROAD_TRAFFIC} = await server.ssrLoadModule('/src/downhill/traffic.ts');
+    const course = {...fixture(),startWarpPad:false,alwaysSkate:true,components:[
+      {t:'platform',p:[2,-.5,-130],s:[20,1,310]}, {t:'gate',p:[2,0,-240]},
+    ]};
+    const path=[[2,0,0],[2,0,-260]];
+    const traffic=[{kind:'cart',at:54,way:'up',speed:7,lane:-2},
+      {kind:'stones',at:155,from:-1},{kind:'cones',at:194,side:1,length:17}];
+    const bare = load(course);
+    assert.equal(bare.downhillRoad,null);
+    const road = downhillDraft(course,{fromSelection:true,halfWidth:6,manuals:true,surface:'dirt',
+      forgiving:[15,80],freeSkate:[[5,1,8,5]],traffic},()=>structuredClone(path));
+    assert.deepEqual(road.nodes.map(c=>c.p),[[2,0,0],[2,0,-130],[2,0,-260]]);
+    road.nodes[1].w=16;
+    writeDownhill(course,road);
+    const kept=structuredClone(course);
+    for (const bad of [{fromSelection:true},{halfWidth:.5},{traffic:[{...traffic[0],speed:0}]},
+      {traffic:[{...traffic[1],from:0}]},{traffic:[{...traffic[2],length:500}]},
+      {manuals:9},{traffic:[{...traffic[1],side:1}]},{freeSkate:[[0,0,0,1]]},{remove:true,traffic:null},{surface:'sand'}]) {
+      assert.throws(()=>downhillDraft(course,bad,()=>structuredClone(path)));
+      assert.deepEqual(course,kept);
+    }
+    const first=load(course);
+    const edited=structuredClone(course);
+    edited.components.unshift(shifted);
+    writeDownhill(edited,downhillDraft(edited,{frameLaunches:true,traffic:[
+      {kind:'cones',at:222,side:-1,length:13},...traffic]},()=>undefined));
+    const next=load(edited);
+    writeDownhill(edited,downhillDraft(edited,{remove:true},()=>undefined));
+    const plain=load(edited);
+    try {
+      const active=first.roadTraffic, other=next.roadTraffic;
+      await Promise.all([active.ready,other.ready]);
+      const road=first.downhillRoad;
+      assert.ok(road && first.finishOnRoad);
+      assert.ok(!road.ridesAt(6,2));
+      assert.equal(road.halfWidthAt(130),8);
+      assert.equal(road.halfWidthAt(0),6);
+      assert.equal(road.length,260);
+      const lines=downhillGuide(road,active.rules);
+      assert.ok(lines.geometry.attributes.position.count>100 && lines.geometry.attributes.position.array.every(Number.isFinite));
+      lines.geometry.dispose(); lines.material.dispose();
+      player.respawn(bare,true);
+      moveWorld(bare,first);
+      assert.equal(player.downhill.road,road);
+      const run=player.downhill;
+      for (let i=0;i<25;i++) step(first,{moveY:1});
+      assert.ok(player.pos.z<0 && player.freeSkate);
+      const dt=CONST.fixedStep;
+      const meet=(view,s,u=0,v=14) => view.step(dt,{s,u,v,lift:0,up:true,down:false,afoot:false,swinging:false}).map(e=>e.kind);
+      const {carts,cones,stones}=active.rules;
+      meet(active,8);
+      assert.equal(carts[0].phase,'driving');
+      other.inheritPlaytestState(active);
+      assert.equal(other.rules.carts[0].s,carts[0].s);
+      assert.equal(other.rules.carts[0].phase,'driving');
+      const firstCone=cones[0];
+      assert.ok(meet(active,firstCone.s0,firstCone.u0).includes('cone'));
+      const roll=stones[0].at-14*(ROAD_TRAFFIC.roll+ROAD_TRAFFIC.still*.5);
+      meet(active,roll);
+      assert.ok(stones[0].rolling>=0);
+      active.update(dt);
+      const distance=run.spot.s;
+      moveWorld(first,next);
+      assert.equal(player.downhill,run);
+      assert.equal(run.road,next.downhillRoad);
+      assert.equal(run.spot.s,distance);
+      assert.ok(run.road.data.frameLaunches);
+      assert.equal(other.rules.stones[0].rolling,stones[0].rolling);
+      const cone=other.rules.cones.find(c=>c.s0===firstCone.s0 && c.u0===firstCone.u0);
+      assert.ok(cone.flung>=0);
+      assert.ok(!meet(other,cone.s0,cone.u0).includes('cone'));
+      other.reset(0);
+      meet(other,5);
+      const cart=other.rules.carts[0];
+      assert.equal(cart.phase,'driving');
+      assert.ok(meet(other,cart.s-1,cart.u).includes('hit'),'live cart contact');
+      for (let i=0;i<600;i++) meet(other,roll);
+      const stone=other.rules.stones[0].stones[0];
+      assert.ok(meet(other,stone.s,stone.u).includes('stone'));
+      next.reset(true);
+      assert.equal(cone.flung,-1);
+      moveWorld(next,plain);
+      assert.equal(player.downhill,null);
+      assert.equal(plain.roadTraffic,null);
+      assert.equal(plain.lanePts.length,3);
+      console.log('PASS downhill road, variable width, free skating, traffic contacts, live reorder and restart');
+    } finally { for (const world of [bare,first,next,plain]) world.dispose(); }
+  }
+  {
     const {CRATE_SIZE:size}=await server.ssrLoadModule('/src/crateDimensions.ts');
     const crate=(x,y,kind)=>({t:'crate',p:[x,y,0],kind});
     const course={...fixture(crate(0,0,'bouncy'),crate(0,size,'wood'),crate(0,2*size,'metal'),

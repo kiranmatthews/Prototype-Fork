@@ -66,6 +66,7 @@ export interface ProjectRows {
   button(label: string, action: () => void): void;
   choice(label: string, values: readonly string[], current: () => string, set: (value: string) => void): void;
   list(label: string, count: number, index: number, select: (i: number) => void, name?: (i: number) => string): void;
+  color(label: string, get: () => string, set: (value: string) => void): void;
   num(label: string, get: () => number, set: (value: number) => void, step?: number): void;
 }
 

@@ -8,6 +8,8 @@ import { CRATE_SIZE } from './crateDimensions';
 import { finishGlowBounds, FINISH_DOOR_DEPTH } from './warpPad';
 import type { CustomComponent } from './level';
 import { KITE_PICKUP, KITE_SWING, type KiteRoute } from './kiteRoute';
+import { ROAD_TRAFFIC, type RoadTraffic } from './downhill/traffic';
+import type { DownhillRoad } from './downhill/road';
 import type { BoulderChase } from './boulderChase';
 import type { Minefields } from './minefields';
 import { FOOT_REACH } from './buriedCharges';
@@ -45,6 +47,57 @@ export function minefieldGuide(mines: Minefields): THREE.LineSegments {
     } else circle(color, x, y, z, FOOT_REACH);
   }
   return courseLines(positions, colors);
+}
+
+/** Wheel boundaries follow the rounded camera lane, including the width
+ * changes at individual nodes. Hazards come from the real meeting layout. */
+export function downhillGuide(road: DownhillRoad, traffic?: RoadTraffic): THREE.LineSegments {
+  const positions: number[] = [], colors: number[] = [];
+  const edge = new THREE.Color(0x79f871), free = new THREE.Color(0x9e92ff);
+  const cart = new THREE.Color(0xfbd053), cones = new THREE.Color(0xff7637), stones = new THREE.Color(0xff727f);
+  const point = (s:number, u:number, h=.05) => {
+    const p = new THREE.Vector3();
+    road.place(s,u,p);
+    p.y += h;
+    return p;
+  };
+  const line = (a:THREE.Vector3,b:THREE.Vector3,c:THREE.Color) => {
+    positions.push(a.x,a.y,a.z,b.x,b.y,b.z);
+    colors.push(c.r,c.g,c.b,c.r,c.g,c.b);
+  };
+  const steps = Math.min(4096,Math.max(2,road.stations.length*2,Math.ceil(road.length/3)));
+  const step = road.length/steps;
+  for (const side of [-1,1]) {
+    let start=point(0,side*road.halfWidthAt(0));
+    for (let i=1;i<=steps;i++) {
+      const at=i*step, p=point(at,side*road.halfWidthAt(at));
+      line(start,p,road.ridesAt(p.x,p.z)?edge:free);
+      start=p;
+    }
+  }
+  for (const [x0,z0,x1,z1] of road.data.freeSkate ?? []) {
+    const {s}=road.locate((x0+x1)/2,(z0+z1)/2,-1,{s:0,u:0});
+    const y=road.height(s)+.08;
+    for (const x of [x0,x1]) line(new THREE.Vector3(x,y,z0),new THREE.Vector3(x,y,z1),free);
+    for (const z of [z0,z1]) line(new THREE.Vector3(x0,y,z),new THREE.Vector3(x1,y,z),free);
+  }
+  for (const {meeting:m} of traffic?.carts ?? []) {
+    const way=m.way==="up"?-1:1, u=m.lane ?? way*ROAD_TRAFFIC.lane*road.halfWidth;
+    const half=ROAD_TRAFFIC.cart.wide/2, front=m.at+way*ROAD_TRAFFIC.cart.long/2;
+    const back=m.at-way*ROAD_TRAFFIC.cart.long/2;
+    line(point(back,u-half),point(back,u+half),cart);
+    for (const sign of [-1,1]) {
+      line(point(back,u+sign*half),point(front,u+sign*half),cart);
+      line(point(front,u+sign*half),point(front+way,u),cart);
+    }
+  }
+  for (const fall of traffic?.stones ?? []) for (const r of fall.stones) {
+    line(point(r.s0,r.from),point(r.s1,r.to),stones);
+    line(point(r.s1,r.to-r.r),point(r.s1,r.to+r.r),stones);
+  }
+  for (const cone of traffic?.cones ?? []) for (const sign of [-1,1])
+    line(point(cone.s0,cone.u0+sign*.24),point(cone.s0,cone.u0,.85),cones);
+  return courseLines(positions,colors);
 }
 
 /** Show the actual handoff volume, release line and swing clearance in

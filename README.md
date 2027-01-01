@@ -84,9 +84,13 @@ The ADD palette, **Add object** and the Skydive API share these presets.
 To reveal a bridge on impact, pair a yellow **!** crate with a
 [switch platform](docs/EDITOR_PLAYTEST.md#switches-and-outline-platforms).
 Select the switch to see which pieces it controls.
-Search ADD for **Board pickup**, [Mined ground](docs/EDITOR_PLAYTEST.md#mined-ground)
-or [Vertical wrap](docs/EDITOR_PLAYTEST.md#repeating-a-course-vertically)
-to open their course settings in **PROJECT**.
+Search ADD for **Board pickup**, [Mined ground](docs/EDITOR_PLAYTEST.md#mined-ground),
+[Vertical wrap](docs/EDITOR_PLAYTEST.md#repeating-a-course-vertically),
+[Kite tow](docs/EDITOR_PLAYTEST.md#kite-tow), **Boulder chase** or
+[Downhill road](docs/EDITOR_PLAYTEST.md#downhill-roads-and-traffic).
+Under **PROJECT → Traversal, hazards & environment**, use **Jump to section**
+to find those controls, [exit goals](docs/EDITOR_PLAYTEST.md#exit-goals-and-beginner-rules)
+and [camera settings](docs/EDITOR_PLAYTEST.md#follow-camera).
 
 To [build a moving or timed section](docs/EDITOR_PLAYTEST.md#designing-moving-and-timed-obstacles),
 choose **Add object** or select an existing block and use **Convert to**.

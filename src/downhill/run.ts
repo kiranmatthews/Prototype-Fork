@@ -38,7 +38,15 @@ export class DownhillRun implements DownhillPlace {
   private first = Infinity;
   private readonly marks = new Map<StandingBox, number>();
 
-  constructor(readonly road: DownhillRoad) {}
+  constructor(private route: DownhillRoad) {}
+  get road(): DownhillRoad { return this.route; }
+
+  /** Keep the current tuck, slide or fall. Cached crate positions belong
+   * to the retired world and will be located again on first use. */
+  rebind(road: DownhillRoad): void {
+    this.route=road;
+    this.marks.clear();
+  }
 
   get u(): number { return this.spot.u; }
   get halfWidth(): number { return this.road.halfWidthAt(this.spot.s); }

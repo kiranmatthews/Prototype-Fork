@@ -20,9 +20,10 @@ that same editor directly on the rider. The pencil starts in the work view.
   first. **Find component during play** accepts names, types, numbers,
   `pointer`, `here` and `ahead`. Press Enter to take the nearest match.
 - **ADD → Find a piece** also searches Project tools. For a board pickup,
-  kite tow, boulder chase, mined ground, vertical wrap or lighting, follow the arrow to
+  kite tow, downhill road, chase, mined ground or vertical wrap, follow the arrow to
   the corresponding section. These settings belong to the course and stay
-  out of the layers list.
+  out of the layers list. Under **PROJECT**, expand **Traversal, hazards & environment**
+  and use **Jump to section** to reach any of these controls.
 - **Add object** starts a stationary, collision-free preview near the rider.
   Choose a kind. Click a surface in the game, use **At pointer** or **Near
   rider**, or type X, Y and Z. Grid snapping rounds suggested X and Z to half
@@ -128,6 +129,8 @@ console.log(result.saved, result.storageHealthy)
 | `await editor.create(spec?, expectedLevel?)` | Add and select a piece, or place the current preview when spec is omitted. |
 | `await editor.cancelPreview()` | Remove the preview. |
 | `await editor.editCourse(values, expectedLevel?)` | Change spawn, traversal, the exit goal or follow camera in one undo step. Keeps the component selection. |
+| `await editor.downhill(expectedLevel?)` | Read a copy of the downhill road rules, traffic and free skate areas, or `null`. |
+| `await editor.editDownhill(change, expectedLevel?)` | Set up a [downhill road](#downhill-roads-and-traffic), change traffic or return to ordinary steering. |
 | `await editor.kite(expectedLevel?)` | Read the route, `{straight:true}` for a straight tow, or `null` for no kite. |
 | `await editor.editKite(change, expectedLevel?)` | Add, change or remove a [kite tow](#kite-tow) in one undo step. |
 | `await editor.chase(expectedLevel?)` | Read a copy of the course's pursuit route and staging, or `null`. |
@@ -234,7 +237,7 @@ console.log(saved.saved, saved.storageHealthy)
 
 ### Exit goals and beginner rules
 
-Open **PROJECT → Environment → Course goal** on a course with a finish gate.
+Open **PROJECT → Jump to section → Course goal** on a course with a finish gate.
 Skydive can read `state.courseOptions.objective` for the available choices
 and pass one to `editCourse`, for example
 `await editor.editCourse({objective: "archive", gentle: true}, level)`.
@@ -263,7 +266,7 @@ option to get the course's clock back.
 
 ### Climbing, surfaces and skate lines
 
-Under **PROJECT → Environment → Traversal**, set **Start on board** for a
+Under **PROJECT → Jump to section → Traversal**, set **Start on board** for a
 skating line. It takes effect on a fresh start. **Arrival pad at spawn**
 puts a warp pad on supported ground at the start of a course with a finish
 gate. Custom courses start with it off. Campaign courses use it by default.
@@ -313,6 +316,7 @@ of the inspector to jump to a piece's settings. Work views show cyan guides.
 | Build stairs | `raisedStep` | Click the base of each step. Stack another on the first landing to rise 2.3 m per step. The cyan guide shows how far solid sides extend below the visible block. |
 | Duck or swim | `crawlRoof`, `water`, `tidalPool` | Click a floor to leave a 1.7 m crawling gap. Water starts at the waterline and extends down by its swimming depth. Leave space underneath it and provide banks to exit. |
 | Wire a bridge | `switchCrate`, `switchPlatform`, `nitroSwitch` | Place a switch at its base and an outline platform at its centre. The yellow switch controls outlines. The green switch detonates Nitro. |
+| Ride downhill | [Downhill road](#downhill-roads-and-traffic) in Project | Set the steering line at surface height. Add carts, rockfalls, road cones and free skate areas along it. |
 | Fly a gap | [Kite tow](#kite-tow) in Project | Choose the pickup and release on a route and set which sections lift the rider. |
 | Build a track | `terrain`, `woodpath` | XYZ is the start of the path. Double-click to move its nodes. Adjust berms, supports, scaffolding or side rails in the inspector. |
 | Loop | `loop`, `sideLoop`, `wallLoop` | XYZ is the entry at floor height. Follow the direction arrows. Double-click to drag radius, width or exit offset. The offset runs across an upright loop and vertically on a banked wall loop. |
@@ -387,9 +391,53 @@ checks the flight between frames for contact with steep slopes. With
 **Grindable edges** on, **Grind convex ridges** (`ridgeGrinding`) also
 lets the rider grind along raised creases in the deck.
 
+### Downhill roads and traffic
+
+Search **traffic** or **downhill** in ADD. **Add downhill road** uses
+three or more camera nodes in course order. With no nodes it creates
+three from the spawn toward the exit. **Use selection for road** can
+instead copy a terrain, wood path or triggered boulder into an empty
+lane. Remove downhill rules to keep those camera nodes for ordinary
+play. Undo the creation to remove both in one step.
+
+The course still needs its own riding surface. At each **Camera node**,
+set Y to the road height, round off bends with **Corner radius**, and
+use **Road width** for the full width at that point. Zero uses twice the
+course half width. Green guides mark the wheel limits. Ride the board
+downhill to tuck and slide. The road options include launch framing,
+manuals, fatal edges and assistance through early bends. Purple areas
+return the rider to ordinary skating and camera rules.
+
+**Add golf cart**, **Add rockfall** and **Add road cones** set up
+encounters. Select one under **Traffic**. Set **Meet at** in metres
+along the lane or use **Place on road here**. A cart needs over 20 m
+from the start or checkpoint. Its marker shows the intended lane.
+Traffic can steer around obstacles. The other guides show the path of
+each stone and the position of each road cone.
+
+```js
+const road = await editor.editDownhill({
+  halfWidth: 6, surface: "dirt", manuals: true, forgiving: [20, 90],
+  traffic: [
+    {kind: "cart", at: 75, way: "up", speed: 8, lane: -3},
+    {kind: "stones", at: 125, from: 1},
+    {kind: "cones", at: 165, side: -1, length: 25}
+  ]
+}, level)
+const corner = road.roadNodes[1]
+await editor.edit({roadWidth: 16, cornerRadius: 10}, corner, road.level)
+```
+
+Use a long enough lane for all the meetings. Right is positive and
+left negative as you ride downhill. `freeSkate` contains world rectangles
+`[minX,minZ,maxX,maxZ]`. Read `downhill(level)` before replacing a list.
+Optional fields accept `null` to clear them. Use `{remove:true}` alone
+to disable the road. As for a kite, `{fromSelection:true}` starts a road
+along a selected path.
+
 ### Kite tow
 
-Search **kite** in ADD, or open **PROJECT → Environment → Kite tow**.
+Search **kite** in ADD, or open **PROJECT → Jump to section → Kite tow**.
 **Add kite route** starts with a line from the spawn toward the exit.
 **Use selection for kite** copies the nodes of a terrain, wood path or
 triggered boulder. Editing the original afterwards leaves the tow alone.
@@ -432,7 +480,7 @@ kite again using the rider's position.
 
 ### Follow camera
 
-Open **Project → Environment → Follow camera** or search ADD for
+Open **PROJECT → Jump to section → Follow camera** or search ADD for
 **Follow camera**. Turn on **Custom framing** to adjust the camera for
 this course. Disabling it returns to the player's own tuner. Camera path
 nodes, local view zones and special moves can still change the shot.
@@ -465,7 +513,7 @@ greater than twice that distance. A `camnode` still adds a lane point.
 | Follow volume | `eyeX`, `eyeY`, `eyeZ`, `targetX`, `targetY`, `targetZ`, `followDistance`, `targetHeight`, `lookAhead`, `followAcross`, `cameraFov`, `cameraAspect`, `cameraEaseSteps` |
 | Steering and lens | `changeMovement` lets yaw steer the rider. Otherwise `cameraFollowCourse` preserves the live heading. Enable `cameraKeepDistance` and `cameraTelephoto` together for distances above 18 m, up to 100 m. |
 
-For a **continuous pursuit**, open **PROJECT → Environment → Boulder chase**.
+For a **continuous pursuit**, open **PROJECT → Jump to section → Boulder chase**.
 **Add chase** starts a stone behind spawn and aims it toward the gate.
 **Use selected path** copies the nodes of a terrain, wood path or triggered
 boulder. Later edits to the original path leave the chase independent.
@@ -545,7 +593,7 @@ for the first move. The `ease` and `leaves` options take `slide`, `fall`,
 ### Mined ground
 
 Open **ADD**, search for **pressure plates** and choose **Mined ground →**.
-You can also use **PROJECT → Environment → Mined ground**. Start with a
+You can also use **PROJECT → Jump to section → Mined ground**. Start with a
 supporting floor. New fields sit at the camera focus in a work view, or on
 the ground about 7 m ahead of the rider in Player camera. Set Y to the top
 of the floor. Moving the field carries its safe areas, charges and lamps.
