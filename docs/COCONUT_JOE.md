@@ -98,15 +98,16 @@ to settle. The game amplitudes live in the `coconut-joe` profile in
 | E / F | Round for Oh, then narrow and push forward for Oo. |
 | G / H | Tuck the lower cushion for F or V, or lift the upper edge for L. |
 
-Joe's three coconut holes stay empty. The two round sockets hold their
-shape through ordinary speech. Lead questions with a raised brow.
+Joe's three coconut holes stay empty. At rest, the sockets are about
+nine tenths as tall as they are wide, with a slightly flatter lower edge.
+Keep that outline through ordinary speech. Lead questions with a raised brow.
 Use both lids for a blink or laugh. In BUMBA Man! the wink is Joe's
 answer after the last line. The gaze channels steer the cuts.
 
-Rounded speech rolls
-the corners forward, and the two cushions meet at a shared depth on a
-stop. Keep the black linings and the lips together when editing the
-surface. The crest bends independently above the rigid bone pin.
+Rounded speech rolls the corners forward. On a stop, the two cushions
+meet at the same depth. Keep the black linings and the lips together
+when editing the surface. The crest bends independently above the rigid
+bone pin.
 
 ### Exchange takes and poses
 

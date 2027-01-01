@@ -336,6 +336,14 @@ export function contour() {
         // The sculpted saddle at each end of the pin is narrower
         // than the full outline. Ease off at its point of inflection.
         if(kind==${Paint.Bone}) width*=mix(.31,1.,smoothstep(.0,.082,abs(paint.w)));
+        // The lips and socket rims carry their own ink. Fade the husk
+        // outline according to the broad shell, so tightly curved patches
+        // beside the mouth can't print a false silhouette on the face.
+        if(kind==${Paint.Coir}) {
+          vec3 radial=normalize(normalMatrix*(position*vec3(.86,1.,1.066)));
+          vec3 view=normalize(-(modelViewMatrix*vec4(position,1.)).xyz);
+          width*=1.-smoothstep(.27,.68,dot(radial,view));
+        }
         if(kind==${Paint.Lip}) width*=smoothstep(.10,.33,uv.y);
         vec3 point=position+width*normal;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(point,1.);

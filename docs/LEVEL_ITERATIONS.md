@@ -26553,6 +26553,11 @@ board off the sand and catches it. The scene follows the recording
 through the pause and both laughs. Checks covered the caption cues,
 the grip, clearance from the shorts, and the return to normal play.
 
+The smaller sockets were playable about four minutes after the size
+note. They keep the same centres with a fifth less diameter and a
+slightly flattened lower rim. Both eyes blink together in speech.
+Joe saves one wink for the end.
+
 ## 2027-01-01 — Native traversal in the level editor and Skydive
 
 About 24 minutes from the brief to the first playable browser build.

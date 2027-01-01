@@ -22,7 +22,8 @@ export function frontU(face: Face, column: number) {
   const wide = p.wide*(1-p.blink);
   const shut = mix(p.squint*.88,1,p.blink);
   const cx = .339 + .05*p.lookX + .02*wide - .029*face.knit + .033*p.crescent;
-  const rx = Math.min(cx-.035,.221 + .029*wide + .005*shut + .059*p.crescent);
+  // Width measured on the curved shell. Keep the pair clear of the bridge.
+  const rx = Math.min(cx-.035,.18 + .024*wide + .004*shut + .049*p.crescent);
   if (k<EYE_START) return sign*(cx-rx)*k/EYE_START;
   if (k>EYE_START+EYE_WIDTH) return sign*mix(cx+rx,FRONT,(k-EYE_START-EYE_WIDTH)/(TOP-EYE_START-EYE_WIDTH));
   return sign*(cx-rx*cos((k-EYE_START)*PI/EYE_WIDTH));

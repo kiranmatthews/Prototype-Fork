@@ -7,7 +7,7 @@ const {abs, sin, cos, PI, pow, sqrt} = Math;
 
 /** At rest, carve two round holes. The lower lid only lifts into an arch
  * with a deliberate squeeze. Move both rims to one crease on a blink. */
-function arc(p: Side, f: Face, u: number, s: number, c: number) {
+function eyelid(p: Side, f: Face, u: number, s: number, c: number) {
   const wide = p.wide*(1-p.blink), shut = mix(p.squint*(.88-.108*p.crescent), 1, p.blink);
   const tilt = (.106*p.down + .027*p.outer - .024*p.inner + .035*p.lookX)*s;
   const base = .245 - .092*p.crescent + .036*wide - .009*shut + .048*p.lookY + .047*f.round;
@@ -25,7 +25,10 @@ function arc(p: Side, f: Face, u: number, s: number, c: number) {
     smooth(.23,.84,p.down));
   const origin = .374 + .016*s + .03*p.lookY + .024*f.round;
   const radial = .226 + .022*wide - .027*p.squint;
-  const tick = origin + .32*tilt + radial*c;
+  // A slight taper on the inner edge and a flatter lower lip of the cut.
+  // Keep the unevenness in shell space so the grain never swims.
+  const rim = .009*s*c + .018*(s*s-.52)*c + .01*c*c*(1-.6*s);
+  const tick = origin + .32*tilt + radial*c + rim;
   const hole = mix(tick, lid + (c>0 ? .015 : .02)*c, p.blink);
   if (c>0) {
     // Ease the upper arc into the space below the physical brow. Limit
@@ -42,6 +45,11 @@ function arc(p: Side, f: Face, u: number, s: number, c: number) {
   const curl = .253*cheek*pow(-c,2.33);
   const depth = clamp((center-low-.007)/Math.max(.132,reach-.195*cheek));
   return Math.max(low,mix(hole,lid + mix(depth*(curl-lower),.02*c,shut), tension));
+}
+
+function arc(p: Side, f: Face, u: number, s: number, c: number) {
+  const pivot = .371 + .027*p.lookY + .022*f.round;
+  return mix(pivot, eyelid(p,f,u,s,c), .8);
 }
 
 /** Distance to the curved cut measured across its local chart.
