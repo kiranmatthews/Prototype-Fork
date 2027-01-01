@@ -1,9 +1,9 @@
 import { puzzleControls } from './puzzle-controls.mjs';
 
 // Same input samples for the production browser and the headless player.
-export function* runTorchlightBonus(r, { skipSwitch = false, skipMatch = false, spendStripe = false, spinMatch = false } = {}) {
+export function* runTorchlightBonus(r, { skipSwitch = false, skipMatch = false, spendStripe = false, spinMatch = false, rushFuse = false } = {}) {
   const { p, l } = r, c = puzzleControls(r), box = c.crateNamed, deaths = p.totalDeaths;
-  const bounce = !skipSwitch && !spendStripe, clear = bounce && !skipMatch;
+  const bounce = !skipSwitch && !spendStripe, lightDescent = bounce && !skipMatch;
   const point = x => [x, 0, 0];
   const wait = function* (predicate, label, sample = {}) {
     yield* c.until(predicate, sample, { label, limit: 360 });
@@ -17,6 +17,12 @@ export function* runTorchlightBonus(r, { skipSwitch = false, skipMatch = false, 
     yield* c.charge();
     yield* c.tick({ jumpReleased: true });
     yield* wait(() => p.grounded, label, () => c.steer(point(x)));
+  };
+  const double = function* (x) {
+    yield* wait(() => p.vVel < .6, 'find the apex', () => c.steer(point(x)));
+    yield* c.tick({ jumpHeld: true });
+    yield* c.tick({ jumpReleased: true });
+    c.check(p.airJumpUsed && p.doubleJumpAir, 'double jump did not fire');
   };
   const ride = function* (index, sweep) {
     const m = l.movers[index], x = m.base.x - .3, up = index === 0;
@@ -33,6 +39,8 @@ export function* runTorchlightBonus(r, { skipSwitch = false, skipMatch = false, 
   yield* c.stepFor(20);
   const match = box('The match'), spring = box('Raise the springboard'), top = box('Light the descent');
   const stripe = box('Springboard stripe'), foot = box('Springboard foot'), x = top.mesh.position.x;
+  const bell = box('Load the fuse'), turn = bell.mesh.position.x;
+  const pockets = [box('First fuse pocket'), box('Second fuse pocket')];
   const high = top.box.min.y;
   c.check(p.grounded && stripe.pending && box('Ember life').pending, 'bad spawn or puzzle already solved');
   yield* walk(4, 'spin through the kindling', true);
@@ -51,11 +59,28 @@ export function* runTorchlightBonus(r, { skipSwitch = false, skipMatch = false, 
     yield* c.charge();
     yield* c.tick({ jumpReleased: true });
     yield* wait(() => match.fuse !== undefined, 'light the match with a stomp', () => c.steer(point(match.mesh.position.x)));
-    yield* wait(() => p.grounded, 'rebound to safety', () => c.steer(point(32.5)));
-    c.check(match.alive && (skipSwitch || !box('Catch the rebound').alive), 'missed the wooden catch');
+    if (!rushFuse) {
+      yield* double(turn);
+      yield* wait(() => bell.bangUsed, 'turn left and spin the fuse bell', () => ({ ...c.steer(point(turn)), spinHeld: true }));
+      c.check(match.alive && pockets.every(b => b.alive && !b.pending), 'missed the fuse window');
+    }
+    yield* wait(() => p.grounded, 'rebound to safety', () => c.steer(point(rushFuse ? 30 : 17.4)));
+    c.check(match.alive, 'missed the escape');
     yield* wait(() => !box('Fuse tail').alive && !l.explosions.length, 'watch the fuse burn');
     c.check(!box('Fuse head').alive && !box('Upper support').alive && !box('Lower support').alive, 'supports survived');
     yield* wait(() => top.box.min.y < high - 2, 'watch the switch drop');
+    if (rushFuse) {
+      // Try coming back and mashing jumps and spins under the switch after
+      // the blast. Even an apex double jump can't replace the spent TNT.
+      yield* walk(turn, 'backtrack after the blast', true);
+      for (let i = 0; i < 3; i++) {
+        yield* c.charge();
+        yield* c.tick({ jumpReleased: true });
+        yield* double(turn);
+        yield* wait(() => p.grounded, 'spam spin under the fuse bell', j => ({ spinHeld: j % 4 < 2 }));
+      }
+      c.check(!bell.bangUsed && pockets.every(b => b.alive && b.pending), 'spent match recovered');
+    } else c.check(pockets.every(b => !b.alive && b.lostToBlast), 'missed a fuse pocket');
   }
   c.check(!top.bangUsed && box('Ember life').pending, 'fuse bypassed high switch');
   yield* walk(x - 2, 'approach the high switch');
@@ -68,30 +93,29 @@ export function* runTorchlightBonus(r, { skipSwitch = false, skipMatch = false, 
   yield* c.tick({ jumpReleased: true });
   const steer = () => c.steer(point(x));
   if (bounce) yield* wait(() => stripe.hitsRemaining < 5, 'bounce on the stripe', steer);
-  yield* wait(() => p.vVel < .6, 'find the apex', steer);
-  yield* c.tick({ jumpHeld: true });
-  yield* c.tick({ jumpReleased: true });
-  c.check(p.airJumpUsed && p.doubleJumpAir, 'double jump did not fire');
-  if (clear) yield* wait(() => top.bangUsed, 'air spin the high switch', () => ({ ...steer(), spinHeld: p.pos.y > 9.8 }));
+  yield* double(x);
+  if (lightDescent) yield* wait(() => top.bangUsed, 'air spin the high switch', () => ({ ...steer(), spinHeld: p.pos.y > 9.8 }));
   else yield* wait(() => p.vVel < 0, 'try to spin the unreachable switch', () => ({ ...steer(), spinHeld: p.pos.y > (bounce ? 9.8 : 8) }));
   yield* wait(() => p.grounded, 'land next to the stack', () => c.steer(point(x - 2)));
-  c.check(!!top.bangUsed === clear && !!box('Ember life').pending !== clear, 'high switch dependency');
+  c.check(!!top.bangUsed === lightDescent && !!box('Ember life').pending !== lightDescent, 'high switch dependency');
   if (bounce) {
     c.check(stripe.alive && foot.alive, 'springboard consumed before high switch');
     yield* c.hit(foot, 'cash out the springboard');
     if (stripe.alive) yield* c.hit(stripe, 'clear stripe');
   }
   yield* walk(42, 'descent takeoff');
-  yield* ride(1, clear);
+  yield* ride(1, lightDescent);
   yield* walk(62.2, 'read the last stone');
   const pad = l.phasePads[0];
   yield* wait(() => !pad.on, 'see the ghost');
   yield* wait(() => pad.on, 'wait for the stone');
   yield* jump(68.3, 'jump onto the solid stone');
   yield* walk(70.8, 'cross the stone');
-  yield* jump(76.5, 'land by the hearth');
-  yield* walk(82, 'spin through the last coals', true);
-  if (clear) {
+  yield* c.charge();
+  yield* c.tick({ jumpReleased: true });
+  yield* wait(() => p.grounded, 'spin through the last coal', () => ({ ...c.steer(point(77)), spinHeld: p.pos.y > .3 }));
+  c.check(!box('Last coal').alive, 'missed the last coal');
+  if (lightDescent && !rushFuse) {
     yield* c.clearAll();
     yield* c.finish();
   } else yield* wait(() => p.state === 'finished', 'take the exit without the prize', { moveX: 1 });

@@ -43,12 +43,13 @@ await withThemedBonusRuntime('bonus-nightworks', r => {
     assert.deepEqual(snapshot(), initial);
   }
 
-  // The springboard and the falling switch are independently necessary.
+  // Losing either the fuse window or the springboard costs a different prize.
   // Every missed step still has a playable route out.
   const wrongOrders = {
     quickExit: ctx => runTorchlightBonus(ctx, { skipSwitch: true, skipMatch: true }),
     skipMatch: ctx => runTorchlightBonus(ctx, { skipMatch: true }),
     skipSwitch: ctx => runTorchlightBonus(ctx, { skipSwitch: true }),
+    rushFuse: ctx => runTorchlightBonus(ctx, { rushFuse: true }),
     spendStripe: runThemedBonusWrongOrder,
   };
   for (const [choice, pilot] of Object.entries(wrongOrders)) {
@@ -57,6 +58,8 @@ await withThemedBonusRuntime('bonus-nightworks', r => {
     assert.equal(run.deaths, 0);
     assert.equal(run.gemEarned, false);
     assert.ok(run.cratesBroken < run.totalCrates);
+    if (choice === 'rushFuse') assert.equal(run.totalCrates - run.cratesBroken, 2, 'only the two ghost boxes should be lost');
+    if (choice === 'spendStripe') assert.equal(run.totalCrates - run.cratesBroken, 3, 'only the descent should be lost');
     console.log(choice, run.cratesBroken, 'of', run.totalCrates, 'boxes, gate reached without the gem');
     retry();
   }
@@ -73,5 +76,5 @@ await withThemedBonusRuntime('bonus-nightworks', r => {
     retry();
   }
   console.log('PASS Torchlight Trouble Bonus', process.argv.includes('--negative-only') ? 'wrong orders and retry' :
-    'falling switch, springboard, all boxes, wrong orders and retry');
-}, { maxFrames: 16000 });
+    'TNT turnaround, falling switch, springboard, all boxes, wrong orders and retry');
+}, { maxFrames: 20000 });

@@ -10,13 +10,13 @@ export const nightworksArt=(kind:string|undefined)=>kind&&Object.prototype.hasOw
 
 type Kind = NonNullable<CustomComponent['kind']>;
 
-/** The Fuse Store. Build the springboard from below and blast the
- * lantern switch down from above. Neither change alone is enough.
+/** The Fuse Store. Turn back off the match to load the fuse before it
+ * burns through. Then use the saved springboard on the lowered switch.
  * Both lifts and the last stone keep Torchlight Trouble's eight-beat clock. */
 export function createNightworksBonus(name: string): BonusCourse {
   const components: CustomComponent[] = [];
   const round = 8 * 28 / 60;
-  const spring = 21, descent = 22;
+  const spring = 21, descent = 22, fuse = 23;
   const add = (c: CustomComponent): void => { components.push(c); };
   const rock = (nm: string, x: number, y: number, width: number, height: number): void =>
     add({ t: 'platform', dkind: 'nightplateau', p: [x, y - height / 2, 0], s: [width, height, 8], grp: 1, nm });
@@ -44,18 +44,24 @@ export function createNightworksBonus(name: string): BonusCourse {
   fruit(11.35, 2); fruit(11.35, 3.6); fruit(11.35, 5.2);
   fruit(13, 5.8); fruit(15, 7);
 
-  // Only the match sits in the lane. A stomp carries the rider to the
-  // wooden catch while the blast climbs the far side of the bench.
+  // Follow the fruit back left on the TNT rebound. Only a high spin
+  // can ring the bell. The torch below it marks safe ground to wait on.
   rock('The fuse bench', 29.5, 4, 28.5, 7);
-  torch(17.8, 4); torch(40.8, 4);
+  torch(17.4, 4); torch(40.8, 4);
+  box('Load the fuse', 'bang', 18.25, 12.24, -1.45, fuse);
+  fruit(21.4, 6.45); fruit(21, 7.95); fruit(19.95, 9.3); fruit(18.8, 10.65);
+  // Each outline is one step above the flame and outside the spin lane.
+  // Leaving them ghosted until after the blast loses both for this run.
   box('The match', 'tnt', 21.5, 4);
   box('Fuse tail', 'tnt', 22.7, 5.5, -2.4);
   box('Fuse climb 1', 'tnt', 24.95, 7.73, -2.65);
   box('Fuse climb 2', 'tnt', 27.35, 9.83, -2.65);
   box('Fuse climb 3', 'tnt', 29.9, 11.78, -2.55);
   box('Fuse head', 'tnt', 32.6, 13.45, -2.04);
-  box('Catch the rebound', 'wood', 27.35, 4, 0, spring);
-  fruit(20, 6.3); fruit(23.5, 7.7); fruit(25.4, 7.7); fruit(29.2, 7.4); fruit(31.1, 6.1);
+  box('First fuse pocket', 'wood', 24.95, 10.25, -2.65, fuse);
+  box('Second fuse pocket', 'wood', 27.35, 12.35, -2.65, fuse);
+  torch(27.35, 4, 1.1);
+  fruit(24.95, 5); fruit(27.35, 5); fruit(29.9, 5);
 
   // The last blast reaches both supports but misses the switch. It drops
   // two box heights, just in reach of a stripe bounce, double jump and spin.
@@ -78,12 +84,13 @@ export function createNightworksBonus(name: string): BonusCourse {
   torch(55.8, -1); torch(61.3, -1, 1.1);
   add({ t: 'phasepad', dkind: 'nightphaserock', p: [69, -1, 0], s: [5.5, 3.8, 5],
     cycle: round, beat: 0, amp: .75, grp: 1, nm: 'Six beats alight' });
-  fruit(62.2, .4); fruit(64.7, 1.75); fruit(70.6, .4); fruit(73, 1.75);
-  rock('The last hearth', 84, -1, 20, 6);
-  torch(76.8, -1, 1.1); torch(85.5, -1);
-  box('Last coals foot', 'wood', 80, -1);
-  box('Last coals cap', 'wood', 80, -.04);
-  add({ t: 'gate', p: [88, -1, 0], yaw: 90, grp: 1, nm: 'Return to the yard' });
+  fruit(62.2, .4); fruit(64.7, 1.75); fruit(66.8, 1.25); fruit(70.6, .4);
+  // Finish with the same airborne spin on the way off the blinking stone.
+  box('Last coal', 'wood', 73.7, 1.35);
+  fruit(75.6, 1.6); fruit(77.6, .35);
+  rock('The last hearth', 82, -1, 16, 6);
+  torch(76.8, -1, 1.1); torch(82.7, -1);
+  add({ t: 'gate', p: [84, -1, 0], yaw: 90, grp: 1, nm: 'Return to the yard' });
 
   for (const z of [-.83, .83]) add({ t: 'wall', p: [41, -18, z], s: [120, 48, .6], invisible: true, grp: 3, nm: 'Side-view boundary' });
   add({ t: 'camnode', p: [-14, 0, 0], radius: 0, grp: 3 });
@@ -105,6 +112,7 @@ export function createNightworksBonus(name: string): BonusCourse {
       { id: 1, nm: 'Islands and fires', editorOnly: true }, { id: 2, nm: 'Boxes and fruit', editorOnly: true },
       { id: 3, nm: 'Camera and boundaries', editorOnly: true },
       { id: spring, nm: 'Build the springboard' }, { id: descent, nm: 'Light the descent' },
+      { id: fuse, nm: 'Load the fuse' },
     ],
   };
   return { data, rooms: [], actions: [] };

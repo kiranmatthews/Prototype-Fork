@@ -23788,6 +23788,39 @@ seven stones. Both lifts carried the rider for two full cycles. The blinking
 stone released the rider as it turned blue. Four starting points in the
 cycle gave 20/20 and the gem without a death.
 
+## 2027-01-01 — Torchlight Trouble Bonus · Turn back on the fuse
+
+About **90 seconds to the first playable route** in the ten-minute pass.
+[The Fuse Store](../src/levels/nightworks-bonus.ts) still counts 20 crates
+and has two lives. The wooden catch and one free crate from the exit are
+now outlines beside the rising TNT. Stomp the match, follow the fruit back
+left and double jump into a high spin. The switch fills both outlines.
+Wait by the torch while the blast clears them and lowers the other switch.
+Keep the striped stack for that jump. The last box hangs on the way off
+the blinking stone. The run to the gate is four metres shorter.
+
+An early version let a floor jump reach the new switch. The spin uses
+the animated character's reach. I raised the switch until a full double
+jump from the floor fell short. Six jump timings on the TNT rebound
+worked when turning left. Going straight up or right missed.
+Seven jumps from the first lift also missed. At its crest the spin
+fell 24 cm short.
+
+The [input test](../tools/test-torchlight-bonus.mjs) reached the exit
+with 18/20 after rushing right and trying three double jumps with
+repeated spins under the switch. Breaking the stripe too soon gave
+17/20. The other incomplete routes finished with 3, 9 and 13. All five
+missed the gem. Spinning the TNT killed the runner. A retry restored
+the boxes and both fuse pockets. The full route earned the gem with
+20/20 and no deaths.
+
+The level check and TypeScript passed. On the shorter hearth, the exit
+pad caught the landings above it. The rock caught drops on both sides
+and stopped the player from below and from the sides.
+From MENU in Chromium at MAX (1280 × 720), the two outlines became
+wood on the turn. The runner reached the gate in 38.7 seconds with all
+20 boxes, both lives, the gem, no deaths and no console errors.
+
 ## 2027-01-01 — Ripcord River (Grey Box) Bonus · Sluicekeeper’s Cache
 
 About **9 minutes from the prompt to the first playable 42-box clear**.
