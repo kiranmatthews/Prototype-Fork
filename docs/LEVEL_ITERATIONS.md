@@ -25220,3 +25220,25 @@ refuge. A death paid zero and left the entrance open for a retry.
 The level check passed. The surface check found no coplanar overlap.
 Drops onto all 11 steel lids, fast falls and side impacts showed no
 clipping.
+
+## 2027-01-01 — The Ancient Gates Bonus · Two high exits
+
+The first full ride took **about ten minutes from the follow-up request**.
+The [Hoard](../src/levels/ancient-gates-bonus.ts) keeps 52 crates over
+240 metres. Eight crates moved onto balconies like the one at the
+parent level’s bonus entrance. The rising fruit shows where to pop.
+A low exit still leads to the gate.
+
+The first balcony splits the old seven-crate arch into a high row and a
+low triangle. The first pass bounced over the last box for 51/52. Moving
+the triangle two metres farther along gives the board room to land.
+The jade switch now reveals 18 crates, including the four-crate cup
+above the drawbridge. A low pop or a grind passes under the cup.
+
+The full ride earned 52/52 and the gem with no deaths. Taking the first
+exit from the treasury left both earrings, the cup and a crown jewel for
+45/52. The shortcut run finished with 22/52. Automatic ledge grabs are
+off here so the rider cannot catch the balcony from underneath. Both
+lanes passed 4,320 floor probes and the balconies passed 18 landings,
+24 side approaches and 12 underside checks. No competing finishes
+shared an exposed face in the cladding scan.
