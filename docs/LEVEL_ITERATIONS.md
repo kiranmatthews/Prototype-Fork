@@ -23882,6 +23882,27 @@ The repeat run from MENU in Chromium at MAX collected all 28 and the gem
 without a bail, death or console error. The linked retry banked all 28 at
 Mill Pool. The level, crate wiring and editor reload checks passed.
 
+**Keep the second trunk standing.** About three and a half minutes from
+the follow-up to the first playable clear. Cut the first trunk to lower
+its switch. Climb the two ringed stumps and follow the fruit onto the
+wooden arrow. Hold Jump on contact, release it, then jump again near the
+top of the bounce and spin into the switch. Drop to the far side and
+break the four supports and the arrow. The arrow replaces a crate from
+the exit pile to keep the total at 28.
+
+The earlier switch was low enough to reach by spinning through the
+bounce. Repeated spins and rapid jump presses both missed the raised
+switch. Four takeoff positions worked, as did eight different timings
+for the second jump. Cutting even one support early left the switch out
+of reach. Clearing the stack first took the low path to 17/28 and no gem.
+
+All 756 ground probes passed. Across the new approach, 16 drops, four
+slams, eleven high falls and eight side approaches found no clipping.
+A scan of 3,172 triangles found no competing faces.
+The level validator and editor reload passed. Chromium at MAX from MENU
+finished 28/28 in 64.3 seconds. The linked run returned zero crates
+after a fall and banked 28 at Mill Pool on the retry.
+
 ## 2027-01-01 — Cinder Sanctum (Grey Box) Bonus · Cinder Vault
 
 About **14 minutes from the prompt to the first playable 27-box clear**.
