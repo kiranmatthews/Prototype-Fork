@@ -26539,3 +26539,169 @@ his knees, taps the tail and shoots out of frame. The shoe fit follows
 the curved grip through the launch. Checks covered the stance, the
 voice and caption timing, the full game at native resolution, and the
 return to the run on finish and on skip.
+
+## 2027-01-01 — Native traversal in the level editor and Skydive
+
+About 24 minutes from the brief to the first playable browser build.
+The first native placement probes ran after about 6 minutes.
+
+The ADD palette, player-camera previews and version 2 editor API now
+share the same traversal pieces. A climb starts at the lower floor, a
+swing hangs from its anchor, and a loop starts at its first foot.
+The inspector shows travel, swing reach, lane changes and exit offsets.
+Existing blocks can become sticky ground, low ceilings or suspended
+decks. The pass also covered swimmable and tidal water, side-on pipes,
+moving grinds, tricks, hidden pickups, patrols and route controls.
+
+Native tests rode all three loop profiles through a full turn, mounted
+and released ladders and ropes, loaded a suspended bridge, tracked a moving
+spine, and verified swimming, tide motion and sticky walking speed. A
+thin roof inside the ground probe used to hide the floor underneath it.
+The rider now crawls below it and can still land on top. Rebuilding the
+level after an unrelated edit retains the active support across index
+changes, including a halfpipe lift and its coping.
+The next pass added sloped wall caps, lethal floors, drowning pools,
+lava, safe returns, glass and breakable signs. The wall test sampled the
+visible taper and approached both sides. The player walked through panels
+in both directions. Empty corners of a turned pane stay clear, and intact
+and broken pieces keep their state after an unrelated edit.
+
+PROJECT controls and `editCourse` let an author choose the initial board,
+arrival pad, ledge grabs, wall plants and grind rules. The action keeps
+the selection and has one undo step. The board trip uses the game's
+one-way crossing test, including entry by air. Ordinary ragdoll zones
+still use the whole volume.
+
+The campaign audit now loads current courses and their bonus rooms
+through the same loader as play. It compares skeleton poses and bind
+matrices across reloads while ignoring each rig's random internal ID.
+The Test Course and Uga Ambush use the same ID. The frozen Test Course
+continues to check the old misplaced enemies and sentry projectiles.
+The current campaign check compares patrols against the source before
+resetting them in the running game. The Last Straw can now reopen its
+34 km tow. The longer allowance applies only to a straight Hank route
+with no scripted events. Other routes keep the existing 20 km limit.
+
+A rail, standard pipe, wall, pit or floor can start as a simple shape
+and become a path without its ends or corners jumping. Skydive reads
+world positions from `path` and replaces a route with `editPath` in one
+undo step. Grinds follow the new route and the walkable cap of a
+reshaped wall stops at its new outline. Solid meshes expose vertical
+sides, swept landings and convex ridge grinds. Tall courses can end
+an unreachable fall early. A pool can carry a wood, TNT or Nitro
+crate around two to eight landings. The offsets follow its dry home.
+
+A lost board can now be placed and collected. Camera volumes can frame
+a turn or blend into a fixed view. Trigger boxes connect the rider,
+checkpoints, boulders and explosions to light, rock and platform events.
+Arriving decks, withdrawing walls, temporary decks and breakaway floors
+passed play probes on all six faces, including a rebuild during the
+event, a checkpoint recovery and a full restart. Slope contact follows
+the lower face as well as the sides and the upper surface.
+
+Project now supports mined ground with safe areas, buried charges and
+rail links. Work views trace the live contact boundaries. Reindexing
+preserves a burning fuse and remaps spent charges at checkpoints.
+The drop through a vertically repeating course and the ascent back
+through a rotated seam preserved momentum. Switching the repeat off
+restored the normal pit death. ADD search opens these course settings.
+
+A carrier's blink phase now comes from its place in the current build.
+The history of earlier loads used to change its pose. The archived
+course's sentry check stands the target on the uphill lane where it
+can be seen, and checks that elevation and distance can prevent a shot.
+The retired floater stays removed. A supported patrol exercises the
+legacy home-height correction separately.
+
+Across ADD, Add object and Skydive there are 73 traversal, surface,
+hazard and route presets alongside 21 platform and wall tools. Search
+also accepts plurals such as “sticky floors” and “withdrawing platforms”.
+A floor that kills or returns the player sits 3 cm above a clicked
+surface to avoid a tie. An explicit Y remains exact.
+
+The MAX/native browser pass found seven gaps between the live registry
+and the work palette. All four triggered platforms, the routed boulder
+and both camera volumes now have ADD buttons with matching search terms.
+The work-focus test checks all 94 presets. All 144 transform checks
+passed. Collision tests approached 80 native faces and 200 curved-wall
+and end-cap positions, with landing and underside checks on 23 decks
+and wall caps. The in-game selector for the piece ahead of the rider
+keeps its target when the editor suggests a new ground placement.
+
+Raised steps keep their full foundation through resizing and import.
+The wall check matched bounds, wall plants, wall rides and invisibility
+on all 504 Jungle and 11,245 Beachfront boxes. The corresponding 28
+and 68 rail paths matched too. Ground, slope and patrol samples use
+the original terrain spacing. Cliff collision, boardwalk feet, hidden
+barriers and arrival pads survive a copy. The finish guide follows
+the pad glow or a doorway. A diagonal doorway ignores the empty
+corners of its world bounds.
+
+A yellow ! switch controls loose outlines or its own group. Work
+views show the connections and the inspector can select the set.
+Skydive can group and ungroup complete sets and read their links.
+The player stomped the switch, rebounded and activated a turned
+platform. Top, underside, four sides, grind edges, sticky and icy
+contact, live rebuild, checkpoint recovery and a fresh start passed.
+A green switch detonated concealed Nitro independently. The inspector
+also offers reinforced wood and the burial height of hidden crates.
+The bonus checkpoint test and 48 crate landing cases passed.
+
+The local traversal build passed its TypeScript check and packaged 2,981 files
+in 975,212,191 bytes. In Chromium at MAX/native the user course opened
+with the Codex/sol fork stamp. All registered placements were present in
+ADD. The test placed a ladder manually, edited the crossing controls,
+checked both textured switch models, followed a visible wiring guide,
+and verified that a partial group edit was rejected. File download,
+import into another entry and reload preserved the new settings and
+rearmed the switch. The browser console reported no errors.
+
+The enemy picker in the player camera includes all the patrol types
+available in the work palette. The approach link and Skydive inspection
+share the selected attack reach, approach distance and carried crate.
+A user course can have a follow rig and a separate trampoline shot.
+Independent crystals can be a challenge or an open practice run. Copy
+as park keeps the source and can turn the park's fruit into exploration
+tokens. Collected crystals and tokens survived structural edits, stayed
+collected through checkpoint recovery and returned on a fresh start.
+
+A continuous boulder chase can use its own path or a copy of the selected
+ground or rock path. Each run has an optional pace. A live edit preserved
+the rolling boulder, the boxes blocking the refuge and the next release.
+A kite pickup has its own path, beat, wind, speed keys and flight sections.
+The player took the bar and flew across a gap. During flight, inserting
+a piece kept the speed, position and moving scenery. A change to the
+cruise speed applied before dismount. A restart restored the mooring.
+
+Downhill roads can reuse camera nodes or start from a selected route.
+A node can override the riding width. The road test kept the rider's
+position and moving traffic across a rebuild. It checked contact with
+a golf cart, a rockfall and cones, plus free skate areas and a full reset.
+Project includes a section picker for long courses. All three routes
+have guides and version 2 API operations.
+
+The updated arrow bounce kept its gravity through a live edit, even with
+the wooden arrow gone. A rising metal lid carried the same rider and two
+crates on a moving belt followed the same positions and boxes as the
+uninterrupted stack, including the return through the chutes.
+
+The full browser checks of Jungle and Beachfront saved a rope ladder in
+a separate entry, refused a change naming the old course and undid the
+first edit to reopen the original. The wall boxes, wall rules and rail
+paths all matched. The strict scene comparison still reports differences
+in Jungle, Beachfront, Warproom and Gouraud Vortex. The authored versions
+stay protected. These are editable captures of legacy courses and can
+differ in presentation and some course-specific objects.
+
+The rider crossed sticky ground and reached the top of a swinging
+ladder. A normal speed pad and steering from a standing start took
+the board through each of the upright, side and wall loops to the
+offset landing. A live edit mid-turn preserved the board's progress.
+
+Project can bind stationary grind rails into forks. The native test
+caught each branch, including rails laid in the opposite direction,
+and checked steering, camera look-ahead and a live edit during the grind.
+The Project controls refit, reordered and unlinked branches without
+removing the rails. Skydive can duplicate or remove an assembly in a
+single transaction, set medal times and select the sky and torch effects.
+The assembly methods require the current course ID and whole groups.
