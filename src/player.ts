@@ -273,6 +273,7 @@ import { captureSpinCharacter } from './spin-effects/smear';
 import { withSpinArmPose, SPIN_ELBOW_BEND_DEGREES } from './spin-effects/armPose';
 import { SPIN_SMEAR_POSE_REVISION } from './spin-effects/storageKeys';
 import { BodyLensRun, type LensSkull } from './lensRun';
+import { LensExpression } from './character/lensSkull';
 import { CharacterBreakApart } from './character/breakApart';
 import { BailMotion } from './character/bailMotion';
 import { resolveBailGroundVelocity, stepBailGroundSpin } from './character/bailGroundContact';
@@ -1524,7 +1525,7 @@ const _splatShoulderQ = new THREE.Quaternion(), _splatElbowQ = new THREE.Quatern
  * to its head, shoulders shrugged up, and legs splayed below like a frog's on a window. */
 const LENS_SPLAT_TURNS: ReadonlyArray<readonly [string, number, number, number]> = [
   ['hips', 0, 0, 0], ['torso-root', 0, 0, 0], ['spine', 0, 0, 0], ['chest', 0, 0, 0], ['neck', 0, 0, 0], ['head', 0, 0, 0],
-  ['clavicle-left', 0, 0, .2], ['hip-left', .1, 0, .85], ['knee-left', .3, 0, -.75], ['ankle-left', .6, 0, 0],
+  ['clavicle-left', 0, 0, .091], ['hip-left', -.146, 0, .214], ['knee-left', .782, 0, .163], ['ankle-left', .265, 0, 0],
 ];
 /** ...and its hands, flat on the glass either side of its face: where each wrist goes (rider units: out to that
  * hand's side of the skull's visual centre, up from it, and back from the glass its face is pressed to, so that
@@ -2226,6 +2227,7 @@ export class Player {
   /** Turned to stone: whatever did it shows the statue in his place. */
   private turnedToStone = false;
   private lensRun: BodyLensRun | null = null;
+  private lensExpression: LensExpression | null = null;
   /** Where the last step drew a flicked body's root on its lens run (a pause draws it there), and how a frame
    * drew it before holding it to the shot (holdLensRunToShot; put back after the draw). */
   private readonly lensDrawnAt = new THREE.Vector3();
@@ -4686,6 +4688,11 @@ export class Player {
       this.lensHeld = true;
     }
     this.lensRun.holdToShot(this.group, camera, alpha);
+    if (this.meshyHead?.mesh.visible) {
+      this.lensExpression ??= new LensExpression(this.meshyHead.mesh);
+      const time = this.lensRun.elapsed - (1 - alpha) * CONST.fixedStep;
+      this.lensExpression.show(time - this.lensRun.duration, this.lensRun.duration);
+    }
   }
 
   // Pose, lift and the final exit share one clock, including on older takes
@@ -4726,6 +4733,8 @@ export class Player {
       for (const { joint } of b.turns) stand(joint);
       for (const { shoulder, elbow, wrist } of b.arms) { stand(shoulder); stand(elbow); stand(wrist); }
     }
+    this.lensExpression?.dispose();
+    this.lensExpression = null;
     this.lensFlick = false; this.lensRun = null;
   }
 
@@ -4826,7 +4835,16 @@ export class Player {
   private poseLensSplat(run: BodyLensRun): void {
     const b = this.lensRig(), w = Math.min(1, run.spread);
     if (!b || !this.riderG || !(w > 0)) return;
-    for (const { joint, turn } of b.turns) joint.quaternion.slerp(turn, w);
+    const ease = THREE.MathUtils.smoothstep, age = run.slideAge;
+    // The left palm catches on the glass. Pull up the collarbone as
+    // his weight comes onto the arm, then let the elbow give way.
+    const tug = ease(age,.014,.382)*(1-ease(age,.426,.641));
+    const slide = run.slideDistance / (this.riderG.scale.y * this.bodyGroup.scale.y * this.group.scale.y);
+    for (const { joint, turn } of b.turns) {
+      joint.quaternion.slerp(turn, w);
+      if (tug && joint.name === 'clavicle-left') joint.rotateZ(.2*tug);
+      run.splay(joint, w);
+    }
     this.riderSpace(b.centre, _splatCentre, _splatParent);
     const hand = LENS_SPLAT_HAND, fingers = hand.fingers, bend = hand.elbow;
     // The glass, out from the skull's centre: where its face stands out to, flattened against it (rider units).
@@ -4838,11 +4856,23 @@ export class Player {
       this.riderSpace(shoulder, _splatShoulder, _splatParent);
       _splatParent.multiply(_splatTurn.copy(shoulder.quaternion).invert());
       const upper = elbow.position.length(), fore = wrist.position.length();
-      _splatReach.set(side * hand.wrist.out, hand.wrist.up, glass - hand.wrist.back).add(_splatCentre).sub(_splatShoulder);
+      // The other glove slips first. Let the planted wrist lag by the
+      // distance the skull has dropped, until it runs out of reach.
+      const catchHand = side > 0;
+      const slip = run.gloveSlip(catchHand);
+      const peel = ease(slip,0,.271);
+      const flop = ease(slip,.107,.337);
+      const settle = ease(slip,.348,.658);
+      const stick = catchHand ? Math.min(.124,slide)*(1-ease(slip,0,.213)) : 0;
+      const out = hand.wrist.out + .057*peel + .037*flop - .049*settle;
+      const up = hand.wrist.up + stick - .131*peel - .052*flop + .064*settle;
+      const back = hand.wrist.back + .175*peel - .041*settle;
+      _splatReach.set(side * out, up, glass - back).add(_splatCentre).sub(_splatShoulder);
       if (upper < 1e-4 || fore < 1e-4 || _splatReach.lengthSq() < 1e-8) continue;
       const reach = THREE.MathUtils.clamp(_splatReach.length(), Math.abs(upper - fore) + 1e-4, (upper + fore) * .999);
       _splatReach.normalize();
-      _splatPole.set(side * bend[0], bend[1], bend[2]).addScaledVector(_splatReach, -_splatPole.dot(_splatReach)).normalize();
+      _splatPole.set(side * bend[0], bend[1]+.325*peel, bend[2]-.382*peel)
+        .addScaledVector(_splatReach, -_splatPole.dot(_splatReach)).normalize();
       const cos = (upper * upper + reach * reach - fore * fore) / (2 * upper * reach);
       _splatUpper.copy(_splatReach).multiplyScalar(cos).addScaledVector(_splatPole, Math.sqrt(Math.max(0, 1 - cos * cos)));
       _splatFore.copy(_splatReach).multiplyScalar(reach).addScaledVector(_splatUpper, -upper).normalize();
@@ -4853,9 +4883,16 @@ export class Player {
       _splatElbowQ.setFromUnitVectors(_splatAxis.copy(wrist.position).normalize(),
         _splatFore.applyQuaternion(_splatTurn.copy(_splatParent).invert()));
       _splatParent.multiply(_splatElbowQ);
-      // The hand flat on the glass: its palm (the mount's -z) at it, its fingers (the mount's -y) up and out.
-      _splatPalm.set(0, 0, 1);
-      _splatFingers.set(side * fingers[0], fingers[1], fingers[2]).addScaledVector(_splatPalm, -fingers[2]).normalize();
+      // First the heel of the glove comes off, then the fingertips
+      // roll away from the lens and the limp hand swings out.
+      const t = run.elapsed-run.duration-(catchHand ? .007 : -.011);
+      const brace = 1-ease(t,-.18,.016);
+      const recoil = ease(t,.051,.123)*(1-ease(t,.142,.256));
+      const tilt = .237*brace + .038*recoil - .246*peel + .929*flop - .172*settle;
+      const fan = .174*peel + .831*flop - .332*settle;
+      _splatPalm.set(0,Math.sin(tilt),Math.cos(tilt));
+      _splatFingers.set(side * (fingers[0]+fan), fingers[1]-.364*flop, fingers[2]);
+      _splatFingers.addScaledVector(_splatPalm, -_splatFingers.dot(_splatPalm)).normalize();
       _splatAxis.crossVectors(_splatFingers, _splatPalm);
       _splatWristQ.setFromRotationMatrix(_lensBasis.makeBasis(_splatAxis, _splatFingers.negate(), _splatPalm.negate()))
         .premultiply(_splatTurn.copy(_splatParent).invert()).multiply(_splatTurn.copy(mount.quaternion).invert());
@@ -5343,7 +5380,7 @@ export class Player {
     const proportions = this.localHeadStyleOverride
       ? { ...baseProportions, ...characterProportionSettings.headProfiles[this.localHeadStyleOverride] }
       : baseProportions;
-    this.characterProportionLayer.apply(proportions, {
+    this.characterProportionLayer.apply(this.lensRun?.fit(proportions) ?? proportions, {
       upperArmRestAngleWeight,
       crawlPalmWeight: options.crawlPalmWeight ?? this.authoredCrawlPalmWeight,
       // (a face flattened on the glass of the lens it was flicked into: the head alone, reapplied each pass)
@@ -6136,6 +6173,7 @@ export class Player {
   /** Put authoritative fixed-step transforms back immediately after drawing. */
   restoreRenderPose(): void {
     if (this.lensHeld) {
+      this.lensExpression?.restore();
       this.group.position.copy(this.lensHeldAt);
       this.group.quaternion.copy(this.lensHeldTurn);
       this.lensHeld = false;
@@ -7761,7 +7799,10 @@ export class Player {
 
   /** His clothes take the wind of this step's travel; it blows from behind while he rolls switch. */
   private stepClothWind(dt: number): void {
-    this.clothWind?.step(this.pos, this.boardRolling && this.stance !== DEFAULT_SKATE_STANCE, dt);
+    // The trip to the lens covers most of a level in under a second.
+    // Settle the vest as the chest comes square to the glass.
+    const exposure = this.lensRun ? .165 * (1 - this.lensRun.spread) : 1;
+    this.clothWind?.step(this.pos, this.boardRolling && this.stance !== DEFAULT_SKATE_STANCE, dt, exposure);
   }
 
   private stepBody(dt: number, input: Input, level: Level): void {
@@ -37962,7 +38003,11 @@ export class Player {
     if (wallOpen > 0.01) glovePose = blendCartoonGlovePose(glovePose, CARTOON_GLOVE_POSES.open, wallOpen);
     // On a swing rope each hand closes round it, and opens as it reaches for its next hold.
     const [ropeGripRight, ropeGripLeft] = this.ropeBody.grip;
-    if (onFootTeeter && this.teeterPose > 0 && teeterAllowed) {
+    if (this.lensRun && this.lensRun.spread > 0) {
+      const run = this.lensRun;
+      if (this.gloveLeft) setCartoonGlovePose(this.gloveLeft, blendCartoonGlovePose(glovePose, run.fingers(true), run.spread));
+      if (this.gloveRight) setCartoonGlovePose(this.gloveRight, blendCartoonGlovePose(glovePose, run.fingers(false), run.spread));
+    } else if (onFootTeeter && this.teeterPose > 0 && teeterAllowed) {
       // Relax the fingers as the elbow comes in. These remain underneath
       // authored finger tracks, just like the other procedural hand poses.
       const amount = (sign: number) => teeterHandOpen(this.teeterPhase, this.teeterPose,

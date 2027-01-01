@@ -52,7 +52,7 @@ function pose(cast: BossCast, hp: number): number {
     if (cast.gloat?.()) return hp <= 4 ? hank.bareGloat : hank.gloat;
     return hp <= 2 ? hank.spent : hp <= 4 ? hank.worried : hp <= 7 ? hank.furious : hank.sly;
   }
-  if (hp <= 0) return luke.out;
+  if (hp <= 0) return cast.knockedOut?.() === false ? luke.dazed : luke.out;
   if (hp <= 1) return luke.fury;
   return hp <= 3 ? luke.weak : hp <= 6 ? luke.rage : luke.grin;
 }
@@ -124,9 +124,13 @@ export class BossMeter {
     this.health = health;
   }
 
-  /** It is over with him. Hank has some way to fly first. */
+  /** The last pip can break while the boss is still on his feet. */
   get down(): boolean {
-    return this.health <= 0 && (this.plate.cast.id !== 'hank' || this.cel === hank.out);
+    if (this.health > 0) return false;
+    const { id } = this.plate.cast;
+    if (id === 'luke') return this.cel === luke.out;
+    if (id === 'hank') return this.cel === hank.out;
+    return true;
   }
 
   /** What moves Hank besides his breath: laughter, or the wind. */

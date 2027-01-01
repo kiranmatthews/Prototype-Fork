@@ -26721,3 +26721,47 @@ and restart. Native browser checks included checkpoint advances and returns
 on foot in Uga Ambush and on a board in Deadwater Park. The offline viewer
 and Blender library matched the simulated poses at 38,090 sampled points.
 The [rig guide](../tools/enemies/README.md) covers playback and skinning.
+
+## 2027-01-01 — Monkey Luke · from the first roar to the splash
+
+The first local revision was playable about 21 minutes after the brief.
+The first complete desktop and phone runs were in by 2 h 48 min.
+The rest of the pass covered close-ups, consecutive frames, repeated
+playthroughs and five independent rounds of frame review.
+
+Luke keeps his rig and the fight keeps its timings. Watch his eyes on
+the way up, then the shoulder that lifts before a punch. A hit on a palm
+buckles the wrist under the board. The palm swings into his cheek, brow
+or jaw, with different timing for the struck eyelid, teeth and return
+glare. The pipe leaves his fingertips on the toss and lands in the heels
+of both hands before the fingers close around it.
+
+The wipe carries slime from his nose to his knuckles. On a phone the
+camera rises above the lip, keeping the skater in view as he jumps in
+front of the cuff. Green shots flatten against a spin during the hit
+pause and stretch as they leave.
+He closes his teeth on the last catch before spitting the shot back.
+His hands come off the pipe in sequence, reach for his face, then flail
+as he hits the water. The wave breaks into patches of foam and the
+dock torches bend in the gust.
+
+On a flick, Bone Man reaches for the glass and blinks as his face
+flattens. One glove holds as the other slips. The fracture stays where
+his nose hit, including on an upright phone. Luke leans into the opening
+for a wink. Both brows stay in shot as he throws his head back to
+laugh. When the introduction and slime waves end, the camera now
+matches the speed and aim of the usual gameplay shot.
+
+At 60 frames per second, Luke’s head snapped 18° in one frame as he
+turned from the flick into the laugh. Easing his neck into the turn
+and letting the elbow follow his shoulder removed the snap and a
+second twist at his cuff. I checked the release at quarter-frame
+intervals on seven hits across both decks and the bowl.
+
+The input replay through all three rounds matched the original 57
+events over 11,534 fixed steps. Checks also covered dodging the centre
+punch from the left lip, a hit and a dodge at the right edge, both
+slime waves in each later round, all four returns, checkpoint restarts
+and a flick from one reserve to the playable attempt at zero.
+Chromium ran at MAX on a 1600 × 900 desktop and a 428 × 926 touch
+viewport at device scale 2.

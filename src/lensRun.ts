@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { characterElasticityAmplitudes } from './animation/elasticity';
+import type { CartoonGlovePose } from './character/cartoonGlove';
+import type { CharacterProportionSettingsValue } from './character/settings';
 
 /** Something flying into the lens and cracking it: what CrackedDisplay reads (a chase boulder's run, a rider
  * flicked out of a boss's stage). */
@@ -10,6 +13,10 @@ export interface LensImpactRun {
   readonly hit: boolean;
   readonly hitAge: number;
   readonly watchSeconds: number;
+  /** Ease the fracture out of focus when the subject behind it takes over the shot. */
+  readonly glassOpacity?: number;
+  /** Where the face breaks the glass, in frame heights below the optical centre. */
+  readonly fractureOffset?: number;
   /** The loop heard on the way in (none for a silent approach) and the hits heard at the glass, one per
    * crack variant. Left out, the boulder's own. */
   readonly sounds?: { readonly rush: string | null; readonly hits: readonly string[] };
@@ -52,6 +59,7 @@ const FILL = .65, LIFT = .07;
 const FILL_ACROSS = .8;
 /** However small a skull measures or wide a shot is, the glass is never nearer the eye than this (metres). */
 const NEAREST = 1;
+const SPLAT = characterElasticityAmplitudes('bail');
 /** Head over heels on the way in (whole turns, so it arrives the way it is meant to), and the roll it lands with. */
 const TURNS = 2, LAND_ROLL = .1;
 /** The camera's knock as the face hits, a twelfth of a boulder's (a kick back of 0.15 m). The face on the glass
@@ -142,6 +150,91 @@ export class BodyLensRun implements LensImpactRun {
   }
 
   get hitAge(): number { return Math.max(0, this.elapsed - this.duration); }
+  readonly fractureOffset = .032;
+  get glassOpacity(): number { return 1 - .647 * THREE.MathUtils.smootherstep(this.hitAge, .687, 1.388); }
+  get slideAge(): number { return Math.max(0, this.hitAge - HOLD); }
+
+  /** Work in the rider's presentation proportions, before the two-bone
+   * arm solves. Bring the shoulders round the ribs, tuck the chin into
+   * the collar and let the chest catch up with the face on impact. */
+  private fitted?: CharacterProportionSettingsValue;
+  fit(body: Readonly<CharacterProportionSettingsValue>): Readonly<CharacterProportionSettingsValue> {
+    const w = this.spread;
+    if (!w) return body;
+    const t = this.elapsed - this.duration;
+    const ease = THREE.MathUtils.smoothstep;
+    const throwOut = ease(t,-.329,-.145)*(1-ease(t,-.109,.009));
+    const thump = ease(t,-.012,.064)*(1-ease(t,.067,.178));
+    const echo = ease(t,.102,.212)*(1-ease(t,.233,.427));
+    const slide = ease(this.slideAge,.006,.341)*(1-ease(this.slideAge,.434,.685));
+    const [chest,arm,fore,thigh,shin] = SPLAT;
+    const fit = this.fitted ??= { ...body };
+    Object.assign(fit,body);
+    fit.shoulderWidth *= 1 - .306*w;
+    fit.shortsWidth *= 1 - .102*w;
+    fit.shortsHeight *= 1 + .047*w;
+    fit.neckLength -= (.718 + .268*thump - .092*echo)*w;
+    fit.headForwardOffset += .078*w;
+    const force = .656*throwOut - thump + .436*echo;
+    fit.torsoLength *= 1 + chest*force*w;
+    fit.upperArmLength *= 1 + arm*(1.451 + .544*force + .876*slide)*w;
+    fit.forearmLength *= 1 + fore*(1.274 + .365*throwOut + 1.216*slide)*w;
+    fit.thighLength *= 1 + thigh*force*w;
+    fit.shinLength *= 1 + shin*(.475*throwOut - .631*thump + .36*echo)*w;
+    return fit;
+  }
+
+  /** Lead with one knee, then throw both boots back as the palms
+   * meet the glass. Keep the thighs inside the wide denim cuffs. */
+  splay(joint: THREE.Object3D, w: number): void {
+    const name = joint.name;
+    if (!name.startsWith('hip-') && !name.startsWith('knee-') && !name.startsWith('ankle-')) return;
+    const sign = name.endsWith('left') ? 1 : -1;
+    const t = this.elapsed - this.duration - (sign < 0 ? .056 : 0);
+    const ease = THREE.MathUtils.smoothstep;
+    const kick = Math.sin(19*t + (sign > 0 ? 1.67 : -.27)) * (1 - ease(t,-.082,.112));
+    const check = ease(t,-.124,.006) * (1 - ease(t,.102,.322));
+    if (name.startsWith('hip-')) {
+      joint.rotateX(w * (.288*kick - .115*check));
+      joint.rotateZ(w * sign * (.062*check + .066*kick));
+    } else if (name.startsWith('knee-')) joint.rotateX(w * (.53*kick + .37*check));
+    else joint.rotateX(w * (-.284*kick + .242*check));
+  }
+
+  /** The first glove comes off with the start of the slide. The other
+   * stays behind as the arm stretches, then lets go a digit at a time. */
+  gloveSlip(catching: boolean): number {
+    return this.slideAge - (catching ? .413 : .047);
+  }
+
+  fingers(catching: boolean): CartoonGlovePose {
+    const t = this.elapsed - this.duration - (catching ? .007 : -.011);
+    const fall = this.gloveSlip(catching);
+    const ease = THREE.MathUtils.smoothstep;
+    // Reach with the index first. Press flat from palm to tips, spread
+    // from the impact, then try to catch the glass on the way down.
+    const slap = ease(t,-.18,.041) - .397*ease(t,.074,.244);
+    const tug = ease(fall,-.099,.073) * (1-ease(fall,.104,.286));
+    const curl = (lead: number) => (.24+.88*lead)*(1-ease(t,-.33+lead,-.129+lead))
+      + (.31+1.09*lead)*ease(fall+lead,.117,.307)*(1-.427*ease(fall+lead,.319,.61));
+    return {
+      indexCurl: curl(0),
+      middleCurl: curl(.032),
+      outerCurl: curl(.067),
+      thumbCurl: curl(.018),
+      thumbOpposition: .291*(1-ease(t,-.242,-.061))+.327*ease(fall,.071,.233),
+      spread: .162+.635*slap-.254*tug-.463*ease(fall,.076,.295),
+      cup: .093*(1-ease(t,-.291,-.067))+.358*ease(fall,.081,.204),
+    };
+  }
+
+  /** Distance down the glass in metres. The palms use the same travel
+   * as the skull so a planted glove can hang on as the head slides. */
+  get slideDistance(): number {
+    const s = this.slideAge / SLIDE;
+    return 2 * this.stop * this.halfHeight * (s < 1 ? s * s : 2 * s - 1);
+  }
+
   get watchSeconds(): number { return Math.max(this.duration + 2.3, this.minWatch); }
   /** How far into its splat on the glass the body has spread: none as it leaves the stage, all of it before it
    * lands (the player poses it). */
@@ -205,9 +298,7 @@ export class BodyLensRun implements LensImpactRun {
       this.point.copy(_end).addScaledVector(this.cameraDirection, -this.skull.front * (1 - _squash.z));
       // ...a breath, and then down it, slowly at first, a frame's height in SLIDE seconds (down the shot,
       // which a stage's tilt rolls).
-      const s = Math.max(0, this.hitAge - HOLD) / SLIDE;
-      const frame = 2 * this.stop * this.halfHeight;
-      this.point.addScaledVector(this.cameraUp, -frame * (s < 1 ? s * s : 2 * s - 1));
+      this.point.addScaledVector(this.cameraUp, -this.slideDistance);
     }
     root.copy(this.point).add(this.rootOffset);
     // (the shot this step placed it against)

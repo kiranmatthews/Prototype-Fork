@@ -1586,7 +1586,7 @@ let soundTraceHud: ReturnType<typeof createSoundTraceHud> | undefined;
   }
   ui.syncTuningReadouts();
 }
-const crackedDisplay=new CrackedDisplay();
+const crackedDisplay=new CrackedDisplay(TOUCH_PRESENTATION);
 let competition: JungleCupEvent | null = null;
 const competitionUI = new CompetitionPresentation(handleCompetitionAction, {
   bonusAvailable: () => level.allowsBonus && !level.bonusRoundCompleted,

@@ -3,6 +3,8 @@ import * as THREE from 'three';
 // Two jets off the nose, breaking into curls of wind as they hit the pipe.
 // Keep the centre of the funnel clear for the rider. Evaluate every stroke
 // on the move clock so a freeze, pause or skipped frame cannot shed spray.
+const fern = new THREE.Color(0x43651e), mossTip = new THREE.Color(0xbbef68);
+const foam = new THREE.Color(0xc1fffd);
 const STEPS = 16, STRIDE = (STEPS+1)*2, LIMIT = 136;
 const smooth = THREE.MathUtils.smoothstep;
 const lime = new THREE.Color(0xccff6a), air = new THREE.Color(0xe5ffff), cloud = new THREE.Color(0x91f9cb);
@@ -68,26 +70,133 @@ export class LukeGust extends THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMater
       this.points.setXYZ(k, x-dy*thick, y+dx*thick,z);
       this.points.setXYZ(k+1, x+dy*thick, y-dx*thick,z);
       const alpha = opacity*(.28+.72*h)*smooth(g,0,.215);
-      this.tints.setXYZW(k,color.r,color.g,color.b,alpha*.38);
+      this.tints.setXYZW(k,color.r,color.g,color.b,alpha*(color===fern || color===mossTip ? .97 : .38));
       this.tints.setXYZW(k+1,color.r,color.g,color.b,alpha);
     }
   }
 
-  present(t: number, nostrils: readonly THREE.Vector3[], small: boolean): void {
+  // The palms hit between gusts. Reuse the same ribbon batch. The
+  // origin belongs to the deck, so the spray rides the tilt of the pipe.
+  private struck = -Infinity;
+  private x = 0;
+  private y = 0;
+
+  private skid = false;
+
+  soak(time: number, x: number, y: number, skid = false): void {
+    this.skid = skid;
+    this.struck = time;
+    this.x = x;
+    this.y = y;
+  }
+
+  reset(): void {
+    this.struck = -Infinity;
+    this.visible = false;
+  }
+
+  private spray(age: number): void {
+    const bowl = this.x === 0;
+    // A rider's shoulder scuffs a few drops and blades out of the
+    // moss. Reserve the rolling sheet for Luke's much heavier hands.
+    const skid = this.skid, power = skid ? .326 : bowl ? 1 : .678;
+    for (const side of [-1,1]) {
+      // A thin sheet of water squeezes out either side of the palm.
+      // In the bowl it hooks up along the wall, leaving the lip clear.
+      const offset = side * (skid ? .561 : bowl ? 2.883 : 2.647);
+      const start = this.x + offset;
+      for (let j=0; !skid && j<7; ++j) {
+        const t = age - .011*j + .016;
+        if (t < 0 || t > .38) continue;
+        const f = ((j*3 + (side>0 ? 2 : 0)) % 7)/6;
+        const head = 1-Math.exp(-17.553*t);
+        const tail = smooth(t,.014,.258);
+        const dx = side * (bowl ? 3.997-.778*f : 4.827-2.057*f);
+        const dy = power*(2.586+1.871*f);
+        const a = start+dx*tail, b = start+dx*head;
+        const lift = this.y+.249;
+        const c = (bowl ? .193 : .895)*dy;
+        const y = (k: number) => lift + k*(2*c*(1-k)+dy*k);
+        const soft = j===0 || j===3;
+        const fade = (1-smooth(t,.072,.217))*smooth(t,0,.037);
+        const z = .634+j*.317;
+        this.stroke(a,y(tail),z,(a+b)*.5,lift+c*(head+tail-2*head*tail)+dy*head*tail,
+          b,y(head),z+.59,(soft ? .704 : .122+.16*f)*power,fade*(soft ? .422 : .956),soft ? cloud : air);
+      }
+      // Droplets leave the sheet and fall back. Heavier fragments
+      // tumble off the mossy front edge, flashing a lighter underside.
+      for (let i=0; i<(skid ? 12 : 36); ++i) {
+        const phi = i*1.729+side*3.454+this.x;
+        const moss = i%5 === 1;
+        const t = age-.017-.075*((i*19)%41)/41+.014*Math.sin(phi);
+        const life = (.386+.196*Math.cos(4.25*phi))*(moss ? 1.51 : 1);
+        if (t <= 0 || t >= life) continue;
+        const q = t/life;
+        const high = .5+.5*Math.sin(5.69*phi);
+        const vx = side*power*(11.571+6.394*(1-high)+4.113*Math.cos(phi))-(skid ? 1.526 : 0);
+        const vy = (power*(7.387+12.838*high)+2.9*Math.sin(phi))*(moss ? .787 : 1);
+        const x = start+vx*t/(1+.621*t)+.557*Math.sin(phi+1.508);
+        const y = this.y+(skid ? .18 : .473)+(vy-20.826*t)*t;
+        if (skid && y < this.y) continue;
+        const z = moss ? 1.917+t*6.977 : 1.306+1.861*Math.sin(i*23.271)+t*3.507;
+        const alpha = smooth(t,0,.036)*(1-smooth(q,.438,1))*(skid ? smooth(y-this.y,0,.33) : 1);
+        if (moss) {
+          const angle = phi+(13.62+4.332*Math.sin(phi))*t;
+          const sx = .206*Math.cos(angle), sy = .168*Math.sin(angle);
+          const spin = Math.sin(1.423*angle);
+          this.stroke(x-sx,y-sy,z,x-.43*sy,y+.43*sx,x+sx,y+sy,z+.02,
+            .134*(.42+.58*Math.abs(spin)),alpha,spin < 0 ? fern : mossTip);
+        } else {
+          const span = (.049+.051*(i%6)/5)*(1-.84*smooth(t,.075,.31));
+          const speed = (1+.621*t)**2;
+          const length = Math.hypot(vx/speed,vy-41.652*t)*span;
+          const width = Math.min(length*.401,(.052+.092*high)*(skid ? .512 : 1));
+          this.stroke(x-vx*span/speed,y-span*(vy-41.652*t),z,x-.32*vx*span/speed,y-.32*span*(vy-41.652*t),
+            x,y,z+.067,.01+width,alpha,i%3===0 ? cloud : foam);
+        }
+      }
+    }
+  }
+
+  private finish(): void {
+    this.edge.needsUpdate = this.points.needsUpdate = this.tints.needsUpdate = true;
+    this.geometry.setDrawRange(0, this.count*STEPS*6);
+  }
+
+  present(t: number, nostrils: readonly THREE.Vector3[], small: boolean, now: number): void {
+    const age = now-this.struck;
+    if (age >= 0 && age < .89) {
+      this.count = 0;
+      this.spray(age);
+      this.visible = this.count > 0;
+      this.finish();
+      return;
+    }
     this.visible = t > (small ? -.61 : -1.37) && t < (small ? .38 : 1.05);
     if (!this.visible) return;
     this.count = 0;
     for (let j=0; j<2; ++j) {
       const sign = j ? 1 : -1;
       const { x: start, y, z } = nostrils[j];
-      // Breath pulled in from the sides, in two little spirals.
-      for (let i=0; i<5; ++i) {
-        const h = t+1.32-.076*i+(sign < 0 ? .09 : 0);
-        if (h < 0) continue;
-        const k = (h/.527)%1, d = 1-k, dy = Math.sin(i*17+sign)*3;
-        const opacity = smooth(k,0,.25)*(1-smooth(k,.54,.97))*(1-smooth(t,-.209,-.075));
-        this.stroke(start+sign*9*d,y+dy*d-1,z+1,start+sign*4*d,y-2.8*d,
-          start+sign*3.3*d*d,y-.3-.8*d,z+.4,.074,.68*opacity,air);
+      // Two short intakes. Each wisp travels centrewards and changes
+      // curvature as it accelerates. Clear the muzzle between breaths.
+      for (let i=0; i<(small ? 3 : 6); ++i) {
+        const lane = i%3;
+        const peak = small ? -.547 : i < 3 ? -1.355 : -.721;
+        const age = t-peak-.081*lane-(j === i%2 ? .053 : 0);
+        const k = age/(small ? .294 : .385-.041*lane);
+        if (k <= 0 || k >= 1) continue;
+        const h = k*(.536+.464*k);
+        const tail = Math.max(0,h-.248-.112*lane);
+        const span = 6.732+lane*1.204;
+        const radius = (lane === 1 ? 2.54 : -3.72)+.337*sign;
+        const side = (u: number) => start+sign*(.41+(1-u)*span);
+        const height = (u: number) => y+(1-u)*(radius-9.63*u)-.186*u;
+        const opacity = smooth(k,0,.45)*(1-smooth(k,.662,.994));
+        const mid = (tail+h)/2;
+        this.stroke(side(tail),height(tail),z+1.543,side(mid),
+          2*height(mid)-.5*(height(tail)+height(h)),side(h),height(h),z+.724,
+          .054+.016*lane,.574*opacity,air,true);
       }
       // A short bright core stays rooted inside each nostril until the
       // last jet leaves. It should break free well before the spray lands.
@@ -172,8 +281,7 @@ export class LukeGust extends THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMater
           px,py,1.61, .059+.033*((i*3+j*2)%5), smooth(h,0,.019)*(1-smooth(h/life,.47,1)),i%3===0?lime:air);
       }
     }
-    this.edge.needsUpdate = this.points.needsUpdate = this.tints.needsUpdate = true;
-    this.geometry.setDrawRange(0, this.count*STEPS*6);
+    this.finish();
   }
 
   dispose(): void {

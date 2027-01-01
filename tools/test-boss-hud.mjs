@@ -45,7 +45,8 @@ const server = await createServer({ configFile: false, appType: 'custom', logLev
 try {
   const { BossMeter } = await server.ssrLoadModule('/src/boss/meter.ts');
   const { BossPlate } = await server.ssrLoadModule('/src/boss/plate.ts');
-  const luke = new BossMeter(new BossPlate({ id: 'luke' }), 9, 9);
+  let out = false;
+  const luke = new BossMeter(new BossPlate({ id: 'luke', knockedOut: () => out }), 9, 9);
   luke.update(9, 2.25);
   assert.equal(luke.portrait(true), 4, 'idle blink');
   assert.equal(luke.portrait(false), 0, 'reduced motion holds the expression');
@@ -74,8 +75,18 @@ try {
     assert.equal(loss.to, health);
     assert.equal(luke.portrait(true), 8, 'wall-eyed on the hit without regrowing teeth');
     luke.update(health, .35);
-    assert.equal(luke.portrait(true), rock === 3 ? 3 : 7);
+    assert.equal(luke.portrait(true), rock === 3 ? 8 : 7);
   }
+  assert.equal(luke.health, 0);
+  luke.update(0, 1.8);
+  assert.equal(luke.down, false);
+  assert.equal(luke.portrait(false), 8, 'even on reduced motion, keep the crossed eyes for the reveal');
+  out = true;
+  luke.update(0, 1 / 60);
+  assert.equal(luke.down, true);
+  assert.equal(luke.portrait(true), 3);
+  assert.equal(luke.lastHit < luke.changed, true);
+  assert.equal(luke.impacts.length, 0, 'the final drawing does not break another pip');
   luke.update(9, 0);
   luke.update(6, 0);
   assert.equal(luke.impacts.length, 0, 'reset and checkpoint jumps clear airborne pieces');
