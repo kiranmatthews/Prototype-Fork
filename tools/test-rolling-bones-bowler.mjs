@@ -8,8 +8,10 @@ const id = 'rolling-bones-greybox';
 const data = JSON.parse(await readFile(new URL('../src/levels/' + id + '.json', import.meta.url), 'utf8'));
 // The animation fixture needs the real blocking and chase, not remote
 // crate sculpts, collectible effects or decorative geometry.
-data.components = data.components.filter(c => c.t === 'bolt' || c.t === 'mesh' &&
-  (c.seen || c.cue?.holds || c.nm === 'His fist' || c.nm === 'His hand: wrist'));
+const props = new Set(['His fist', 'His hand: wrist', 'Beam over the pier', 'His hand under the room',
+  'His hand over the table', 'Drumming finger', 'The other stone', 'The other stone: the fire in it']);
+data.components = data.components.filter(c => c.t === 'bolt' || c.t === 'bonusplatform' || props.has(c.nm) ||
+  c.t === 'mesh' && (c.seen || c.cue?.holds));
 await withSkateRuntime(async ({ THREE, level, player, server }) => {
   const { BOWLER_SHOTS } = await server.ssrLoadModule('/src/levels/rolling-bones-bowler.ts');
   const { bowlerClip } = await server.ssrLoadModule('/src/character/bowlerClips.ts');
@@ -86,6 +88,15 @@ await withSkateRuntime(async ({ THREE, level, player, server }) => {
         if (step) {
           checkPoint(meter(leg.ankle), step.ankle, name + ' ' + side + ' ankle');
           checkPoint(meter(leg.shin.distalSocket), step.ankle, name + ' ' + side + ' shin');
+          if (step.ankle[1] > 0) {
+            const shoe = leg.ankle.getObjectByName('sole-' + side), p = v();
+            const toStage = new THREE.Matrix4().multiplyMatrices(stage.matrixWorld.clone().invert(), shoe.matrixWorld);
+            const positions = shoe.geometry.getAttribute('position');
+            for (let j = 0; j < positions.count; j++) {
+              const bottom = p.fromBufferAttribute(positions, j).applyMatrix4(toStage).y;
+              assert.ok(bottom > -.01, name + ' drove the outsole below the floor');
+            }
+          }
           if (!step.angles[0] && !step.angles[2] && step.ankle[1] > 0 && step.ankle[1] < 5) {
             const sole = leg.ankle.getObjectByName('socket-foot-' + side);
             assert.ok(Math.abs(meter(sole).y) < 1e-5, name + ' planted foot');
@@ -97,15 +108,104 @@ await withSkateRuntime(async ({ THREE, level, player, server }) => {
     }
   }
 
+  // The same palm should meet the ramp from either flash, then stay in
+  // place between them. No stale rotation after the cue changes frames.
+  const body = name => setPieces.bodies.find(b => b.mesh.name === name);
+  // Advance out of the opening hold before staging this later insert.
+  pinch.mesh.visible = false;
+  const wall = body('His hand: wrist');
+  wall.phase = 'waiting';
+  wall.time = wall.cue.delay;
+  show('slap', wall.time / boltFor('slap').seconds);
+  const palm = rig.arms.left.wrist;
+  const at = bone => bone.getWorldPosition(v());
+  const before = at(palm);
+  setPieces.step(wall);
+  show('slap', wall.cue.delay / boltFor('slap').seconds);
+  checkPoint(at(palm), before.toArray(), 'arrival before the wall begins to move');
+  wall.time = wall.cue.seconds;
+  setPieces.step(wall);
+  show('slap', .51);
+  const onWall = at(palm);
+  assert.ok(onWall.distanceTo(before) > 1, 'the hand must actually come down');
+  show('his hand', .05);
+  checkPoint(at(palm), onWall.toArray(), 'palm on the wall in the next shot');
+  actor.show(new Map());
+  checkPoint(at(palm), onWall.toArray(), 'palm on the wall between flashes');
+  setPieces.rest(wall);
+  setPieces.rest(pinch);
+
+  // A moving support and a drumming hand can both remain on the screen
+  // as the actor plays a full shot, without taking control of his wrists.
+  const room = level.movers.find(m => m.mesh.name === 'His hand under the room').mesh;
+  const table = body('His hand over the table');
+  table.mesh.visible = true;
+  table.phase = 'done';
+  const { props: grips } = actor.motion;
+  show('palm outside', .4);
+  assert.equal(grips.left.root.parent, room);
+  assert.equal(grips.right.root.parent, table.mesh);
+  assert.ok(rig.arms.left.shoulder.visible);
+  assert.equal(table.mesh.layers.mask, 0);
+  const finger = body('Drumming finger');
+  const tip = grips.right.glove.fingers.outer.distal;
+  const raised = at(tip);
+  finger.mesh.visible = true;
+  finger.phase = 'done';
+  show('palm outside', .6);
+  assert.ok(raised.y > at(tip).y, 'one cue depresses the corresponding fingertip');
+  setPieces.rest(finger);
+  setPieces.rest(table);
+
+  show('lid', 0);
+  const grab = at(actor.lid).sub(at(rig.arms.right.wrist));
+  const lidStart = at(actor.lid);
+  show('lid', .42);
+  assert.ok(at(actor.lid).y > lidStart.y, 'the roof lifts with the glove');
+  show('lid', 0);
+  checkPoint(at(actor.lid).sub(at(rig.arms.right.wrist)), grab.toArray(), 'repeatable grip');
+
+  const { actors } = level.boulder.course;
+  for (const [name, index] of [['let go', 0], ['overhead', 1], ['stride 1', 2], ['two stones', 3]]) {
+    const release = actors[index];
+    release.aloft = 0;
+    show(name, name === 'two stones' ? 1 : .25);
+    assert.ok(actor.ball.visible, 'held until launch: ' + name);
+    checkPoint(at(actor.ball), release.hand.toArray(), name + ' release point');
+    release.phase = 'dropping';
+    show(name, .3);
+    assert.ok(!actor.ball.visible, 'no second ball in flight: ' + name);
+    release.phase = 'waiting';
+  }
+
   const stone = level.boulder.course.actors.find(a => a.stone.mesh.userData.bowlerSkull);
   assert.ok(stone && stone.hand);
   assert.equal(actor.rollingSkull.mesh.parent, stone.stone.mesh);
   assert.equal(actor.rollingSkull.mesh.scale.y, 2 * stone.stone.r);
   show('his arm', 1);
   checkPoint(skull.mesh.getWorldPosition(v()), stone.hand.toArray(), 'release marker');
+  const orientation = node => node.getWorldQuaternion(new THREE.Quaternion());
+  const held = orientation(skull.mesh);
+  const rolling = actor.rollingSkull.mesh;
+  const jaw = () => rolling.morphTargetInfluences[0];
   stone.stone.mesh.visible = true;
+  stone.phase = 'dropping';
+  stone.aloft = 0;
+  level.skullShow.update(level.boulder.course);
+  assert.ok(held.angleTo(orientation(rolling)) < 1e-5, 'no change of orientation at the hand');
+  assert.ok(Math.abs(jaw() - skull.mesh.morphTargetInfluences[0]) < 1e-5, 'no jaw pop at release');
   show('his arm', .75);
   assert.equal(rig.head.visible, false, 'no double head in flight');
+  stone.aloft = stone.flight;
+  level.skullShow.update(level.boulder.course);
+  assert.ok(orientation(rolling).angleTo(orientation(stone.stone.mesh)) < 1e-5, 'road owns the final spin');
+  stone.phase = 'jammed';
+  stone.stuck = stone.turns + 1;
+  level.skullShow.update(level.boulder.course);
+  const gasp = jaw();
+  stone.stuck = stone.breaks;
+  level.skullShow.update(level.boulder.course);
+  assert.ok(gasp > jaw(), 'mouth closes before the skull breaks');
   stone.stone.mesh.visible = false;
 
   show('arm back', .43);

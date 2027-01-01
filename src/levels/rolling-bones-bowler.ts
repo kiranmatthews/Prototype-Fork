@@ -33,7 +33,7 @@ export const BOWLER_SHOTS: Record<string, Marker> = {
   'his hand': { offset: [-7.698, -36.519, -0.651], yaw: -90 },
   'howl': { offset: [2.302, -46.502, -4.651], yaw: -90 },
   'rim': { offset: [1.302, -56.555, 11.949], yaw: 87 },
-  'two stones': { offset: [-4.759, -55.438, -1.066], yaw: 0.236 },
+  'two stones': { offset: [-4.7633, -55.44, -1.0647], yaw: 0.236 },
   'cheers': { offset: [-9.035, -91.496, -14.589], yaw: 321.474 },
   'spare': { offset: [-11.219, -86.056, -11.465], yaw: 334.315 },
   'puzzled': { offset: [-4.984, -55.8, -0.4], yaw: 0 },

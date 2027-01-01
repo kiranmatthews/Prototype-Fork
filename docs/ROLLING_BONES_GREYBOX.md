@@ -77,8 +77,8 @@ jump back onto its lid, ride up with it, and jump across.
 
 ## What lightning shows
 
-He is never there in the dark. Every figure is scenery with a name (`seen`), and only the bolts that carry that name (`shows`) light it for
-about a second. About fifty times in one ride:
+Every shot has a named marker (`seen`). The matching lightning bolt (`shows`) lights the giant for about a second.
+His hand can stay on an object between flashes. These are the beats in a full ride.
 
 - **Tenth pin and lane:** his face over the rider, arm back, let go, the finish he holds (twice), leaning after the ball, the strike, *nobody*, astride the lane.
 - **Rack to hip:** his hand on a stone, the empty cradle, both arms up, one eye shut to measure, his foot, two shins in the cloud, upside down, the sole of his foot.
@@ -133,8 +133,8 @@ soft light that goes with the rider (`rider`). A new scene needs keys at both of
 
 ## Pieces that belong together
 
-- **The bowler** is drawn from poses (`tools/rolling-bones-greybox/poses.mjs`): the joints of a man about 110 m tall, a third larger where he stands in the gorge beside the lane. `giant.mjs` builds the bones. In the last
-  scenes he is drawn without his head, because the head is the ball.
+- **The bowler** uses [Boneman’s rig](../src/character/bonemanRig.ts) at about 110 m tall, a third larger in the gorge. The editor keeps the original blocking meshes so the shot positions can still be edited and exported. In play, [the bowler](../src/rollingBonesBowler.ts) places one independent actor relative to those markers using [the shot offsets](../src/levels/rolling-bones-bowler.ts). Keep the marker names and flash names paired.
+- **The performance** lives in [bowlerClips.ts](../src/character/bowlerClips.ts). Key the wrists, elbow directions, stance, gaze and expression in metres with +Z forward and +X towards his left. [BowlerMotion](../src/character/bowlerMotion.ts) solves the spine and limbs on the bolt’s clock. The opening pinch, wall ramp, moving room, drum roll and beam strike follow the actual set pieces. The original solid meshes still govern riding and collision.
 - **His head** turns once in 72.3 m (2π × 11.5 m). It leaves the hand at `releases[4].thrown.hand`, the place where the last flash of the eye shows it.
   The stations where it looks at the rider, the light on the road and the leap depend on that and on its pace.
 - **The burning ball** is a loose `stone` with bodies that ride with it. Its marks in the wood are the black rut.
@@ -145,12 +145,15 @@ soft light that goes with the rider (`rider`). A new scene needs keys at both of
 
 ## Set pieces are data
 
-Nothing here is scripted in code. `bolt`, `seen`, `cue`, `releases`, `shots`, `light` and the rest are fields any level can use:
-see [LEVEL_FILE_FORMAT.md](LEVEL_FILE_FORMAT.md#set-pieces-and-directed-chases).
+The course data still owns every trigger, throw, camera shot and lightning cue. Only this layout binds its markers to the animated bowler.
+Other levels can use the same [set piece and chase fields](LEVEL_FILE_FORMAT.md#set-pieces-and-directed-chases).
 
 ## Tools
 
+Run the rig and contact checks, then ride the course with keyboard-equivalent input.
+
 ```bash
+node tools/test-rolling-bones-bowler.mjs
 node tools/rolling-bones-greybox/bot.mjs
 ```
 

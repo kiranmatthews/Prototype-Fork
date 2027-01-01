@@ -236,7 +236,10 @@ export class RollingBonesBowler {
     this.motion.pose(pose, t);
     const rig = this.motion.rig;
     // If the echo overlaps the launch, his head is already in flight.
-    if ((name === 'his arm' || name === 'offer') && this.rollingSkull.mesh.parent?.visible) rig.head.visible = false;
+    if (name === 'his arm' || name === 'offer') {
+      if (this.rollingSkull.mesh.parent?.visible) rig.head.visible = false;
+      else if (name === 'his arm') this.rollingSkull.holdFrom(this.motion.skull);
+    }
     switch (name) {
       case 'the break': {
         const stamp = 1 - ease(t, 0, .14), jolt = ease(t, .12, .22) - ease(t, .22, .46);

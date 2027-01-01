@@ -89,7 +89,11 @@ export class SkullShow {
       const mesh = actor.stone.mesh, skull = mesh.userData.bowlerSkull as BowlerSkull | undefined;
       const face = mesh.userData.skull as { visual: THREE.Mesh; shut: THREE.BufferGeometry; open: THREE.BufferGeometry } | undefined;
       if (!face && !skull) continue;
-      const ahead = this.look.set(0, 0, 1).applyQuaternion(mesh.quaternion).dot(chase.tangentBoulder(actor.progress)), stuck = actor.phase === 'jammed', turned = actor.stuck - actor.turns;
+      const free = skull?.roll(actor.phase === 'dropping' && actor.flight ? actor.aloft / actor.flight : 1);
+      this.look.set(0, 0, 1);
+      if (skull) this.look.applyQuaternion(skull.mesh.quaternion);
+      const ahead = this.look.applyQuaternion(mesh.quaternion).dot(chase.tangentBoulder(actor.progress));
+      const stuck = actor.phase === 'jammed', turned = actor.stuck - actor.turns;
       const open = stuck ? turned > .55 && actor.stuck < actor.breaks - 1.1 : ahead > .3;
       if (face) {
         const geometry = open ? face.open : face.shut;
@@ -99,7 +103,7 @@ export class SkullShow {
         const crush = THREE.MathUtils.smoothstep(ahead, .24, .94);
         const gasp = THREE.MathUtils.smoothstep(turned, .3, .9)
           * THREE.MathUtils.smoothstep(actor.breaks - actor.stuck, .85, 1.35);
-        skull.pose(2 + (stuck ? 27 * gasp : 17 * crush), 0, 1.2 + 1.6 * crush);
+        skull.pose(2 + (stuck ? 27 * gasp : 17 * crush), 0, 1.2 + 1.6 * crush, free);
       }
       if (actor.phase === 'waiting' || actor.phase === 'gone') continue;
       light = (skull ? 233 : 420) * (.12 + .88 * Math.max(0, ahead)); this.lamp.position.copy(mesh.position).addScaledVector(this.look, actor.stone.r * 1.3);

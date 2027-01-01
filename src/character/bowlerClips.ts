@@ -62,6 +62,13 @@ const arm = (wrist: Point, pole: Point, curl: number, fingers?: Point, palm?: Po
   ({ wrist, pole, curl, fingers, palm, gesture });
 const foot = (x: number, z: number, yaw: number, y = 4.2, pitch = 0, roll = 0, pole?: Point): Leg =>
   ({ ankle: [x, y, z], angles: [pitch, yaw, roll], pole });
+
+// The toe is rounded. Pitching a planted shoe around the ankle would bury
+// it. Roll on the front cap of Boneman's outsole, then add airborne lift.
+function onToe(pitch: number): number {
+  const theta = THREE.MathUtils.degToRad(pitch), c = Math.cos(theta), s = Math.sin(theta);
+  return (4.2 / .05) * (.0325 * c + .1325 * s + .0675 * Math.hypot(.26 * c, s));
+}
 const up: Point = [0, 1, 0], down: Point = [0, -1, 0], ahead: Point = [0, 0, 1];
 
 // Palm shelf below the equator. Slide the wrist back along the fingers
@@ -130,7 +137,7 @@ function bowl(t: number, headless: boolean): BowlerPose {
         [.12 + .5 * follow, -.1 + 1.4 * sweep, 1 - sweep], [.3, 1 - sweep, -sweep], 'splay'),
       left: arm([44 - 12 * follow, 61 + 12 * sink - 18 * follow, 8 - 18 * follow], [30, 72, 3], .16),
       legL: foot(10, 24, -6, 4.2, 0, 0, [12, 20, 48]),
-      legR: foot(-13 + 31 * heel, -21 + 9 * heel, -28 - 29 * heel, 9 + 12 * heel, 28 + 23 * heel, -10 * heel),
+      legR: foot(-13 + 31 * heel, -21 + 9 * heel, -28 - 29 * heel, onToe(28 + 23 * heel) + 6 * heel, 28 + 23 * heel, -10 * heel),
     },
   };
 }
@@ -157,7 +164,7 @@ function balance(t: number, name: string): BowlerPose {
       hips: [-6 + 6 * punch, 37 + 10 * punch, 0], neck: [-8 + 15 * punch, 67 + 16 * punch, 12 - 19 * punch], twist: -18,
       right: arm([-31 + 13 * punch, 68 + 37 * punch, 11], [-36, 65 + 27 * punch, 6], 1),
       left: arm([26, 63 - 7 * punch, 19 - 20 * punch], [37, 73, -7], .98),
-      legL: foot(4, 6, 10), legR: foot(-19 - 5 * punch, -11, -16, 6 + 18 * punch, 28, 0, [-25, 54, 21]),
+      legL: foot(4, 6, 10), legR: foot(-19 - 5 * punch, -11, -16, onToe(28) + 13 * punch, 28, 0, [-25, 54, 21]),
     },
   };
   const shift = 18 * lean - 6 * recover;
@@ -167,7 +174,7 @@ function balance(t: number, name: string): BowlerPose {
       hips: [3 - 6 * lean, 42 - 3 * lean, -2], neck: [3 + shift, 76 - 3 * lean, 8], twist: 12,
       right: arm([-31 + shift, 79 + 7 * lean, 10], [-23 + shift, 68, -1], .14, [-.7, .8, 0], [1, .4, 0]),
       left: arm([32 + shift, 73 - 20 * lean, 9], [30 + shift, 68, 0], .08, [1, -.65, 0], down, 'splay'),
-      legL: foot(6, 2, 10), legR: foot(-19 - 12 * lean, -10, -22, 8 + 9 * lean, 28),
+      legL: foot(6, 2, 10), legR: foot(-19 - 12 * lean, -10, -22, onToe(28) + 7 * lean, 28),
     },
   };
 }
@@ -303,7 +310,7 @@ function stride(t: number, n: number): BowlerPose {
   const knees = ease(t, .02, .4), extend = ease(t, .27, .53);
   const support = foot(sign * 6, 6, sign * 6);
   const free = foot(-sign * 7, -29 + 36 * knees + 34 * extend, -sign * 5,
-    6 + 16 * takeoff + 12 * flight - 1.8 * extend, 15 + 39 * takeoff - 27 * flight - 15 * extend, 0,
+    onToe(15) + 14 * takeoff + 12 * flight - (onToe(15) - 4.2) * extend, 15 + 39 * takeoff - 27 * flight - 15 * extend, 0,
     [-sign * 9, height - 16 + 12 * flight, z + 12 + 11 * knees]);
 
   // In profile an open lead hand would merge with the face. Pump the
@@ -373,7 +380,7 @@ function wall(t: number, name: string): BowlerPose {
       hips: [-3, 36 + 10 * lift - 4 * rest, 2], neck: [-1, 63 + 19 * lift - 6 * rest, 17 - 31 * lift + 6 * rest], twist: 16,
       left: arm([4, y, z], [24, y - 13, z - 14], .06, [.3, 1, -.23], ahead, 'splay'),
       right: arm([-7, y - 4, z - 2], [-19, y - 16, z - 15], .6, [1, .25, 0], up),
-      legL: foot(10, 6, 15, 5 + 18 * lift, 12 + 23 * lift, 0, [12, 59, 25]), legR: foot(-8, -4, -8),
+      legL: foot(10, 6, 15, onToe(12) + 16 * lift, 12 + 23 * lift, 0, [12, 59, 25]), legR: foot(-8, -4, -8),
     },
   };
 }
@@ -492,15 +499,15 @@ function lost(t: number, name: string): BowlerPose {
       hips: [4 - 4 * pass, 22, -14], neck: [5 - 13 * pass, 26 - 6 * grope, 20], twist: 8 - 16 * pass,
       left: planted(19, 29, 1, 0),
       right: planted(-8 - 20 * reach, 27 + 8 * pat, -1, pat),
-      legL: { ...foot(12, -33, 9, 10, 60), knee: [11, 2, -12] },
-      legR: { ...foot(-14, -38, -6, 10, 62), knee: [-12, 2, -16] },
+      legL: { ...foot(12, -33, 9, onToe(60), 60), knee: [11, 2, -12] },
+      legR: { ...foot(-14, -38, -6, onToe(62), 62), knee: [-12, 2, -16] },
     } };
   }
   if (name === 'blind') return { body: {
     hips: [-6 + 12 * pass, 41 - 6 * grope, -4 + 16 * pass], neck: [-4 + 13 * pass, 74 - 4 * grope, 5 + 22 * pass], twist: 26 - 41 * pass,
     left: arm([19 + 13 * grope, 67 + 10 * pass, 34 + 22 * pass], [29, 56, 18 + 14 * pass], .12 + .31 * grope, [.24, .4, 1], down),
     right: arm([-11 - 19 * pass, 78 - 19 * pass, 47 - 9 * pass], [-27, 69, 19], .19 + .37 * pass, [-.32, .46, 1], down),
-    legL: foot(9, -13 + 38 * pass, 18, 4.2 + 13 * grope, 38 * grope), legR: foot(-10, 6, -16),
+    legL: foot(9, -13 + 38 * ease(t, .1, .6), 18, 4.2 + 13 * grope, 38 * grope), legR: foot(-10, 6, -16),
   } };
   // The bowler becomes the tenth pin. Hold the narrow stance for a beat
   // before the joints separate. The fragments then disappear into the heap.

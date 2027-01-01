@@ -31,6 +31,8 @@ export function lightBowler(material: THREE.Material, light: THREE.Uniform<numbe
  * Never add morphs or shader hooks to the player's shared resources. */
 export class BowlerSkull {
   private readonly face = new THREE.Vector3();
+  private readonly releaseFace = new THREE.Vector3();
+  private readonly releaseRotation = new THREE.Quaternion();
   readonly mesh: HeadMesh;
 
   constructor(mesh: HeadMesh = createMeshyHead().mesh, light = new THREE.Uniform(.68)) {
@@ -98,10 +100,28 @@ export class BowlerSkull {
     this.mesh.scale.set(headWidth, 1, headDepth).multiplyScalar(2 * radius);
   }
 
-  pose(degrees: number, shutEye: number, heat: number): void {
-    const open = THREE.MathUtils.clamp(degrees / 30, 0, 1);
-    this.mesh.morphTargetInfluences![0] = open;
-    this.face.set(open, shutEye, heat);
+  /** Remember the last lit pose relative to the ball. The physics angle
+   * is chosen to make the eyes face the road at specific stations. */
+  holdFrom(held: BowlerSkull): void {
+    const ball = this.mesh.parent;
+    if (!ball) return;
+    this.releaseRotation.copy(ball.getWorldQuaternion(new THREE.Quaternion())).invert()
+      .multiply(held.mesh.getWorldQuaternion(new THREE.Quaternion()));
+    this.releaseFace.copy(held.face);
+  }
+
+  // Spin out of the grip during flight. Rejoin the authored roll before
+  // landing so the light on the road, the leap and the jam stay in sync.
+  roll(flight: number): number {
+    const free = THREE.MathUtils.smoothstep(flight, 0, .66);
+    this.mesh.quaternion.identity().slerp(this.releaseRotation, 1 - free);
+    return free;
+  }
+
+  pose(degrees: number, shutEye: number, heat: number, free = 1): void {
+    this.face.set(THREE.MathUtils.clamp(degrees / 30, 0, 1), shutEye, heat);
+    if (free < 1) this.face.lerp(this.releaseFace, 1 - free);
+    this.mesh.morphTargetInfluences![0] = this.face.x;
   }
 
   dispose(): void {
