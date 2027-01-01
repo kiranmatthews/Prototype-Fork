@@ -19,6 +19,17 @@ function same(values: number[] | undefined, template: number[]) {
   return values?.length === template.length && template.every((n,i) => n === values[i]);
 }
 
+export function isDeckBlock(c: CustomComponent) {
+  return c.t === 'mesh' && same(c.vertices, vertices) && same(c.indices, indices);
+}
+
+export function deckBlock(size: Point = [6,1,6]): Omit<CustomComponent,'p'> {
+  return {
+    t: 'mesh', s: size, vertices: [...vertices], indices: [...indices],
+    solidSides: true, sweptLanding: true, flatShading: true, grindTopTriangles: 2,
+  };
+}
+
 /** Only offer the action switch on our simple blocks. An authored sculpture
  * may carry its own hinge, compound movement, scripted sound and debris. */
 export function deckAction(c: CustomComponent): DeckAction | undefined {
@@ -26,7 +37,7 @@ export function deckAction(c: CustomComponent): DeckAction | undefined {
   if (c.t !== 'mesh' || !cue || !cue.zone || c.solid === false || c.invisible || c.copies ||
       c.turning || cue.from?.turn !== undefined || cue.to?.turn !== undefined ||
       cue.holds || (cue.from && cue.burst !== undefined) ||
-      !same(c.vertices,vertices) || !same(c.indices,indices)) return;
+      !isDeckBlock(c)) return;
   return cue.from ? cue.to ? 'temporary' : 'arrive' : cue.to ? 'withdraw' : 'burst';
 }
 
@@ -55,10 +66,8 @@ export function setDeckAction(c: CustomComponent, action: DeckAction) {
 
 export function cueDeck(action: DeckAction, [x,y,z]: Point): Omit<CustomComponent,'p'> {
   const wall = action === 'withdraw', trap = action === 'burst';
-  const size: Point = wall ? [6,4,1] : [6,1,6];
   return {
-    t: 'mesh', s: size, vertices: [...vertices], indices: [...indices],
-    solidSides: true, sweptLanding: true, flatShading: true, grindTopTriangles: 2,
+    ...deckBlock(wall ? [6,4,1] : [6,1,6]),
     color: wall ? '#bf7350' : trap ? '#db8750' : '#589d9e',
     cue: {
       by: 'runner',

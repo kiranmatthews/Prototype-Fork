@@ -55,7 +55,9 @@ export function minefieldGuide(mines: Minefields): THREE.LineSegments {
 
 /** Work-view only. Sample the same displacement as gameplay, and show the
  * footprint at either end so an off-screen or retracted deck can be lined up. */
-export function platformGuide(c: CustomComponent): THREE.LineSegments | undefined {
+type Wiring = { from: THREE.Vector3; to: THREE.Vector3[]; nitro: boolean };
+
+export function platformGuide(c: CustomComponent, links?: Wiring): THREE.LineSegments | undefined {
   const points: THREE.Vector3[] = [];
   const line = (a: THREE.Vector3, b: THREE.Vector3) => points.push(a, b);
   const yaw = THREE.MathUtils.degToRad(c.yaw ?? 0);
@@ -105,6 +107,17 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
       }
     });
   };
+  if (links) {
+    for (const end of links.to) {
+      const apex = links.from.clone().lerp(end, .5).setY(Math.max(links.from.y, end.y) + 1);
+      line(links.from, apex);
+      line(apex, end);
+      outline(end, .42, .42);
+    }
+  }
+  if (c.t === 'crate' && c.invisible && c.kind === 'nitro')
+    wireBox(new THREE.Vector3(...c.p).addScaledVector(THREE.Object3D.DEFAULT_UP,CRATE_SIZE/2),
+      CRATE_SIZE, CRATE_SIZE, CRATE_SIZE, 0);
   if (c.cue?.zone) {
     const [x,y,z,w,h,d,a=0] = c.cue.zone;
     const center = new THREE.Vector3(x,y,z);
@@ -272,7 +285,7 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
   }
   if (!points.length) return;
   const guide = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points),
-    new THREE.LineDashedMaterial({color: 0x67e5ff, dashSize: .32, gapSize: .15, transparent: true, opacity: .9, depthWrite: false}));
+    new THREE.LineDashedMaterial({color: links ? links.nitro ? 0x91ed65 : 0xffce54 : 0x67e5ff, dashSize: .32, gapSize: .15, transparent: true, opacity: .9, depthWrite: false}));
   guide.computeLineDistances();
   guide.raycast = () => {};
   return guide;

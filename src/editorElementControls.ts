@@ -13,7 +13,7 @@ import { meshScenerySolid } from './worldSurfaceBinding';
 export const elementChoices = ['surface','waterUse','waterMotion','tidePool','minefieldTrap','landings','breakable','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry',
   'patrolAxis','deckAction','trigger','visit','ease','leaves','finishStyle','structureStyle'] as const;
 export const elementFlags = [
-  'sticky','slippery','customIceGrip','gravitySlide','ledgeGrab','feetOnly','crawlUnder','stepBlock','edgeGrinding',
+  'solidCollision','outline','strapped','concealed','sticky','slippery','customIceGrip','gravitySlide','ledgeGrab','feetOnly','crawlUnder','stepBlock','edgeGrinding',
   'lethal','outOfBounds','fixedReturn','slopedTop','checkpointTrip','solidSides','sweptLanding','ridgeGrinding',
   'gravityTrack','skateCamera','loopSide','suspended','floating','carvedLog','trip',
   'vert','sideOn','pipeLift','separateWalls','fatalOnFoot','hangLock',
@@ -57,6 +57,23 @@ function setFloor(c: CustomComponent, mode: 'normal' | 'slow' | 'sticky' | 'ice'
       delete c.tex;
     }
   }
+}
+
+/** A material change and a collision edit must clear the same contact rules. */
+export function makeMeshScenery(c: CustomComponent) {
+  c.solid = false;
+  delete c.outline; delete c.solidSides; delete c.sweptLanding; delete c.ridgeGrinding;
+  delete c.groundSpeedLimit; delete c.slip; delete c.iceGrip; delete c.slipGravity; delete c.feetOnly;
+  delete c.gravityTrack; delete c.skateCamera; delete c.outOfBounds; delete c.lethal;
+  delete c.burns; delete c.to; delete c.exitYaw;
+  if (c.materialStyle !== 'water' && c.materialStyle !== 'jungle-stream') delete c.swimDepth;
+  delete c.loopRadius; delete c.loopOffset; delete c.loopSide; delete c.loopKind;
+}
+
+function makeMeshSolid(c: CustomComponent) {
+  c.solid = true; c.scenerySolid = true;
+  delete c.burns; delete c.swimDepth;
+  if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle;
 }
 
 export function canUseSidePipe(c: CustomComponent): boolean {
@@ -177,6 +194,17 @@ export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLe
       }};
     }
   }
+  if (c.t === 'crate' && !c.drift && !c.bridgeSpan && c.kind !== 'bang' && c.kind !== 'nitrobang') {
+    if (!c.invisible) flags.outline = { value: !!c.outline, set(on) {
+      if (on) c.outline = true; else delete c.outline;
+    } };
+    if ((c.kind ?? 'wood') === 'wood') flags.strapped = { value: !!c.strapped, set(on) {
+      if (on) c.strapped = true; else delete c.strapped;
+    } };
+    if (c.kind === 'nitro' && !c.outline) flags.concealed = { value: !!c.invisible, set(on) {
+      if (on) c.invisible = true; else delete c.invisible;
+    } };
+  }
   if (c.t === 'crate' && tideCrateKind(c.kind) && !c.strapped && !c.outline && !c.invisible && !c.bridgeSpan) {
     const pools = data?.components?.filter(p => p.tide) ?? [];
     if (pools.length) {
@@ -224,6 +252,17 @@ export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLe
   }
   const painted = data?.toonPark !== undefined && c.t === 'mesh' && c.paint !== undefined;
   const loop = c.loopRadius !== undefined;
+  if (c.t === 'mesh' && !c.tide && !c.breakable && !c.cue && !loop && !c.bridgeSpan) {
+    flags.solidCollision = { value: meshScenerySolid(c), set(on) {
+      if (on) makeMeshSolid(c);
+      else { c.scenerySolid = false; makeMeshScenery(c); }
+    } };
+    if (!painted && !c.turning && !c.seen && !c.wreck && !c.materialStyle && c.solid !== false)
+      flags.outline = { value: !!c.outline, set(on) {
+        if (on) { makeMeshSolid(c); c.outline = true; }
+        else delete c.outline;
+      } };
+  }
   if (c.t === 'gate' && !data?.encounter && !data?.downhill)
     choices.finishStyle = selector(c.invisible ? c.w === undefined ? 'hiddenPad' : 'doorway' : 'pad',
       ['pad','hiddenPad','doorway'], value => {

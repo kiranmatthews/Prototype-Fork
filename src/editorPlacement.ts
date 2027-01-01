@@ -1,5 +1,5 @@
 import { isPlatformPreset, placementOffset, platformPresets } from "./editorPlatforms";
-import { elementPresets, isElementPreset } from "./editorElements";
+import { elementPresets, elementType, isElementPreset } from "./editorElements";
 import { liveCrates, type Placement } from "./editorPlaytest";
 import type { CustomComponent } from "./level";
 
@@ -142,6 +142,7 @@ export class PlacementControls {
     if (!c || !type) { delete this.panel.dataset.placing; this.origin = undefined; return; }
     this.origin = origin && [origin[0], origin[1] - placementOffset(type), origin[2]];
     this.panel.dataset.placing = "true";
+    if (type === "crate") type = elementType(c) ?? type;
     this.kind.value = type === "crate" ? c.kind ?? "wood" : type;
     this.hint.textContent = isElementPreset(type) ? elementPresets[type].hint :
       c.t === "spinbridge" ? "XYZ marks the hinge. Spin to lower the bridge toward +X." :

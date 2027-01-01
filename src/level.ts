@@ -1704,12 +1704,18 @@ export function groupChainOf(
   return chain;
 }
 
-function gameplayGroupChainOf(
+export function gameplayGroupChainOf(
   c: CustomComponent,
   data: CustomLevelData,
 ): number[] {
   const groups = groupIndex(data);
   return groupChainOf(c, data).filter((id) => !groups.get(id)?.editorOnly);
+}
+
+/** A grouped yellow switch controls any shared gameplay group. A loose
+ * switch only reveals explicitly outlined, ungrouped pieces. */
+export function switchMatches(switchGroups: readonly number[] | undefined, targetGroups: readonly number[] | undefined) {
+  return switchGroups?.length ? !!targetGroups?.some(id => switchGroups.includes(id)) : !targetGroups?.length;
 }
 
 // Where a finish gate lands when a level never had one: the deck of the
@@ -7160,6 +7166,7 @@ export class Level {
     match(roots(previous.ropeSwings.map(r => r.pivot)), roots(this.ropeSwings.map(r => r.pivot)));
     match(roots(previous.pendulums.map(r => r.pivot)), roots(this.pendulums.map(r => r.pivot)));
     match(roots(previous.loopMeshes), roots(this.loopMeshes));
+    match(previous.outlinedSurfaces, this.outlinedSurfaces);
     if (previous.breakableScenery.brokenCount) {
       const old = previous.breakableScenery.objects, current = this.breakableScenery.objects;
       match(old.flatMap(o => o.members), current.flatMap(o => o.members));
@@ -7305,10 +7312,6 @@ export class Level {
     this.poseSwingRopes();
     this.syncPhasePads(false);
     this.updateSlotSteps(false);
-    this.syncSurfaceEdgeRails();
-    this.meshSideCollisions.resetMotion();
-    this.worldSolids.resetMotion();
-    this.prepareWorldSolids();
     const key = (c: Crate) => [c.homeX, c.homeY, c.homeZ, c.art?.kind,
       !!c.wasOutline, !!c.strapped, !!c.concealed, !!c.cargo].join("/");
     const homes = new Map<string, number[]>();
@@ -7326,11 +7329,18 @@ export class Level {
         if (!c.alive) c.mesh.visible = false;
         c.hitsRemaining = old.hitsRemaining;
         c.bangUsed = old.bangUsed;
+        this.restoreBangFace(c);
         c.fuse = old.fuse;
         this.setCratePending(c, !!old.pending);
       }
       return i;
     });
+    // Newly added links and the restored switches determine which surfaces
+    // exist before a player or a ground ray can sample this replacement.
+    this.syncOutlinedSurfaces(false);
+    this.meshSideCollisions.resetMotion();
+    this.worldSolids.resetMotion();
+    this.prepareWorldSolids();
     this.crateRailsDirty = this.cartonStacksDirty = true;
     const bank = (old: CheckpointSnapshot): CheckpointSnapshot => ({
       spawnPos: old.spawnPos.clone(), boards: old.boards,
@@ -8293,21 +8303,52 @@ export class Level {
 
   private outlinedSurfaces:{mesh:THREE.Mesh;component:CustomComponent;groups:number[];active:boolean;opacity:number;color:THREE.Color;bridge?:CarlisleBonusBridgeVisual}[]=[];
   private readonly carlisleBridgeVisuals:CarlisleBonusBridgeVisual[]=[];
-  private syncOutlinedSurfaces():void {
-    for(const surface of this.outlinedSurfaces){
-      const active=this.crates.some(c=>c.bang&&c.bangUsed&&!c.pending&&
-        (surface.groups.length?c.groupIds?.some(id=>surface.groups.includes(id)):!c.groupIds?.length));
-      if(active===surface.active)continue;
-      const material=surface.mesh.material as THREE.MeshLambertMaterial;
-      material.wireframe=!active;material.opacity=active?surface.opacity:.22;
-      material.transparent=material.opacity<1;material.depthWrite=active;
-      material.color.copy(active?surface.color:new THREE.Color('#e8c86c'));material.needsUpdate=true;
-      if(active&&!surface.active)this.groundMeshes.push(surface.mesh);
-      if(!active&&surface.active){const i=this.groundMeshes.indexOf(surface.mesh);if(i>=0)this.groundMeshes.splice(i,1);}
-      surface.active=active;
+  private ghostSurface(index: number) {
+    // Capture the final material after applying ice and other floor treatments.
+    const surface = this.outlinedSurfaces[index];
+    const material = surface.mesh.material as THREE.MeshLambertMaterial;
+    surface.opacity = material.opacity;
+    surface.color.copy(material.color);
+    material.wireframe = true;
+    material.opacity = .22;
+    material.transparent = true;
+    material.depthWrite = false;
+    material.color.set('#e8c86c');
+  }
+
+  private syncOutlinedSurfaces(refresh = true): void {
+    // The switch state is authoritative even when an edit changed the
+    // wiring or inserted a new target after a checkpoint was banked.
+    const used = this.crates.filter(c => c.bang && c.bangUsed && !c.pending);
+    const revealed = (groups?: number[]) => used.some(c => switchMatches(c.groupIds, groups));
+    for (const c of this.crates) if (c.wasOutline && !c.bang && !c.nitroBang) {
+      const pending = !revealed(c.groupIds);
+      if (c.pending !== pending) this.setCratePending(c, pending);
+    }
+    let changed = false;
+    for (const surface of this.outlinedSurfaces) {
+      const active = revealed(surface.groups);
+      if (active === surface.active) continue;
+      changed = true;
+      const material = surface.mesh.material as THREE.MeshLambertMaterial;
+      material.wireframe = !active;
+      material.opacity = active ? surface.opacity : .22;
+      material.transparent = material.opacity < 1;
+      material.depthWrite = active;
+      if (active) {
+        material.color.copy(surface.color);
+        this.groundMeshes.push(surface.mesh);
+      } else {
+        material.color.set('#e8c86c');
+        const i = this.groundMeshes.indexOf(surface.mesh);
+        if (i >= 0) this.groundMeshes.splice(i, 1);
+      }
+      material.needsUpdate = true;
+      surface.active = active;
       surface.bridge?.setActive(active);
     }
     this.syncSurfaceEdgeRails();
+    if (changed && refresh) this.prepareWorldSolids();
   }
   private staticSurfaceMaterials=new Map<string,THREE.MeshLambertMaterial|THREE.MeshStandardMaterial|THREE.MeshPhongMaterial|THREE.MeshBasicMaterial>();
   private replacedSurfaceMaterials: THREE.Material[] = [];
@@ -8322,7 +8363,7 @@ export class Level {
     this.jungleStreamSkyReflection?.setSky(map,tint);
   }
   private custardFinale:CustardFinalePresentation|undefined;
-  private buildSurfaceMesh(c: CustomComponent, outlineGroups:number[]=[]): void {
+  private buildSurfaceMesh(c: CustomComponent, outlineGroups?: number[]): void {
     if (this.bowler) {
       const scenery = this.bowler.bind(c);
       if (!scenery) return;
@@ -8637,9 +8678,10 @@ export class Level {
     if(c.breakable)this.breakableScenery.add(mesh,c.breakable,c.breakGroup);
     if(c.outline&&c.solid!==false){
       mesh.userData.outlinedSurface=true;
-      this.outlinedSurfaces.push({mesh,component:JSON.parse(JSON.stringify(c)),groups:outlineGroups,
+      this.outlinedSurfaces.push({mesh,component:JSON.parse(JSON.stringify(c)),groups:outlineGroups ?? [],
         active:false,opacity:material.opacity,color:material.color.clone(),bridge});
-      material.wireframe=true;material.opacity=.22;material.transparent=true;material.depthWrite=false;material.color.set('#e8c86c');
+      // Untagged hand-built meshes skip the component material pass.
+      if (!outlineGroups) this.ghostSurface(this.outlinedSurfaces.length - 1);
     }else if (c.solid !== false) this.groundMeshes.push(mesh);
     if(c.cue)this.setPieces.add(mesh,c.cue,c.solid!==false);
     if(c.turning)this.setPieces.addTurning(mesh,c.turning);
@@ -9682,13 +9724,17 @@ export class Level {
     const buildTagged = (idx: number, fn: () => void): void => {
       const before = this.root.children.length;
       const groundBefore = this.groundMeshes.length,wallBefore=this.walls.length;
+      const outlineBefore = this.outlinedSurfaces.length;
       const sceneryPolicy=this.decorScenerySolid;this.decorScenerySolid=data.components[idx].scenerySolid;
       try{fn();}finally{this.decorScenerySolid=sceneryPolicy;}
       const surface = data.components[idx];
+      // A dormant outline needs its future contact and material settings,
+      // but must stay out of every ground query until a switch reveals it.
+      const floors = this.groundMeshes.slice(groundBefore);
+      for (let i = outlineBefore; i < this.outlinedSurfaces.length; i++) floors.push(this.outlinedSurfaces[i].mesh);
       // A custom shader or hidden collision proxy need not carry texKind.
       // Preserve the authored material separately without changing friction.
-      if (surface.tex) for (let g=groundBefore;g<this.groundMeshes.length;g++)
-        this.groundMeshes[g].userData.soundTexture ??= surface.tex;
+      if (surface.tex) for (const mesh of floors) mesh.userData.soundTexture ??= surface.tex;
       const nativeTimber=surface.dkind==='trialsv2plank'&&['spinbridge','mover','crumble','phasepad','ramp'].includes(surface.t);
       const nativeMasonry=surface.dkind==='stonepaver'&&surface.t==='mesh'&&surface.outline;
       const nativeHammer=surface.t==='crusher'&&surface.dkind==='ancientcanyonrock';
@@ -9713,11 +9759,11 @@ export class Level {
         for (let g = groundBefore; g < this.groundMeshes.length; g++)
           this.groundMeshes[g].userData.ledgeGrab = surface.ledgeGrab;
       }
-      if (surface.feetOnly) for (let g=groundBefore;g<this.groundMeshes.length;g++) this.groundMeshes[g].userData.feetOnly=true;
-      if (surface.groundSpeedLimit !== undefined) for (let g=groundBefore;g<this.groundMeshes.length;g++) {
-        this.groundMeshes[g].userData.groundSpeedLimit=surface.groundSpeedLimit;
+      if (surface.feetOnly) for (const mesh of floors) mesh.userData.feetOnly = true;
+      if (surface.groundSpeedLimit !== undefined) for (const mesh of floors) {
+        mesh.userData.groundSpeedLimit = surface.groundSpeedLimit;
         // Slow ground painted as goo is STICKY: the same pace, and it holds on to what leaves it (stickyGoo.ts).
-        if (surface.tex === 'goo') this.groundMeshes[g].userData.sticky = true;
+        if (surface.tex === 'goo') mesh.userData.sticky = true;
       }
       if (surface.t === "wall" || surface.t === "wallpath") {
         const mesh = this.root.children[before] as THREE.Mesh;
@@ -9746,8 +9792,7 @@ export class Level {
       const frozenDeck = surface.tex === 'bridge-ice' && ['platform','crumble','mover'].includes(surface.t) && !surface.pts;
       if (frozenDeck) for (let g=groundBefore;g<this.groundMeshes.length;g++)
         dressCarlisleTimberDeck(this.groundMeshes[g],surface,true);
-      if (surface.slip || ((surface.tex === 'ice' || surface.tex === 'bridge-ice') && !surface.materialStyle)) for (let g = groundBefore; g < this.groundMeshes.length; g++) {
-        const mesh = this.groundMeshes[g];
+      if (surface.slip || ((surface.tex === 'ice' || surface.tex === 'bridge-ice') && !surface.materialStyle)) for (const mesh of floors) {
         if (surface.slip) {
           mesh.userData.slippy = true;
           mesh.userData.iceGrip = surface.iceGrip ?? ICE_SURFACE.grip;
@@ -9767,6 +9812,7 @@ export class Level {
           this.replacedSurfaceMaterials.push(...old);
         }
       }
+      for (let i = outlineBefore; i < this.outlinedSurfaces.length; i++) this.ghostSurface(i);
       for (let c = before; c < this.root.children.length; c++) {
         if (this.root.children[c].userData.shared) continue; // (made for this one, but it holds the parts of many)
         this.root.children[c].traverse((o) => {
@@ -13296,25 +13342,8 @@ export class Level {
       sfx.play("crateBreak1", 0.6, 1.2);
       return;
     }
-    this.activateOutlines(
-      crate.groupIds && crate.groupIds.length > 0 ? crate.groupIds : null,
-    );
-    sfx.play("crateBreak1", 0.6, 1.4);
-  }
-
-  // Swap outline ghosts for the real crates. `filter` = group ids that count
-  // as wired; null = only outlines with no group of their own.
-  private activateOutlines(filter: number[] | null): void {
-    for (const c of this.crates) {
-      if (!c.pending) continue;
-      const ids = c.groupIds ?? [];
-      const wired =
-        filter === null
-          ? ids.length === 0
-          : ids.some((id) => filter.includes(id));
-      if (wired) this.setCratePending(c, false);
-    }
     this.syncOutlinedSurfaces();
+    sfx.play("crateBreak1", 0.6, 1.4);
   }
 
   // Flip a crate between ghost (outline) and real — both faces are kept so

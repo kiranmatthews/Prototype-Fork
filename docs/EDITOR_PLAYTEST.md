@@ -122,6 +122,8 @@ console.log(result.saved, result.storageHealthy)
 | `await editor.pointer()` | Current cursor in viewport CSS pixels, the last game-canvas hit and its piece, or null before any pointer input. |
 | `await editor.inspect(target?, reveal = false)` | Select a target or ordered array of indices, read the held selection or get an initial suggestion. Pass true to show the panel. |
 | `await editor.nearby(search = "", limit = 12)` | Up to 100 editable matches ordered by distance in play. Each includes an index and projected `screen` centre, or null outside the view. A centre can be occluded. |
+| `await editor.group(indices, expectedLevel?)` | Group two or more unlocked pieces. To nest an existing group, include all its `groupIndices`. |
+| `await editor.ungroup(indices, expectedLevel?)` | Dissolve one outer group level. Include every member of each group. |
 | `await editor.preview(spec, expectedLevel?)` | Show a temporary preview without committing. |
 | `await editor.create(spec?, expectedLevel?)` | Add and select a piece, or place the current preview when spec is omitted. |
 | `await editor.cancelPreview()` | Remove the preview. |
@@ -276,6 +278,7 @@ of the inspector to jump to a piece's settings. Work views show cyan guides.
 | Set traction | `sticky`, `slowFloor`, `ice` | XYZ is the block centre. On an existing solid platform or ordinary solid mesh, choose **Floor type**. Sticky goo adds the sticking gait and trails. Slow ground only limits pace. Ice exposes grip and downhill slide. |
 | Build stairs | `raisedStep` | Click the base of each step. Stack another on the first landing to rise 2.3 m per step. The cyan guide shows how far solid sides extend below the visible block. |
 | Duck or swim | `crawlRoof`, `water`, `tidalPool` | Click a floor to leave a 1.7 m crawling gap. Water starts at the waterline and extends down by its swimming depth. Leave space underneath it and provide banks to exit. |
+| Wire a bridge | `switchCrate`, `switchPlatform`, `nitroSwitch` | Place a switch at its base and an outline platform at its centre. The yellow switch controls outlines. The green switch detonates Nitro. |
 | Build a track | `terrain`, `woodpath` | XYZ is the start of the path. Double-click to move its nodes. Adjust berms, supports, scaffolding or side rails in the inspector. |
 | Loop | `loop`, `sideLoop`, `wallLoop` | XYZ is the entry at floor height. Follow the direction arrows. Double-click to drag radius, width or exit offset. The offset runs across an upright loop and vertically on a banked wall loop. |
 | Skate vert | `quarterpipe`, `halfpipe`, `sidePipe`, `liftPipe`, `bowlCorner`, `bowl` | XYZ is floor height, at mid-travel for a lifting pipe. Click the low stop for that preset. Use the drawn spine for a curved run or bowl. |
@@ -487,6 +490,48 @@ Use `{wrapYaw: 0}` for straight copies or `{wrapHeight: 0}` to stop repeating.
 For a track the board can ride all the way around, use the
 [rideable loop pieces](#climbing-surfaces-and-skate-lines).
 
+### Switches and outline platforms
+
+Place a **Yellow ! switch** and a **Switch platform**. Hit the switch to
+materialize the platform. It gains a top, sides, underside and grindable
+edges. Set `width`, `height`, `depth`, `yaw` and `surface` as you would on a
+normal deck. Double-click a switch or triggered platform in a work view
+to drag any of its six faces. The opposite face stays put. Double-click a
+doorway finish to change its width around the pad centre.
+An eligible solid mesh or crate can also start as an
+`outline`. Turning off `solidCollision` on a mesh removes its physical
+contact and outline.
+
+A loose yellow switch controls all ungrouped outlines. To build two
+independent bridges, select each switch with its own pieces and use
+**Group** (Ctrl/⌘ G). Select a switch in a work view to see dashed lines
+to its targets. **Select linked targets** in the inspector selects both
+the switch and its pieces. An ordinary crate grouped with a yellow switch
+automatically starts as an outline. Platforms must have **Starts as
+!-switch outline** checked. Nested groups share a switch if they share an
+outer gameplay group. Use **Ungroup** (Ctrl/⌘ Shift G) to separate them.
+
+```js
+const course = await editor.context()
+const button = await editor.create({type: "switchCrate", x: 2, y: 0, z: 0}, course.level)
+const bridge = await editor.create({type: "switchPlatform", x: 2, y: -0.5, z: -6}, button.level)
+await editor.edit({width: 5, depth: 8, surface: "sticky", pace: 2}, bridge.index, bridge.level)
+const pair = await editor.group([button.index, bridge.index], bridge.level)
+const wired = await editor.inspect(button.index)
+console.log(wired.switchLinks.targets, pair.groupIndices)
+```
+
+Inspect the target for `switchLinks.switches`. Call
+`await editor.ungroup(pair.groupIndices, pair.level)` to dissolve the pair.
+The API rejects incomplete groups, duplicate indices and locked pieces.
+A live edit keeps a fired switch active. Returning to a checkpoint
+restores its saved switches. A fresh run starts with the outlines empty.
+
+A **Nitro ! switch** affects the whole course, regardless of grouping.
+Use `strapped: true` on wood to require a body slam. For a hidden Nitro
+crate use `concealed: true` and give its exact bottom Y. Clear these
+flags before changing crate kind or linking a crate to a tide.
+
 ### Floating crates
 
 Place a **Tidal pool** or give a swimming pool a water cycle. Place a wood,
@@ -578,7 +623,9 @@ See [Climbing, surfaces and skate lines](#climbing-surfaces-and-skate-lines) for
 
 For a crate choose
 `wood` (default), `tnt`, `nitro`, `life`, `multihit`, `bouncy`, `metalbounce`,
-`metal` or `empty`. The optional `at` is `near` (default, ahead of the rider),
+`metal`, `empty`, `bang` (yellow switch) or `nitrobang` (Nitro switch).
+Check `options.kind` before changing an existing crate. Convert one loose
+crate at a time when changing to or from a switch. The optional `at` is `near` (default, ahead of the rider),
 `rider` or `pointer`. Explicit `x`, `y` and `z` override the corresponding
 suggestion. If Y is omitted, placement uses the pointed surface or the
 ground below the suggested spot. `snap: false` disables X/Z rounding and
@@ -693,6 +740,10 @@ and the file round trip. Run
 `npm run check:editor-platform-api-browser -- http://localhost:5173/` for
 Skydive controls, grouped actions, failure handling and reload with the
 inspector hidden. These checks use their own test courses.
+For the first edit of a built-in course, run
+`npm run check:editor-native-copies-browser -- http://localhost:5173/`.
+The test compares walls and grind lines in the original, the saved
+copy and the original after undo in a fresh browser profile.
 
 Run `npm run check:editor-playtest` for contact and history tests. With
 Playwright and Chrome available, run

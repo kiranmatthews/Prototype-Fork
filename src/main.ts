@@ -3660,8 +3660,9 @@ const editorApi = {
       targets: "Check state.course and state.level. Use state.pointer.index for a mouse hit, state.index for the selection, state.here for support or state.ahead. Confirm an ambiguous target with await editor.inspect(index, true).",
       placement: "Use type crate or " + [...Object.keys(platformPresets), ...Object.keys(elementPresets)].join(", ") +
         ". phasepad vanishes, slotstep withdraws. Use at 'pointer', 'rider' or 'near' (default). Optional x, y, z and snap. Preview pins the spot while the rider moves.",
-      fields: "Use state.fields or state.aliases. Numbers accept absolute or relative values. Switches take true or false. Choose selectors from state.options, including axis, loopKind, surface, dir and vkind. liveFields update in place. For crates use kind alone with wood, tnt, nitro, life, multihit, bouncy, metalbounce, metal or empty.",
+      fields: "Use state.fields or state.aliases. Numbers accept absolute or relative values. Switches take true or false. Choose selectors from state.options, including axis, loopKind, surface, dir and vkind. liveFields update in place. For crates use kind alone with a value from options.kind. Only change switch kinds on one independent crate at a time.",
       elementAliases: { ...elementAliases },
+      wiring: "Use switchCrate (yellow !) and switchPlatform, or set outline on a supported mesh or crate. Ungrouped yellow switches activate ungrouped outlines. group([switchIndex, ...targetIndices], level) wires a separate set and automatically outlines ordinary crates in it. Read switchLinks.targets or .switches. Include all groupIndices to nest or ungroup an existing group. nitroSwitch detonates Nitro course-wide.",
       verticalWrap: "Use editCourse with wrapHeight 32 to 2048 m to repeat a course vertically. Keep a clear gap at wrapBottom and the top. wrapHeight 0 turns this off. wrapYaw rotates successive copies by up to 45 degrees either way around wrapCenterX, wrapCenterZ. wrapCamera enables the spring camera. landingPool selects a soft landing marker.",
       minefields: "Read minefields(level). Use editMinefield({p:[x,y,z],s:[width,depth]}, level) for mined ground. Add spots [[x,z,radius]] and rectangles [[x,z,width,depth]] for safe areas, or charges [{p:[x,y,z],plate:[width,depth],cover:'hatch'}] for individual TNT (kind 'nitro' or 'dud' optional). Pass id from minefieldIds to update. Moving p carries children unless replacing their lists in world coordinates. Wire a rail with minefieldTrap set to an id or 'off'. Remove with {id,remove:true}.",
       tides: "Inspect a tidal pool for tideId. On a wood, Nitro or TNT crate, edit tidePool and landings (2 to 8). stop2X, stop2Z etc. are offsets from its dry home. Use tidePool: 'off' to detach.",
@@ -3683,6 +3684,7 @@ const editorApi = {
         "edit({pickupLift: true, pickupFloorY: 0}, index, level)", "edit({walkableTop: true}, index, level)",
         "edit({surface: 'sticky', pace: 1.4}, index, level)", "edit({loopKind: 'side', loopRadius: 5, loopWidth: 2, loopExitOffset: 3.2}, index, level)",
         "edit({length: 6, swingAmp: .7, ferryRange: 5, axis: 'x'}, index, level)", "edit({sideOn: true, fatalOnFoot: true}, halfpipe, level)",
+        "group([switchIndex, platformIndex], level)", "ungroup(state.groupIndices, level)",
         "convert('mover', target, level)", "sequence('takeTurns', [first, second], level)",
         "preview({type: 'crate', at: 'pointer'}, level)", "create(spec, level) or create(undefined, level) to place the preview",
         "cancelPreview()", "undo()", "redo()", "save()", "view('player' | '3d' | 'x' | 'y' | 'z')", "close()",
@@ -3730,6 +3732,16 @@ const editorApi = {
   async editCourse(values: EditorValues, expectedLevel?: string) {
     const instance = await editingCourse(expectedLevel);
     instance.editCourse(values);
+    return instance.inspectSelection();
+  },
+  async group(indices: number[], expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.groupTargets(indices);
+    return instance.inspectSelection();
+  },
+  async ungroup(indices: number[], expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.groupTargets(indices, true);
     return instance.inspectSelection();
   },
   convert(type: DeckVariant, target: EditorTarget | number[] = "selected", expectedLevel?: string) {

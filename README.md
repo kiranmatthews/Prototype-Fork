@@ -81,6 +81,9 @@ to change routes, convert blocks and sequence steps in the running game.
 See [Climbing, surfaces and skate lines](docs/EDITOR_PLAYTEST.md#climbing-surfaces-and-skate-lines)
 for ladders, rigging, ropes, suspension bridges, water, sticky floors, loops and pipes.
 The ADD palette, **Add object** and the Skydive API share these presets.
+To reveal a bridge on impact, pair a yellow **!** crate with a
+[switch platform](docs/EDITOR_PLAYTEST.md#switches-and-outline-platforms).
+Select the switch to see which pieces it controls.
 Search ADD for **Board pickup**, [Mined ground](docs/EDITOR_PLAYTEST.md#mined-ground)
 or [Vertical wrap](docs/EDITOR_PLAYTEST.md#repeating-a-course-vertically)
 to open their course settings in **PROJECT**.

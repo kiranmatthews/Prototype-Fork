@@ -6,14 +6,14 @@ import {
   platformControls, platformPresets, sequenceLabels, sequenceOptions, sequencePlatforms,
   type DeckVariant, type PlatformFlag,
 } from "./editorPlatforms";
-import { editorField, editorNumber, liveCrateKind, pieceLabel, planPlatformEdit, platformAliases, PlaytestTargets, type EditorTarget, type EditorValues,
+import { editorField, editorNumber, liveCrateKind, switchKind, pieceLabel, planPlatformEdit, platformAliases, PlaytestTargets, type EditorTarget, type EditorValues,
   type EditorSnapshot, type EditorView, type Placement, type PointerSample } from "./editorPlaytest";
-import { elementControls, tideCrateKind, type ElementFlag, type ElementChoice } from "./editorElementControls";
-import { deckAction } from "./editorCues";
+import { elementControls, makeMeshScenery, tideCrateKind, type ElementFlag, type ElementChoice } from "./editorElementControls";
+import { deckAction, isDeckBlock } from "./editorCues";
 import { elementPresets, elementType, pieceSearch, isElementPreset, makeEnemy, rebuildLoop, loopYaw, resizeSheet, sheetSize, deckPins, selfPinned, type ElementPreset } from "./editorElements";
 import { PlacementControls } from "./editorPlacement";
 import type { Player } from "./player";
-import {meshScenerySolid,decorScenerySolid} from './worldSurfaceBinding';
+import {decorScenerySolid} from './worldSurfaceBinding';
 import { trampolineBounce } from './trampolineSurface';
 import { FALL_AWAY_SURFACE } from './surfaceBehavior';
 import {BLOCKWORKS_SURFACE_KINDS,type BlockworksSurfaceKind} from './blockworksSurfaces';
@@ -63,7 +63,7 @@ import {
   getUserLevels,
   parseCustomLevelJson,
   cleanLevelName,
-  groupChainOf,
+  groupChainOf, gameplayGroupChainOf, switchMatches,
   TEX_KINDS,
   EMISSIVE_COMPONENT_TYPES,
   slotStepMaxSlide,
@@ -1155,11 +1155,7 @@ export const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           box(x, "#b5762f", "#7a4a18");
           glyph(x, "!", "#ffd934");
         },
-        make: (at) => ({
-          t: "crate",
-          p: [at.x, at.y + 0.5, at.z],
-          kind: "bang",
-        }),
+        ...elementItem("switchCrate", "yellow metal switch bang outline wire"),
       },
       {
         label: "nitro !",
@@ -1167,11 +1163,19 @@ export const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           box(x, "#2fae44", "#0e4a18");
           glyph(x, "!", "#eafff0");
         },
-        make: (at) => ({
-          t: "crate",
-          p: [at.x, at.y + 0.5, at.z],
-          kind: "nitrobang",
-        }),
+        ...elementItem("nitroSwitch", "green nitro switch nitrobang detonate"),
+      },
+      {
+        ...elementItem("switchPlatform", "ghost outline wire bridge yellow !"),
+        label: "switch platform",
+        icon: x => {
+          x.strokeStyle = "#ffcf66";
+          x.lineWidth = 1.5;
+          x.setLineDash([3, 2]);
+          x.strokeRect(2, 7, 20, 11);
+          x.setLineDash([]);
+          glyph(x, "!", "#ffcf66");
+        },
       },
       {
         label: "metal block",
@@ -2585,7 +2589,7 @@ export class Editor {
       this.playtest?.box(this.selected, this.selBoxes[0].box)?.expandByScalar(.15);
       const input = this.liveCrateY;
       if (input && !this.cancelScrub && document.activeElement !== input) {
-        const base = this.playtest?.crateBottom(this.selected);
+        const base = this.playtest?.crateBottom(this.selected, true);
         if (base !== undefined && Number(input.value) !== base) input.value = String(base);
       }
     }
@@ -2776,11 +2780,32 @@ export class Editor {
 
   /** Public, serializable observations only. Avoid returning scene objects or
    * arrays of vertices to a tool that just needs the numbers in front of it. */
+  private switchLinks(piece: CustomComponent) {
+    const yellow = piece.t === "crate" && piece.kind === "bang";
+    const green = piece.t === "crate" && piece.kind === "nitrobang";
+    if (!yellow && !green && !piece.outline && (piece.t !== "crate" || piece.grp === undefined)) return;
+    const groups = gameplayGroupChainOf(piece, this.data);
+    const indices: number[] = [];
+    this.data.components.forEach((c, i) => {
+      if (green) {
+        if (c.t === "crate" && c.kind === "nitro") indices.push(i);
+        return;
+      }
+      if (yellow) {
+        if (c.t === "crate" ? switchKind(c.kind) || (!groups.length && !c.outline) : c.t !== "mesh" || !c.outline) return;
+      } else if (c.t !== "crate" || c.kind !== "bang" || (!piece.outline && !groups.length)) return;
+      if (switchMatches(groups, gameplayGroupChainOf(c, this.data))) indices.push(i);
+    });
+    if (!yellow && !green && !piece.outline && !indices.length) return;
+    return yellow || green ? { targets: indices } : { switches: indices };
+  }
+
   inspectSelection() {
     const c = this.data.components[this.selected];
     const preview = this.placement?.piece;
     const pieces = this.sel.map(i => this.data.components[i]);
     const single = pieces.length === 1 ? c : undefined;
+    const group = c && this.rootGroupOf(this.selected);
     const fields: EditorValues = Object.fromEntries([...this.selectionFields()].map(([key, f]) => [key, f.get()]));
     if (single?.t === "thorn") {
       fields.color = single.color ?? THORN_DEFAULT_COLOR;
@@ -2804,6 +2829,8 @@ export class Editor {
       level: this.targetId, course: this.targetName, mode: "editor", view: this.view,
       courseSettings: courseSettings(this.data, this.targetId),
       minefieldIds: this.data.minefields?.map(f => f.id) ?? [],
+      group, groupIndices: group === undefined ? [] : this.groupMembers(group),
+      switchLinks: c && this.switchLinks(c),
       selection: [...this.sel], index: this.selected, name: c?.nm || (c?.t === "crate" ? pieceLabel(c) : undefined),
       type: c?.t, preset: c && elementType(c), kind: c?.kind ?? (c?.t === "crate" ? "wood" : undefined), position: c?.p.slice(),
       ...this.playtest?.describe(this.data, this.selected),
@@ -2823,7 +2850,7 @@ export class Editor {
               cycle: part.cycle ?? 4, turns: part.beats ?? 2, itsTurn: part.beat ?? 0, phase: part.phase ?? 0,
               ...(part.t === "slotstep" ? { autoSlide: part.slide === undefined } : { customLitShare: part.amp !== undefined }),
             } : undefined;
-          return { index, type: part.t, timing, kind: part.kind ?? (part.t === "crate" ? "wood" : undefined),
+          return { index, type: part.t, group: this.rootGroupOf(index), timing, kind: part.kind ?? (part.t === "crate" ? "wood" : undefined),
             position: part.p.slice(), renderState, rendered: renderState === "rendered" };
         }) }),
         liveFields: [...this.playtest.fields(this.selected)],
@@ -2832,6 +2859,7 @@ export class Editor {
       fields, aliases, path: single && inspectPath(single), tideId: single?.tide?.id,
       options: {
         ...choices,
+        ...(single?.t === "crate" && { kind: this.crateKinds(single) }),
         ...(controls?.axis && { axis: controls.axis.choices }),
         convertTo: this.conversionOptions(pieces), sequence: sequenceOptions(pieces),
       },
@@ -2840,25 +2868,40 @@ export class Editor {
     };
   }
 
-  /** A floating crate can change kind individually through a rebuild.
+  private crateKinds(c: CustomComponent, multi = false) {
+    return CRATE_KINDS.filter(kind => {
+      if (multi) return liveCrateKind(kind);
+      if (c.drift) return tideCrateKind(kind);
+      if (c.strapped || c.invisible || c.dkind) return kind === (c.kind ?? "wood");
+      if (switchKind(kind) || switchKind(c.kind))
+        return kind === c.kind || (c.grp === undefined && !c.outline && !c.bridgeSpan);
+      return true;
+    });
+  }
+
+  /** Changing a switch or a floating crate rebuilds its native links.
    * Never unlink one implicitly as part of a batch. */
   editCrates(indices: number[], kind: unknown): void {
     const session = this.requireLiveTools();
-    if (!liveCrateKind(kind)) throw new Error("Invalid crate kind");
-    const linked = indices.length === 1 && !!this.data.components[indices[0]]?.drift;
+    if (!liveCrateKind(kind) && !switchKind(kind)) throw new Error("Invalid crate kind");
+    this.checkSelection(indices);
+    const single = indices.length === 1 ? this.data.components[indices[0]] : undefined;
+    const linked = !!single?.drift;
     if (linked && !tideCrateKind(kind)) throw new Error("A floating crate needs wood, TNT or Nitro");
     const rebuild = this.forkOnFirstCommit || this.data.downhill;
-    if (!indices.length || new Set(indices).size !== indices.length ||
-        indices.some(i => {
-          const c = this.data.components[i];
-          return !Number.isInteger(i) || c?.t !== "crate" || c.lk || c.outline || c.strapped || (c.drift && !linked) ||
-            !liveCrateKind(c.kind ?? "wood") || (!rebuild && !session.canChangeCrate(i, linked));
-        }))
+    const special = single && (linked || switchKind(kind) || switchKind(single.kind) ||
+      single.outline || this.switchLinks(single)?.switches?.length);
+    if (indices.some(i => {
+      const c = this.data.components[i];
+      return c.t !== "crate" || c.strapped || c.invisible || c.dkind || !this.crateKinds(c, !single).includes(kind) ||
+        (!single && (c.drift || c.outline || switchKind(c.kind))) ||
+        (!rebuild && (!session.canChangeCrate(i, linked) || (!special && session.crateBottom(i) === undefined)));
+    }))
       throw new Error("Choose distinct, unlocked, independent crates");
     this.cancelPlacement();
     const changed = indices.filter(i => (this.data.components[i].kind ?? "wood") !== kind);
     for (const i of changed) this.data.components[i].kind = kind;
-    if (changed.length && !(rebuild || linked ? this.commit() : this.commitInPlay("", changed)))
+    if (changed.length && !(rebuild || special ? this.commit() : this.commitInPlay("", changed)))
       throw new Error("Crate change rejected");
     this.setSelection(indices);
     this.showPlaytestStatus();
@@ -4351,11 +4394,29 @@ export class Editor {
     return (this.data.groups ?? []).reduce((m, g) => Math.max(m, g.id), -1) + 1;
   }
 
+  /** API writes address complete groups only. The work-view gesture can
+   * intentionally pull out a single member by drilling into its group. */
+  groupTargets(indices: number[], dissolve = false): void {
+    this.requireLiveTools();
+    if (!Array.isArray(indices) || (!dissolve && indices.length < 2))
+      throw new Error("Group at least two distinct component indices");
+    this.checkSelection(indices);
+    const selected = new Set(indices);
+    const roots = new Set(indices.map(i => this.rootGroupOf(i)));
+    if (dissolve && roots.has(undefined)) throw new Error("Choose only grouped pieces");
+    if (!dissolve && !roots.has(undefined) && roots.size === 1)
+      throw new Error("These pieces are already grouped");
+    for (const root of roots) if (root !== undefined && this.groupMembers(root).some(i => !selected.has(i)))
+      throw new Error("Include every member of the group listed in groupIndices");
+    this.selectTarget(indices);
+    if (!(dissolve ? this.ungroupSelection() : this.groupSelection())) throw new Error("Group change rejected");
+  }
+
   // ⌘G: bundle the selection. Fully-selected existing groups nest INTO the
   // new group; loose components join it directly (a component that's only
   // partially group-selected is pulled out of its old group — Figma rules).
-  groupSelection(): void {
-    if (this.sel.length < 2) return;
+  groupSelection(): boolean {
+    if (this.sel.length < 2) return false;
     if (!this.data.groups) this.data.groups = [];
     const G = this.nextGroupId();
     const selSet = new Set(this.sel);
@@ -4385,25 +4446,26 @@ export class Editor {
       if (g) g.parent = G;
     }
     this.data.groups.push({ id: G });
-    if (!this.commit()) return;
+    if (!this.commit()) return false;
     this.showMessage(
       `GROUPED ${this.sel.length}`,
-      'a "!" crate in a group wires its outline crates',
+      'a yellow ! switch reveals the group’s crates and outline platforms',
     );
+    return true;
   }
 
   // ⌘⇧G: dissolve the selection's outermost group(s) one level
-  ungroupSelection(): void {
-    if (!this.data.groups) return;
+  ungroupSelection(): boolean {
+    if (!this.data.groups) return false;
     const roots = new Set<number>();
     for (const idx of this.sel) {
       const r = this.rootGroupOf(idx);
       if (r !== undefined) roots.add(r);
     }
-    if (roots.size === 0) return;
+    if (roots.size === 0) return false;
     if ([...roots].some(root => this.groupMembers(root).some(index => this.isLockedIdx(index)))) {
       this.showMessage("GROUP LOCKED", "unlock every member before dissolving its group");
-      return;
+      return false;
     }
     for (const r of roots) {
       for (const c of this.data.components) if (c.grp === r) c.grp = undefined;
@@ -4411,8 +4473,9 @@ export class Editor {
         if (g.parent === r) g.parent = undefined;
       this.data.groups = this.data.groups.filter((g) => g.id !== r);
     }
-    if (!this.commit()) return;
+    if (!this.commit()) return false;
     this.showMessage("UNGROUPED");
+    return true;
   }
 
   // drop group entries no component chain references (post delete/ungroup)
@@ -4621,11 +4684,27 @@ export class Editor {
     return null;
   }
 
+  private selectionGuide() {
+    if (this.playerView || !this.toolsVisible) return;
+    // A normal click on a wired switch also selects the rest of its group.
+    const index = this.sel.length === 1 ? this.selected : this.sel.find(i => switchKind(this.data.components[i]?.kind));
+    if (index === undefined) return;
+    const c = this.data.components[index];
+    if (!c) return;
+    const links = this.switchLinks(c);
+    const connected = links?.targets ?? links?.switches;
+    if (!connected?.length) return platformGuide(c);
+    const anchor = (i: number) => {
+      const box = this.boxFor(i);
+      if (!box || box.isEmpty()) return new THREE.Vector3(...this.data.components[i].p);
+      return box.getCenter(new THREE.Vector3()).setY(box.max.y + .18);
+    };
+    return platformGuide(c, { from: anchor(index), to: connected.map(anchor), nitro: c.kind === "nitrobang" });
+  }
+
   private refreshSelectionBox(): void {
     if (this.motionGuide) this.removeHelper(this.motionGuide);
-    const selected = this.data.components[this.selected];
-    this.motionGuide = selected && this.sel.length === 1 && !this.playerView && this.toolsVisible ?
-      platformGuide(selected) : undefined;
+    this.motionGuide = this.selectionGuide();
     if (this.motionGuide) this.scene.add(this.motionGuide);
     if (this.playtest && !this.toolsVisible) {
       for (const box of this.selBoxes) this.removeHelper(box);
@@ -5859,11 +5938,11 @@ export class Editor {
           ns[idx] = v;
           cc.s = ns;
           const g = anchor ? (v - os[idx]) / 2 : 0;
-          cc.p = [
+          setComponentPosition(cc, [
             orig.p[0] + u.x * g,
             orig.p[1] + u.y * g,
             orig.p[2] + u.z * g,
-          ];
+          ]);
           if (selfPinned(orig)) cc.bridgeSpan = deckPins(cc);
         },
       });
@@ -5908,7 +5987,14 @@ export class Editor {
           cc.s = [orig.s![0], height, orig.s![2]];
           cc.p = [orig.p[0], orig.p[1] - (height - orig.s![1]), orig.p[2]];
         } });
-    } else if (c.t === "platform" || c.t === "rock" || c.t === "tumblezone") {
+    } else if (c.t === "gate" && c.invisible && c.w !== undefined && !this.data.downhill && !this.data.encounter) {
+      // Widen the opening symmetrically. The pad and finish anchor stay put.
+      for (const sign of [-1, 1]) {
+        const dir = loc(sign,0,0);
+        defs.push({ dir, pos: P.clone().setY(P.y + 2).addScaledVector(dir, c.w / 2),
+          apply(orig, target, delta) { target.w = Math.max(1, orig.w! + 2 * delta); } });
+      }
+    } else if (c.t === "platform" || c.t === "rock" || c.t === "tumblezone" || isDeckBlock(c)) {
       const s = c.s ?? this.defaultSizeFor(c)!;
       face(
         loc(1, 0, 0),
@@ -6268,7 +6354,8 @@ export class Editor {
     }
     const hit = this.pick(e as PointerEvent);
     const c = this.data.components[hit];
-    if (hit >= 0 && (RESIZABLE.has(c.t) || c.drift || c.loopRadius !== undefined || sheetSize(c))) {
+    if (hit >= 0 && (RESIZABLE.has(c.t) || c.drift || c.loopRadius !== undefined || sheetSize(c) || isDeckBlock(c) ||
+        (c.t === "gate" && c.invisible && c.w !== undefined && !this.data.downhill && !this.data.encounter))) {
       this.select(hit);
       this.setResize(hit);
       if (!this.resizeHintShown) {
@@ -8806,9 +8893,9 @@ export class Editor {
       option.disabled = option.selected = true;
       sel.appendChild(option);
     }
-    for (const k of CRATE_KINDS) {
-      if (multi && !liveCrateKind(k)) continue;
-      if (c.drift && !tideCrateKind(k)) continue;
+    const kinds = this.crateKinds(c, multi);
+    sel.disabled = kinds.length === 1;
+    for (const k of kinds) {
       const o = document.createElement("option");
       o.value = k;
       o.textContent =
@@ -8820,12 +8907,13 @@ export class Editor {
               ? "extra life"
               : k === "multihit"
                 ? "5-hit wood"
-                : k;
+                : k === "bang" ? "Yellow ! switch" : k === "nitrobang" ? "Nitro ! switch" : k;
       if (!mixed && (c.kind ?? "wood") === k) o.selected = true;
       sel.appendChild(o);
     }
     sel.addEventListener("change", () => {
-      if (multi || (this.playtest && (c.drift || this.playtest.crateBottom(indices[0]) !== undefined) && liveCrateKind(sel.value))) {
+      if (multi || (this.playtest && (c.drift || switchKind(sel.value) ||
+          this.playtest.crateBottom(indices[0], true) !== undefined))) {
         try {
           this.editCrates(indices, sel.value);
           this.saveInspection();
@@ -9246,7 +9334,7 @@ export class Editor {
     );
     num(
       "y",
-      () => this.playtest?.crateBottom(this.selected) ?? c.p[1],
+      () => this.playtest?.crateBottom(this.selected, true) ?? c.p[1],
       (v) => {
         // Even the former seating hint can be a new, deliberate height.
         // PlaytestTargets removes the flag when normal seating already agrees.
@@ -9314,6 +9402,26 @@ export class Editor {
       note.textContent = message;
       this.propsEl.appendChild(note);
     };
+    const wiring = this.switchLinks(c);
+    if (wiring) {
+      const indices = wiring.targets ?? wiring.switches ?? [];
+      const noun = wiring.targets ? c.kind === "nitrobang" ? "Nitro crate" : "target" : "switch";
+      if (!indices.length) help("No linked " + noun + " yet.");
+      else {
+        const label = indices.length + " linked " + noun + (indices.length > 1 ? noun === "switch" ? "es" : "s" : "");
+        if (indices.some(i => this.isLockedIdx(i))) help(label + " · includes locked pieces");
+        else {
+          const show = document.createElement("button");
+          show.type = "button";
+          show.className = "ed-btn";
+          show.textContent = "Select " + label;
+          show.addEventListener("click", () => this.setSelection([...indices, this.selected]));
+          this.propsEl.appendChild(show);
+        }
+        if (c.t === "crate" && !c.outline && wiring.switches)
+          help("The group automatically outlines this crate until a switch is hit.");
+      }
+    }
     const triggerRows = () => {
       choiceRow("trigger", "trigger", { always: "Always lit", runner: "Rider enters", boulder: "Boulder enters",
         beat: "Repeat on timer", checkpoint: "Active checkpoint", blast: "Explosion" });
@@ -9379,6 +9487,10 @@ export class Editor {
     // (the board rides a painted part by its park's own rules, and its paint is its whole look: rows it has no use for stay away)
     const painted = this.painted(c);
     if (c.t === "mesh") {
+      if (!c.cue && isDeckBlock(c)) {
+        sizeRow(0, "width"); sizeRow(1, "height"); sizeRow(2, "depth");
+        num("yaw °", () => c.yaw ?? 0, v => this.setYaw(c, v), 15);
+      }
       if (c.cue) {
         const cue = c.cue;
         settings("Triggered motion");
@@ -9765,42 +9877,25 @@ export class Editor {
       note.textContent = "Visual warning only. Select its pit too when moving or rotating the complete hazard.";
       this.propsEl.appendChild(note);
     } else if (c.t === "mesh") {
-      const clearLoop = (): void => {
-        delete c.loopRadius; delete c.loopOffset; delete c.loopSide; delete c.loopKind;
-      };
-      const makeScenery = (): void => {
-        c.solid = false; delete c.outline; delete c.solidSides; delete c.sweptLanding;
-        delete c.groundSpeedLimit; delete c.slip; delete c.iceGrip; delete c.slipGravity;
-        delete c.gravityTrack; delete c.skateCamera; delete c.outOfBounds; delete c.lethal; delete c.burns; delete c.to; delete c.exitYaw;
-        if(c.materialStyle!=='water'&&c.materialStyle!=='jungle-stream')delete c.swimDepth;
-        clearLoop();
-      };
       if (this.data.toonPark) this.propsEl.appendChild(this.paintRow([c]));
-      if (!painted && !c.tide && !c.breakable) this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["lime-water", "Toxic green water"], ["crown-quartz", "Faceted quartz"]],
+      if (!painted && !c.tide && !c.breakable && !c.cue && !c.outline && c.loopRadius === undefined)
+        this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["lime-water", "Toxic green water"], ["crown-quartz", "Faceted quartz"]],
         () => c.materialStyle ?? "", value => {
           if (value === "unity-sand") { c.materialStyle = value; c.tex = "sand"; delete c.swimDepth; }
           else if (value === "crown-quartz") {c.materialStyle=value;c.tex="solid";delete c.swimDepth;}
           else if (value === "water" || value === "jungle-stream" || value === 'lime-water') {
             c.materialStyle = value; c.tex = "solid";
             if (value === 'lime-water') c.scenerySolid = false;
-            makeScenery();
+            makeMeshScenery(c);
           }
           else {delete c.materialStyle;delete c.swimDepth;}
         }, "Surface texture"));
-      if (!c.tide && !c.breakable && !deckAction(c)) boolRow("solid collision", () => meshScenerySolid(c), value => {
-        c.scenerySolid=value;
-        if (value) { c.solid = true; delete c.burns; delete c.swimDepth; if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
-        else makeScenery();
-        this.renderProps();
-      });
+      switchRow("solidCollision", "solid collision");
       switchRow("solidSides", "solid vertical sides");
       switchRow("sweptLanding", "catch fast landings");
       switchRow("ridgeGrinding", "grind convex ridges");
-      if (!painted && !c.tide && !c.breakable && !c.cue) boolRow("starts as !-switch outline", () => c.outline === true, value => {
-        c.outline = value;
-        if (value) { c.solid = true; delete c.burns; delete c.swimDepth; clearLoop(); if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
-        this.renderProps();
-      });
+      switchRow("outline", "starts as !-switch outline");
+      if (c.outline) help("Hit a yellow ! switch to make this platform solid. Group it with its switch to control it separately.");
       switchRow("fog", "material fog");
       switchRow("castShadow", "cast sun shadow");
       if (!painted) num("opacity", () => c.opacity ?? (String(c.materialStyle) === "jungle-stream" ? 0.48 : 1), value => { c.opacity = Math.max(0, Math.min(1, value)); }, .05);
@@ -9825,7 +9920,7 @@ export class Editor {
         // (what gives way or moves is one thing in each place: its parts and rails would have to be taken apart together)
         this.propsEl.append(where, ...(c.wreck ? [] : [apart]));
       }
-      if (c.loopRadius === undefined && !sheetSize(c) && !deckAction(c)) {
+      if (c.loopRadius === undefined && !sheetSize(c) && !deckAction(c) && (c.cue || !isDeckBlock(c))) {
         for (const [axis, label] of [[0, "scale x"], [1, "scale y"], [2, "scale z"]] as const)
           num(label, () => c.s?.[axis] ?? 1, value => {
             const scale: [number, number, number] = [...(c.s ?? [1, 1, 1])];
@@ -10560,36 +10655,17 @@ export class Editor {
           num(`stop ${i + 2} Δz`, () => stop[1], v => stop[1] = v, .1);
         });
       }
-      if (c.kind === "bang") {
-        const note = document.createElement("div");
-        note.className = "ed-dim";
-        note.textContent =
-          "metal switch: hit it in play to materialize the OUTLINE crates in its group (⌘G). ungrouped = fires all ungrouped outlines. never breaks, not counted";
-        this.propsEl.appendChild(note);
-      } else if (!drift) {
-        // outline state: any crate can start as a pass-through ghost
-        const row = document.createElement("div");
-        row.className = "ed-row";
-        const lab = document.createElement("label");
-        lab.textContent = "outline";
-        const chk = document.createElement("input");
-        chk.type = "checkbox";
-        chk.checked = !!c.outline;
-        chk.addEventListener("change", () => {
-          if (chk.checked) c.outline = true;
-          else delete c.outline;
-          this.commit();
-        });
-        row.appendChild(lab);
-        row.appendChild(chk);
-        this.propsEl.appendChild(row);
-        if (c.outline) {
-          const note = document.createElement("div");
-          note.className = "ed-dim";
-          note.textContent =
-            'ghost (no collision) until a "!" crate in its group is hit';
-          this.propsEl.appendChild(note);
-        }
+      if (c.kind === "bang")
+        help("Hit to reveal ungrouped outlines. Group with platforms or crates (Ctrl/⌘ G) to wire a separate set. Ordinary crates in that group start as outlines.");
+      else if (c.kind === "nitrobang")
+        help("Hit to detonate all remaining Nitro crates on this course.");
+      else {
+        switchRow("strapped", "reinforced wood");
+        if (c.strapped) help("A body slam breaks this crate. Ordinary spins cannot.");
+        switchRow("concealed", "concealed Nitro");
+        if (c.invisible) help("Hidden during play. Set Y to the exact burial height.");
+        switchRow("outline", "starts as !-switch outline");
+        if (c.outline) help("A yellow ! switch reveals this crate. Group it with its switch to control it separately.");
       }
     } else if (c.t === "rock") {
       sizeRow(0, "width");

@@ -314,6 +314,78 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
       } finally { live.dispose(); replay.dispose(); }
     }
     console.log('PASS triggered mesh decks on all six faces, phase changes, checkpoint remap and reset');
+
+    const grouped = (c,grp=1) => ({...c,grp});
+    const yellow = grouped(place('switchCrate',-8,0,0));
+    const loose = place('switchCrate',8,0,0);
+    const sticky = grouped({...place('switchPlatform',0,5,0),yaw:32,tex:'goo',groundSpeedLimit:1.5,feetOnly:true},2);
+    const ice = {...place('switchPlatform',20,5,0),yaw:72,tex:'ice',slip:true,iceGrip:.37};
+    const wood = {t:'crate',p:[-5,0,7],kind:'wood',strapped:true};
+    const target = {...wood,p:[6,0,8],strapped:false,outline:true};
+    const nitro = {t:'crate',p:[-30,-1,10],kind:'nitro',invisible:true};
+    const green = place('nitroSwitch',-4,0,-8);
+    assert.deepEqual(targets.placement({type:'crate',kind:'bang',x:8,y:0,z:0}).piece,loose);
+    assert.deepEqual(targets.placement({type:'crate',kind:'nitrobang',x:-4,y:0,z:-8}).piece,green);
+    const course = fixture(yellow,loose,sticky,ice,grouped(wood),target,green,nitro,place('checkpoint',0,.5,9));
+    // An editor-authored course already uses today's crate dimensions.
+    // Old imports deliberately lower a buried crate to retain its top.
+    course.crateLayoutRevision = 1;
+    course.groups = [{id:1},{id:2,parent:1}];
+    const live = load(course), next = load({...course,components:[shifted,...course.components,grouped({...target,p:[4,0,8]})]});
+    const inspect = (world,index,expected,label) => {
+      const surface = world.outlinedSurfaces[index], mesh = surface.mesh;
+      assert.equal(surface.active,expected,label+' state');
+      assert.equal(mesh.material.wireframe,!expected,label+' artwork');
+      assert.equal(world.groundMeshes.filter(m=>m===mesh).length,expected?1:0,label+' ground list');
+      const edges = world.surfaceEdgeRails.filter(rail=>world.surfaceEdgeOwners.get(rail)===mesh);
+      assert.ok(edges.length && edges.every(rail=>rail.grindable===expected),label+' edges');
+      checkSolid(world,{mesh,home:mesh},expected,label);
+      return mesh;
+    };
+    try {
+      const find = (world,x)=>world.crates.find(c=>c.homeX===x);
+      const one = inspect(live,0,false,'grouped dormant');
+      const two = inspect(live,1,false,'loose dormant');
+      assert.equal(find(live,-5).pending,true,'ordinary grouped crate should be outlined automatically');
+      assert.ok(find(live,-5).strapped);
+      assert.ok(find(live,-30).concealed);
+      assert.equal(find(live,-30).box.min.y,-1);
+      assert.ok(one.userData.feetOnly && one.userData.sticky && one.userData.groundSpeedLimit===1.5);
+      assert.ok(two.userData.slippy && two.userData.iceGrip===.37 && two.material.userData.iceSurface);
+      const button = find(live,-8);
+      player.respawn(live,true,false,{position:new V(-8,button.box.max.y+1,0),heading:new V(0,0,-1)});
+      player.state='air'; player.grounded=false; player.vVel=-4;
+      for (let i=0;i<90 && !button.bangUsed;i++) step(live);
+      assert.ok(button.bangUsed && player.vVel>0,'a real stomp fires the switch and rebounds');
+      inspect(live,0,true,'nested group activated');
+      inspect(live,1,false,'loose still dormant');
+      assert.equal(find(live,-5).pending,false);
+      assert.equal(find(live,6).pending,true);
+      live.activateCheckpoint(live.checkpoints[0],0,0,0,'silent');
+      const map = next.inheritPlaytestProgress(live);
+      assert.equal(map.get(one),inspect(next,0,true,'preserved after unrelated edit'));
+      assert.equal(find(next,4).pending,false,'newly wired crate follows its switch');
+      next.triggerBang(find(next,8));
+      next.triggerBang(find(next,8));
+      inspect(next,1,true,'ungrouped activated once');
+      assert.equal(find(next,6).pending,false);
+      next.triggerBang(find(next,-4));
+      assert.equal(find(next,-30).alive,false,'green switch detonates concealed Nitro');
+      next.reset(false);
+      inspect(next,0,true,'checkpoint restores active group');
+      inspect(next,1,false,'checkpoint restores dormant group');
+      assert.equal(find(next,4).pending,false);
+      assert.equal(find(next,6).pending,true);
+      next.reset(true);
+      inspect(next,0,false,'restart rearms group');
+      inspect(next,1,false,'restart rearms loose');
+      assert.equal(find(next,4).pending,true);
+      assert.equal(find(next,-8).bangUsed,false);
+      next.triggerBang(find(next,-4));
+      inspect(next,0,false,'Nitro cannot reveal grouped platforms');
+      inspect(next,1,false,'Nitro cannot reveal loose platforms');
+      console.log('PASS independent ! switches, automatic crate wiring, Nitro, traction, six faces, rails, live rebuild, checkpoint and restart');
+    } finally { live.dispose(); next.dispose(); }
   }
   for (const [alias,type] of Object.entries(elementAliases))
     assert.deepEqual(place(alias,1,2,3),place(type,1,2,3),alias);

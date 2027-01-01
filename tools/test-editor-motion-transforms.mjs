@@ -696,6 +696,44 @@ try {
     editor.renderProps();
     return editor;
   };
+  check("wiring uses complete unlocked groups, including nested and editor-only groups", () => {
+    const editor = editorFor(fixture([elementPresets.switchCrate.make([0,0,0]),
+      elementPresets.switchPlatform.make([0,4,-5]),{t:'crate',kind:'wood',p:[6,0,5]},
+      {t:'crate',kind:'wood',p:[7,0,5],lk:true},{t:'crate',kind:'wood',p:[8,0,5],outline:true}]));
+    const c = editor.data.components;
+    editor.requireLiveTools = () => ({});
+    editor.showMessage = () => {};
+    editor.selectTarget = indices => {editor.sel = [...indices];};
+    const links = i => editor.switchLinks(c[i]);
+    const reject = (indices,remove=false) => {
+      const before = JSON.stringify(editor.data), n = editor.commits;
+      assert.throws(()=>editor.groupTargets(indices,remove));
+      assert.equal(JSON.stringify(editor.data),before);
+      assert.equal(editor.commits,n);
+    };
+    assert.deepEqual(links(0).targets,[1,4]);
+    assert.deepEqual(links(1).switches,[0]);
+    reject([0]); reject([0,0]); reject([0,3]); reject([0,99]); reject([0,1],true);
+    editor.groupTargets([0,1]);
+    assert.deepEqual(links(0).targets,[1]);
+    assert.deepEqual(links(4).switches,[]);
+    reject([0,1]); reject([1,2]); reject([0],true); reject([1,2],true);
+    editor.groupTargets([0,1,2]);
+    assert.deepEqual(links(0).targets,[1,2]);
+    assert.deepEqual(links(2).switches,[0]);
+    reject([0,1],true);
+    c[1].lk = true; reject([0,1,2],true); delete c[1].lk;
+    editor.groupTargets([0,1,2],true);
+    assert.deepEqual(links(0).targets,[1]);
+    assert.equal(links(2),undefined);
+    assert.equal(editor.commits,3);
+    assert.ok(normalizeCustomLevelData(editor.data));
+    editor.data.groups[0].editorOnly = true;
+    assert.deepEqual(links(0).targets,[1,4]);
+    editor.groupTargets([0,1],true);
+    assert.equal(editor.data.groups.length,0);
+    assert.equal(editor.commits,4);
+  });
   check("a routed stone has XYZ floor points and carries its trigger on translation", () => {
     const editor = traversalEditor("routedStone");
     editor.editPath({nodes:[{x:0,y:4,z:0},{x:2,y:5,z:0},{x:3,y:0,z:4}]});
@@ -828,6 +866,9 @@ try {
     ["returnportal",{exitX:2,exitY:1,exitZ:-4,x:8,y:3,z:-1,yaw:90},{to:[2,1,-4],p:[8,3,-1],yaw:90}],
     ["returnportal",{airOnly:true},{airOnly:true}],
     ["terrain",{berms:false},{berms:undefined}],
+    ["switchPlatform",{width:9,height:2,depth:3,yaw:35,surface:"sticky",pace:1.3,feetOnly:true},{s:[9,2,3],yaw:35,tex:"goo",groundSpeedLimit:1.3,feetOnly:true,outline:true}],
+    ["switchPlatform",{outline:false,surface:"ice",iceGrip:.36},{outline:undefined,tex:"ice",slip:true,iceGrip:.36}],
+    ["switchPlatform",{solidCollision:false},{solid:false,scenerySolid:false,outline:undefined,solidSides:undefined,sweptLanding:undefined}],
     ["gate",{finishStyle:"doorway",width:10,yaw:45},{w:10,invisible:true,yaw:45}],
     ["gate",{finishStyle:"hiddenPad"},{invisible:true,w:undefined}],
     ["woodpath",{terrainSupports:true,supportBaseY:-6,structure:"beach",width:8},{terrainSupports:true,supportBaseY:-6,structureStyle:"beach",w:8}],
@@ -852,6 +893,7 @@ try {
     for (const [type,patch] of [
       ["returnFloor",{width:11,lethal:true,outOfBounds:true}],["deepWater",{waterUse:"deadly",depth:5}],
       ["raisedStep",{crawlUnder:true}],["raisedStep",{suspended:true}],["raisedStep",{stepBlock:false,stepDepth:1}],
+      ["switchCrate",{outline:true}],["nitroSwitch",{outline:true}],["switchPlatform",{solidCollision:false,outline:true}],
       ["gate",{finishStyle:"hiddenPad",width:5}],["woodpath",{structureStyle:"bad"}],
       ["slopedWall",{glide:true,containment:false}],["raisedStep",{invisible:false,fullWallContact:true}],
       ["glass",{breakable:"concrete"}],["slopedWall",{collisionHeight:5}],
@@ -900,6 +942,50 @@ try {
     editor.rotateSelection(90);
     assert.deepEqual(c.wallHeights,[2,6]);
     assert.ok(normalizeCustomLevelData(editor.data));
+  });
+  check("a switch deck can become scenery and regain its contact in one edit", () => {
+    const editor = traversalEditor("switchPlatform");
+    editor.editSelection({outline:false,solidCollision:false});
+    const off = clone(editor.data);
+    assert.equal(off.components[0].solid,false);
+    assert.throws(()=>editor.editSelection({surface:"sticky",solidCollision:false}));
+    assert.deepEqual(editor.data,off);
+    editor.editSelection({surface:"ice",outline:true,iceGrip:.23,solidSides:true,solidCollision:true});
+    const deck = editor.data.components[0];
+    assert.ok(deck.solid && deck.scenerySolid && deck.outline && deck.slip && deck.solidSides);
+    assert.equal(deck.iceGrip,.23);
+    assert.ok(normalizeCustomLevelData(editor.data));
+  });
+  check("turned switch and cue decks resize each face independently and doorway edges keep the pad centred", () => {
+    for (const type of ["switchPlatform","withdrawWall","arrivalPlatform","temporaryPlatform","burstFloor"]) {
+      const editor = traversalEditor(type), c = editor.data.components[0];
+      c.yaw = 33;
+      const handles = editor.handleDefsFor(c).filter(h => h.apply);
+      assert.equal(handles.length,6,type);
+      for (const h of handles) {
+        const before = clone(c), copy = clone(c);
+        h.apply(c,copy,1);
+        const moved = editor.handleDefsFor(copy);
+        const near = moved.find(m=>m.dir.dot(h.dir)>.99);
+        const far = moved.find(m=>m.dir.dot(h.dir)<-.99);
+        vectorNear(near.pos,h.pos.clone().add(h.dir),type+" moved face");
+        vectorNear(far.pos,handles.find(m=>m.dir.dot(h.dir)<-.99).pos,type+" opposite face");
+        if (c.cue) vectorNear(new THREE.Vector3().fromArray(copy.cue.zone),
+          new THREE.Vector3().fromArray(c.cue.zone).addScaledVector(h.dir,.5),type+" trigger offset");
+        assert.deepEqual(c,before);
+        assert.ok(normalizeCustomLevelData(fixture([copy])));
+      }
+    }
+    const editor = traversalEditor("gate");
+    editor.editSelection({finishStyle:"doorway",width:6,yaw:45});
+    const c = editor.data.components[0], handles = editor.handleDefsFor(c);
+    assert.equal(handles.length,2);
+    for (const handle of handles) {
+      const copy = clone(c);
+      handle.apply(c,copy,1);
+      assert.equal(copy.w,8);
+      assert.deepEqual(copy.p,c.p);
+    }
   });
   check("native traversal guides and resize handles use metres and preserve shape", () => {
     for (const type of ["ladder","rigging","ferryRope","pendulum","movingRail","rope","suspensionBridge","loop","sideLoop","wallLoop","sideZone","liftPipe","boardTrip"]) {

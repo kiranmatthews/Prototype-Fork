@@ -75,6 +75,7 @@ export function elementPreview(c: CustomComponent): THREE.BufferGeometry {
       box(c.w!, c.rise!, Math.hypot(x,z), x/2, c.rise!/2, z/2);
       break;
     }
+    case 'crate':
     case 'metal': box(CRATE_SIZE, CRATE_SIZE, CRATE_SIZE, 0, CRATE_SIZE/2); break;
     case 'thorn': {
       const [w,h,d] = c.s!;

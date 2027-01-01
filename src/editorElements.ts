@@ -3,7 +3,7 @@ import { LADDER, RIGGING } from './ladder';
 import { createLoopMeshData } from './loopRide';
 import { ENEMY_ROSTER } from './enemies/catalog';
 import { THORN_DEFAULT_SIZE } from './proceduralThorns';
-import { cueDeck, deckAction } from './editorCues';
+import { cueDeck, deckAction, deckBlock, isDeckBlock } from './editorCues';
 
 type Point = CustomComponent['p'];
 type Shape = Omit<CustomComponent, 'p'>;
@@ -131,6 +131,15 @@ const panel: Shape = {
 };
 
 export const elementPresets = {
+  switchCrate: preset('Triggered platforms', 'Yellow ! switch', 0,
+    'Place the base. Hit this switch to reveal ungrouped outlines. Group it with its own platforms or crates to wire a separate switch.',
+    { t: 'crate', kind: 'bang' }),
+  switchPlatform: preset('Triggered platforms', 'Switch platform', .5,
+    'Place the centre. Hit a yellow ! switch to turn this outline into a solid. Group the two pieces for a separate circuit.',
+    () => ({ ...deckBlock(), color: '#dfac47', outline: true })),
+  nitroSwitch: preset('Triggered platforms', 'Nitro ! switch', 0,
+    'Place the base. Hit this green switch to detonate the remaining Nitro crates across the course.',
+    { t: 'crate', kind: 'nitrobang' }),
   arrivalPlatform: preset('Triggered platforms', 'Rising platform', .5,
     'Place the centre of the finished deck. The rider crossing the trigger brings it into position. It becomes solid when it settles.',
     p => cueDeck('arrive',p)),
@@ -331,6 +340,8 @@ export const elementAliases = {
   safetyWall: 'coastwall', lightning: 'bolt', thorns: 'thorn',
   followCamera: 'cameraView', cameraZone: 'cameraTurn',
   triggeredBoulder: 'routedStone', boulder: 'stone',
+  bang: 'switchCrate', nitrobang: 'nitroSwitch', outlinePlatform: 'switchPlatform',
+  switchBridge: 'switchPlatform', ghostPlatform: 'switchPlatform',
   triggeredPlatform: 'arrivalPlatform', triggeredWall: 'withdrawWall', collapsingFloor: 'burstFloor',
 } as const satisfies Record<string, ElementPreset>;
 
@@ -341,6 +352,8 @@ export function elementKey(value: unknown): ElementPreset | undefined {
 }
 
 export function elementType(c: CustomComponent): ElementPreset | undefined {
+  if (c.t === 'crate') return c.kind === 'bang' ? 'switchCrate' : c.kind === 'nitrobang' ? 'nitroSwitch' : undefined;
+  if (c.outline && !c.cue && isDeckBlock(c)) return 'switchPlatform';
   const action = deckAction(c);
   if (action) return ({ arrive: 'arrivalPlatform', withdraw: 'withdrawWall', temporary: 'temporaryPlatform', burst: 'burstFloor' } as const)[action];
   if (c.t === 'stone' && c.cue) return 'routedStone';
