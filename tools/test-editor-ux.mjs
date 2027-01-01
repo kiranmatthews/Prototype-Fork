@@ -71,7 +71,7 @@ globalThis.Image = class {
   set src(_value) {}
 };
 
-const server = await createServer({ root, appType: "custom", logLevel: "silent", server: { middlewareMode: true } });
+const server = await createServer({ root, appType: "custom", logLevel: "silent", server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 let failures = 0;
 try {
   const { Editor, setComponentPosition } = await server.ssrLoadModule("/src/editor.ts");

@@ -16,7 +16,7 @@ globalThis.localStorage = {
   removeItem: (key) => storage.delete(key),
 };
 globalThis.window = { location: { search: "?lite" }, addEventListener() {} };
-const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "silent" });
+const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: "custom", logLevel: "silent" });
 let checks = 0;
 try {
   const api = await server.ssrLoadModule("/src/level.ts");
