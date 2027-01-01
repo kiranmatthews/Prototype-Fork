@@ -106,7 +106,10 @@ export function elementPreview(c: CustomComponent): THREE.BufferGeometry {
     case 'wumpa': ball(.4, 0); break;
     case 'comboorb': case 'clock': ball(.6, 1); break;
     case 'crystal': parts.push(new THREE.OctahedronGeometry(.5).scale(1,2,1)); break;
-    case 'camnode': parts.push(new THREE.OctahedronGeometry(.5)); break;
+    case 'camnode':
+      if (c.cameraView && c.s) box(...c.s);
+      else parts.push(new THREE.OctahedronGeometry(.5));
+      break;
     case 'torch': bar(0,c.rise!/2,0,c.rise!,.12); ball(.36,c.rise!); break;
     case 'firetiki': box(1.6,2.6,1.6,0,1.3); box(.5,.5,1,0,1.9,1); break;
     case 'checkpoint': box(1,1,1); break;

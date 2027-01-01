@@ -177,8 +177,34 @@ export class Storm {
       const dx = runner.x - bolt.at.x, dz = runner.z - bolt.at.z;
       if (Math.hypot(dx, dz) <= bolt.data.mark! + .3 && runner.y > bolt.at.y - 4) this.hit = bolt;
     }
-    const view = this.views.find(v => !v.owner) ?? this.grow(); view.owner = bolt; bolt.view = view; view.strike(bolt);
+    this.drawStroke(bolt);
     this.host.struck(bolt);
+  }
+  private drawStroke(bolt: StormBolt): void {
+    const view = this.views.find(v => !v.owner) ?? this.grow();
+    view.owner = bolt; bolt.view = view; view.strike(bolt);
+  }
+
+  /** A live edit can replace the scene in the middle of a flash. Rebuild its
+   * visual state without firing a second hit, sound or camera impulse. */
+  inheritPlaytestState(previous: Storm): void {
+    if (!this.bolts.length || !previous.bolts.length) return;
+    const key = (b: StormBolt) => JSON.stringify([b.at.toArray(), b.data, b.cue]);
+    const available = new Map<string, StormBolt[]>();
+    for (const b of previous.bolts) {
+      const id = key(b), group = available.get(id);
+      if (group) group.push(b); else available.set(id, [b]);
+    }
+    this.since = previous.since; this.sinceShown = previous.sinceShown; this.quiet = previous.quiet;
+    this.flashAt.copy(previous.flashAt);
+    for (const b of this.bolts) {
+      const old = available.get(key(b))?.shift();
+      if (!old) continue;
+      const { phase, time, strikes, lights, echo, heat, cooled, beat, since } = old;
+      Object.assign(b, { phase, time, strikes, lights, echo, heat, cooled, beat, since });
+      if (phase === 'lit') this.drawStroke(b);
+    }
+    this.light();
   }
   private grow(): BoltView { const view = new BoltView(); this.views.push(view); this.root.add(view.mesh); return view; }
   private fade(bolt: StormBolt): void {

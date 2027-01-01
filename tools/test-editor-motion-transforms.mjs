@@ -526,6 +526,24 @@ try {
     editor.editCourse({fallRecoveryDrop:0});
     assert.equal(editor.data.fallRecoveryDrop,undefined);
     assert.equal(editor.data.perfectGrindBoost,true);
+    const mounted = structuredClone(editor.data);
+    for (const v of [{boardX:3},{boardPickup:true},{boardX:"+=1",boardY:0,boardZ:2},
+      {boardX:2,boardY:0,boardZ:5,startOnBoard:true},{boardPickup:false,boardY:4},{boardPickup:1}]) {
+      assert.throws(()=>editor.editCourse(v));
+      assert.deepEqual(editor.data,mounted);
+    }
+    editor.editCourse({boardZ:12,boardPickup:true,boardY:0,boardX:-2,hugeDropBail:false});
+    const at = editor.data.lostBoard;
+    assert.deepEqual(at,[-2,0,12]);
+    assert.equal(editor.data.hugeDropBail,false);
+    assert.throws(()=>editor.editCourse({boardX:4,startOnBoard:true}),/board pickup/);
+    assert.throws(()=>editor.editCourse({boardX:4,boardZ:1e6}));
+    editor.editCourse({boardX:"+=2",boardY:1});
+    assert.deepEqual(at,[-2,0,12]);
+    assert.deepEqual(editor.data.lostBoard,[0,1,12]);
+    assert.ok(normalizeCustomLevelData(editor.data));
+    editor.editCourse({startOnBoard:true,boardPickup:false,hugeDropBail:true});
+    assert.deepEqual(editor.data,mounted);
     assert.ok(normalizeCustomLevelData(editor.data));
   });
   check("path transaction rejects locks, active gestures and invalid shapes without mutating the source", () => {
@@ -582,7 +600,48 @@ try {
     editor.renderProps();
     return editor;
   };
+  check("a routed stone has XYZ floor points and carries its trigger on translation", () => {
+    const editor = traversalEditor("routedStone");
+    editor.editPath({nodes:[{x:0,y:4,z:0},{x:2,y:5,z:0},{x:3,y:0,z:4}]});
+    editor.editSelection({x:3,y:5,z:1,triggerYaw:30});
+    const c=editor.data.components[0];
+    assert.deepEqual(c.pts,[[3,5,1],[5,6,1],[6,1,5]]);
+    assert.deepEqual(c.cue.zone,[8,6,7,6,5,4,30]);
+    const knots=editor.handleDefsFor(c).filter(d=>d.vtx!==undefined);
+    assert.equal(knots.length,3);
+    assert.ok(Math.abs(knots[1].pos.y-6.1)<1e-6);
+    assert.ok(normalizeCustomLevelData(editor.data));
+  });
+  check("a cue or camera switch drops only dependent fields", () => {
+    const flash = traversalEditor("bolt");
+    flash.editSelection({stayInZone:true,triggerWidth:5,delay:1.2,visit:"first"});
+    flash.editSelection({trigger:"beat",phase:1,every:3,reach:50});
+    flash.editSelection({trigger:"boulder"});
+    let c=flash.data.components[0];
+    assert.deepEqual(c.bolt,{mark:2.5});
+    assert.equal(c.cue.by,"boulder");
+    assert.ok(normalizeCustomLevelData(flash.data));
+    const shot=traversalEditor("cameraView");
+    shot.editSelection({cameraTelephoto:true,cameraFollowCourse:true,cameraKeepDistance:true});
+    shot.editSelection({cameraKeepDistance:false,changeMovement:true});
+    c=shot.data.components[0];
+    assert.equal(c.cameraPresentationOnly,undefined);
+    assert.equal(c.cameraFollowCourse,undefined);
+    assert.equal(c.cameraTelephoto,undefined);
+    assert.ok(normalizeCustomLevelData(shot.data));
+  });
   for (const [type, values, expected] of [
+    ["cameraView",{eyeY:11,targetY:1,blendDistance:3,cameraFov:35,cameraAspect:1.5,cameraTelephoto:true,
+        cameraKeepDistance:true,cameraFollowDistance:32,cameraEaseSteps:true,cameraFollowAcross:.6,cameraFollowCourse:true},
+      {cameraPosition:[0,11,12],cameraTarget:[0,1,0],radius:3,cameraFov:35,cameraAspect:1.5,cameraTelephoto:true,
+       cameraKeepDistance:true,cameraFollowDistance:32,cameraEaseSteps:true,cameraFollowAcross:.6,cameraFollowCourse:true}],
+    ["cameraTurn",{yaw:45,width:12,height:10,depth:11},{yaw:45,s:[12,10,11]}],
+    ["bolt",{phase:1.5,warn:1.25,trigger:"beat",every:3,reach:40},{bolt:{mark:2.5,phase:1.5,warn:1.25,every:3,reach:40},cue:undefined}],
+    ["stone",{axis:"x",range:8,speed:7},{axis:"x",range:8,speed:7}],
+    ["torch",{delay:.5,triggerZ:-1,triggerHeight:3,cold:true,visit:"again",trigger:"runner"},
+      {cold:true,cue:{by:"runner",zone:[0,5,-1,6,3,4],delay:.5,visit:"again"}}],
+    ["routedStone",{triggerWidth:4,delay:.2,hiddenUntilTriggered:false},
+      {cue:{by:"runner",zone:[5,5,6,4,5,4],hidden:false,delay:.2}}],
     ["deathFloor",{ridgeGrinding:true,sweptLanding:true,solidSides:true,edgeGrinding:true},
       {ridgeGrinding:true,sweptLanding:true,solidSides:true,edgeGrinding:undefined}],
     ["ladder",{length:8,yaw:45},{len:8,yaw:45}],

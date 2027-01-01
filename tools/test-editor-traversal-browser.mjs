@@ -84,6 +84,18 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   await choose('start on board').selectOption('off');
   await frame();
   assert.equal((await api('context')).courseSettings.startOnBoard,false);
+  await button('add board at rider').click();
+  await frame();
+  assert.equal((await api('context')).courseSettings.boardPickup,true);
+  await button('remove board pickup').click();
+  await frame();
+  const hunt = await api('editCourse',{boardX:-4,boardY:0,boardZ:-14,hugeDropBail:false},id);
+  assert.equal(hunt.courseSettings.boardPickup,true);
+  assert.equal(hunt.courseSettings.boardZ,-14);
+  await api('undo');
+  assert.equal((await api('context')).courseSettings.boardPickup,false);
+  await api('redo');
+  assert.deepEqual(await page.evaluate(()=>__game.getLevel().lostBoard.position.toArray()),[-4,0,-14]);
   await button('SELECTION').click();
   console.log('PASS shared palette, live preview, manual placement and ladder inspector');
   const add = async (type,x,patch) => {
@@ -197,6 +209,13 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   console.log('PASS travel, profile rebuilding, validation, moving pipes, grind tuning and water');
 
   const trip = await add('boardTrip',380,{width:10,height:6,yaw:90});
+  const view = await add('cameraView',420,{cameraFollowDistance:14,eyeY:9,cameraEaseSteps:true});
+  const triggered = await add('routedStone',440,{triggerZ:-3,delay:.5,triggerWidth:8});
+  const bends = [{x:440,y:0,z:-10},{x:444,y:1,z:-10},{x:450,y:-1,z:-15}];
+  await api('editPath',{nodes:bends},triggered.index,id);
+  const flash = await add('bolt',460,{trigger:'beat',every:4,phase:1.5,reach:20});
+  const fire = await add('torch',480,{trigger:'boulder',cold:true,triggerX:445});
+  assert.equal((await api('inspect',fire.index)).fields.trigger,'boulder');
   assert.equal(trip.fields.checkpointTrip,true);
   assert.equal(trip.fields.yaw,90);
   const wedge = await add('slopedWall',280,{startHeight:0,endHeight:5,length:13,thickness:2.5});
@@ -288,6 +307,8 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.equal(restored.courseSettings.ledgeAssist,.35);
   assert.equal(restored.courseSettings.fallRecoveryDrop,18);
   assert.equal(restored.courseSettings.startOnBoard,false);
+  assert.equal(restored.courseSettings.boardX,-4);
+  assert.equal(restored.courseSettings.hugeDropBail,false);
   assert.equal((await api('inspect',tide.index)).fields.waterMotion,'crest');
   assert.equal((await api('inspect',raft.index)).fields.landings,'3');
   assert.equal((await api('inspect',span.index)).fields.suspended,true);
@@ -295,6 +316,9 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.equal((await api('inspect',enemy.index)).fields.foe,'carrier');
   assert.deepEqual((await api('inspect',rail.index)).path,shaped.path);
   assert.equal((await api('inspect',trip.index)).fields.checkpointTrip,true);
+  assert.equal((await api('inspect',view.index)).fields.cameraEaseSteps,true);
+  assert.deepEqual((await api('inspect',triggered.index)).path.nodes,bends);
+  assert.equal((await api('inspect',flash.index)).fields.trigger,'beat');
   assert.equal((await api('inspect',wedge.index)).fields.endHeight,6);
   assert.equal((await api('inspect',glass.index)).fields.breakable,'sign');
   assert.equal((await api('inspect',red.index)).fields.returnYaw,90);

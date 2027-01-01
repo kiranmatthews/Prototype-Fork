@@ -1599,7 +1599,28 @@ try {
     if (bonusEntry) levelModule.registerLevelSource(bonusEntry);
   }
 
+  // A single user course takes every placement factory across the actual
+  // editor save boundary together. Separate the pieces so linkage, picking
+  // and generated contact owners aren't ambiguous.
+  const { elementPresets } = await server.ssrLoadModule("/src/editorElements.ts");
+  const { platformPresets, makePlatform } = await server.ssrLoadModule("/src/editorPlatforms.ts");
+  const catalogue = {
+    v: 1, name: "Native editor catalogue", spawn: [0,.1,4], killY: -80,
+    secretComboGem: true, wallPlants: false, startWarpPad: true, ledgeAssist: .4,
+    fallRecoveryDrop: 20, lostBoard: [0,0,-4], hugeDropBail: false,
+    components: [
+      {t:"platform", p:[0,-.5,0], s:[14,1,20]},
+      ...Object.values(elementPresets).map((p,i) => p.make([50*(i+1),p.offset,0])),
+      ...Object.keys(platformPresets).map((k,i) => makePlatform(k,[-50*(i+1),1,0])),
+    ],
+  };
   const cases = [
+    {
+      data: catalogue,
+      id: "editor-catalogue",
+      name: catalogue.name,
+      source: "user fixture",
+    },
     {
       data: starterCustomLevel(),
       id: "starter",

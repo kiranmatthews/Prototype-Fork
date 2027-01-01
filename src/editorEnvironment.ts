@@ -37,6 +37,7 @@ export const traversalSwitches = [
   ["wallPlants", "wall plants"],
   ["allBalanceCrates", "crates on balance paths"],
   ["perfectGrindBoost", "perfect grind boost"],
+  ["hugeDropBail", "bail on huge spring drops"],
 ] as const;
 
 function canUseArrivalPad(d: CustomLevelData) {
@@ -47,7 +48,10 @@ function canUseArrivalPad(d: CustomLevelData) {
 export function courseSettings(d: CustomLevelData, id = "") {
   return {
     spawnX: d.spawn[0], spawnY: d.spawn[1], spawnZ: d.spawn[2], killY: d.killY,
-    startOnBoard: d.alwaysSkate ?? !!d.skatepark,
+    startOnBoard: !d.lostBoard && (d.alwaysSkate ?? !!d.skatepark),
+    boardPickup: !!d.lostBoard,
+    boardX: d.lostBoard?.[0], boardY: d.lostBoard?.[1], boardZ: d.lostBoard?.[2],
+    hugeDropBail: d.hugeDropBail !== false,
     startWarpPad: canUseArrivalPad(d) ? d.startWarpPad ?? defaultStartWarpPad(id) : undefined,
     ledgeGrabs: d.ledgeGrabs !== false, wallPlants: d.wallPlants !== false,
     ledgeAssist: d.ledgeAssist ?? 0, fallRecoveryDrop: d.fallRecoveryDrop ?? 0,
@@ -58,7 +62,7 @@ export function courseSettings(d: CustomLevelData, id = "") {
 export function setTraversalSwitch(d: CustomLevelData, key: typeof traversalSwitches[number][0], on: boolean, id = ""): void {
   const field = key === "startOnBoard" ? "alwaysSkate" : key;
   const normal = field === "alwaysSkate" ? !!d.skatepark : field === "startWarpPad"
-    ? defaultStartWarpPad(id) : field === "ledgeGrabs" || field === "wallPlants";
+    ? defaultStartWarpPad(id) : field === "ledgeGrabs" || field === "wallPlants" || field === "hugeDropBail";
   if (on === normal) delete d[field];
   else d[field] = on;
 }
@@ -70,6 +74,7 @@ interface EnvironmentHooks {
   commit: () => void;
   focus: (point: readonly number[]) => void;
   cameraFocus: () => Point;
+  riderFeet?: () => Point | undefined;
 }
 
 /** Level-owned scenery has the same transactions as components. List selectors
@@ -88,7 +93,7 @@ export class EditorEnvironment {
 
   private structureKey(): string {
     const d = this.hooks.data();
-    return `${canUseArrivalPad(d)}:${!!d.fallRecoveryDrop}:${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
+    return `${!!d.lostBoard}:${!!this.hooks.riderFeet?.()}:${canUseArrivalPad(d)}:${!!d.fallRecoveryDrop}:${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
   }
 
   sync(): void {
@@ -159,6 +164,7 @@ export class EditorEnvironment {
     heading("TRAVERSAL");
     for (const [key, label] of traversalSwitches) {
       if (key === "startWarpPad" && !canUseArrivalPad(d)) continue;
+      if (key === "startOnBoard" && d.lostBoard) continue;
       choice(label, ["off", "on"], () => courseSettings(data(), this.hooks.levelId?.())[key] ? "on" : "off",
         v => setTraversalSwitch(data(), key, v === "on", this.hooks.levelId?.()));
     }
@@ -175,6 +181,27 @@ export class EditorEnvironment {
       note.className = "ed-dim";
       note.textContent = "End the fall after 8–120 m if the rider can no longer reach a landing.";
       this.element.append(note);
+    }
+    heading("BOARD PICKUP");
+    const placeBoard = () => change(() => {
+      data().lostBoard = this.hooks.riderFeet?.() ?? cameraFocus();
+    });
+    const destination = this.hooks.riderFeet?.() ? "rider" : "focus";
+    if (!d.lostBoard) button("add board at " + destination, placeBoard);
+    else {
+      const note = document.createElement("div");
+      note.className = "ed-dim";
+      note.textContent = "Start on foot. Pass through the light to unlock the board. Restart to test.";
+      this.element.append(note);
+      for (const [i, axis] of ["x", "y", "z"].entries()) {
+        num("board " + axis, () => data().lostBoard?.[i] ?? 0, v => {
+          const at = data().lostBoard;
+          if (at) at[i] = v;
+        }, .1);
+      }
+      button("move board to " + destination, placeBoard);
+      button("focus board", () => { const at = data().lostBoard; if (at) focus(at); });
+      button("remove board pickup", () => change(() => { delete data().lostBoard; }));
     }
 
     heading("ATMOSPHERE");

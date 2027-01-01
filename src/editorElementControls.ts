@@ -9,13 +9,16 @@ import { meshScenerySolid } from './worldSurfaceBinding';
 
 // Keep the order explicit. A selector can reveal a flag, and a flag can
 // reveal numeric rows. The inspector and the page API share these setters.
-export const elementChoices = ['surface','waterUse','waterMotion','tidePool','landings','breakable','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry'] as const;
+export const elementChoices = ['surface','waterUse','waterMotion','tidePool','landings','breakable','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry',
+  'patrolAxis','trigger','visit'] as const;
 export const elementFlags = [
   'sticky','slippery','customIceGrip','gravitySlide','ledgeGrab','feetOnly','crawlUnder','edgeGrinding',
   'lethal','outOfBounds','fixedReturn','slopedTop','checkpointTrip','solidSides','sweptLanding','ridgeGrinding',
   'gravityTrack','skateCamera','loopSide','suspended','floating','carvedLog','trip',
   'vert','sideOn','pipeLift','separateWalls','fatalOnFoot','hangLock',
   'scaffold','supports','rails','berms','boards','airOnly','omni','aloft','terrainSupports',
+  'changeMovement','cameraFollowCourse','cameraKeepDistance','cameraTelephoto','cameraEaseSteps',
+  'cold','hiddenUntilTriggered','stayInZone',
 ] as const;
 export type ElementFlag = typeof elementFlags[number];
 export type ElementChoice = typeof elementChoices[number];
@@ -81,6 +84,67 @@ function setLandings(drift: NonNullable<CustomComponent['drift']>, count: number
 export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLevelData,'toonPark'|'skatepark'|'components'>>) {
   const flags: Partial<Record<ElementFlag, Toggle>> = {};
   const choices: Partial<Record<ElementChoice, Selector>> = {};
+  if (c.t === 'stone' && !c.cue)
+    choices.patrolAxis = selector(c.axis === 'x' ? 'x' : 'z', ['x','z'], value => { c.axis = value; });
+  if (c.t === 'bolt' || c.t === 'torch' || (c.t === 'stone' && c.cue)) {
+    const bolt = c.bolt;
+    const options: ('runner'|'boulder'|'beat'|'always')[] = ['runner','boulder'];
+    if (bolt) options.push('beat');
+    if (c.t === 'torch') options.unshift('always');
+    choices.trigger = selector(c.cue?.by === 'runner' || c.cue?.by === 'boulder' ? c.cue.by : bolt ? 'beat' : 'always',
+      options, value => {
+        if (value === 'always' || value === 'beat') {
+          delete c.cue;
+          delete c.cold;
+          if (bolt) { delete bolt.still; bolt.every = 4; }
+          return;
+        }
+        if (bolt) {
+          delete bolt.every; delete bolt.phase; delete bolt.reach;
+          if (value !== 'runner') delete bolt.still;
+        }
+        c.cue ??= { by: value, zone: [c.p[0],c.p[1]+1,c.p[2],6,5,4] };
+        c.cue.by = value;
+      });
+    if (c.cue && c.t !== 'stone')
+      choices.visit = selector(c.cue.visit ?? 'every', ['every','first','again'], value => {
+        if (value === 'every') delete c.cue!.visit;
+        else c.cue!.visit = value;
+      });
+    if (c.cue && c.t === 'torch') flags.cold = { value: !!c.cold, set(on) {
+      if (on) c.cold = true; else delete c.cold;
+    }};
+    if (c.cue && c.t === 'stone') flags.hiddenUntilTriggered = { value: c.cue.hidden !== false, set(on) {
+      if (on) delete c.cue!.hidden; else c.cue!.hidden = false;
+    }};
+    if (bolt && c.cue?.by === 'runner') flags.stayInZone = { value: !!bolt.still, set(on) {
+      if (on) { bolt.still = true; if (!c.cue!.delay) c.cue!.delay = 1; }
+      else delete bolt.still;
+    }};
+  }
+  if (c.t === 'camnode' && c.cameraView) {
+    if (c.cameraPosition || c.cameraFov !== undefined || c.cameraPresentationOnly)
+      flags.changeMovement = { value: !c.cameraPresentationOnly, set(on) {
+        if (on) { delete c.cameraPresentationOnly; delete c.cameraFollowCourse; }
+        else c.cameraPresentationOnly = true;
+      }};
+    if (c.cameraPosition && c.cameraPresentationOnly)
+      flags.cameraFollowCourse = { value: !!c.cameraFollowCourse, set(on) {
+        if (on) c.cameraFollowCourse = true; else delete c.cameraFollowCourse;
+      }};
+    if (c.cameraFollowDistance !== undefined) {
+      flags.cameraKeepDistance = { value: !!c.cameraKeepDistance, set(on) {
+        if (on) c.cameraKeepDistance = true;
+        else { delete c.cameraKeepDistance; delete c.cameraTelephoto; }
+      }};
+      if (c.cameraKeepDistance) flags.cameraTelephoto = { value: !!c.cameraTelephoto, set(on) {
+        if (on) c.cameraTelephoto = true; else delete c.cameraTelephoto;
+      }};
+      flags.cameraEaseSteps = { value: !!c.cameraEaseSteps, set(on) {
+        if (on) c.cameraEaseSteps = true; else delete c.cameraEaseSteps;
+      }};
+    }
+  }
   if (c.t === 'crate' && tideCrateKind(c.kind) && !c.strapped && !c.outline && !c.invisible && !c.bridgeSpan) {
     const pools = data?.components?.filter(p => p.tide) ?? [];
     if (pools.length) {

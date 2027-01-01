@@ -101,7 +101,10 @@ export function platformAliases(c: CustomComponent): Record<string, string> {
     case 'returnportal': return { yaw: 'entranceYaw' };
     case 'grindosaurus': return { range: 'patrol ±', speed: 'patrolSpeed', yaw: 'patrolYaw', coverage: 'requiredCoverage' };
     case 'coastwall': return { w: 'thickness', rise: 'height' };
-    case 'bolt': return { mark: editorField('ring radius (0: none)'), flash: editorField('light 0–1'), seconds: editorField('lit for (s)') };
+    case 'bolt': return { mark: editorField('ring radius (0: none)'), flash: editorField('light 0–1'), seconds: editorField('lit for (s)'),
+      delay: 'delay (s)', every: 'every (s)', phase: 'phaseSeconds', reach: 'wakeDistance', warn: 'warningSeconds' };
+    case 'torch': return { delay: 'delay (s)' };
+    case 'stone': return { delay: 'delay (s)', axis: 'patrolAxis', range: 'patrol ±', 'patrol ±z': 'patrol ±' };
     case 'enemy': return { wake: 'wakesWithinM', phase: 'roundBegunS', cycle: 'roundS',
       windup: editorField('windup s (0 = default)'), recovery: editorField('recovery s (0 = default)') };
     case 'ladder': case 'ropeladder': case 'rigging': return { len: 'length', swing: 'swingAmp', amplitude: 'swingAmp' };
@@ -110,6 +113,11 @@ export function platformAliases(c: CustomComponent): Record<string, string> {
     case 'rope': return { breakTime: 'breakSecs', breakSeconds: 'breakSecs', len: 'length' };
     case 'rail': return { travelAxis: 'axis', turnSpeed: editorField('turn °/s'), drive: 'driveM/s', settle: 'settleM/s²', wobble: 'balanceWobble', len: 'length' };
     case 'zone': return { direction: 'dir' };
+    case 'camnode': return c.cameraView ? { yaw: 'viewYaw', radius: 'blendDistance',
+      width: 'viewWidth', height: 'viewHeight', depth: 'viewDepth',
+      cameraFov: editorField('vertical FOV'), cameraAspect: 'frameAspect',
+      cameraFollowDistance: 'followDistance', cameraFollowTargetHeight: 'targetHeight',
+      cameraFollowLead: 'lookAhead', cameraFollowAcross: 'followAcross' } : { radius: 'cornerRadius' };
     case 'vertramp': return { radius: 'wallRadius', shape: 'vkind', copingRails: 'rails', boardOnly: 'fatalOnFoot' };
     case 'mesh':
       if (c.loopRadius !== undefined) return { radius: 'loopRadius', width: 'loopWidth', offset: 'loopExitOffset', loopOffset: 'loopExitOffset', profile: 'loopKind' };

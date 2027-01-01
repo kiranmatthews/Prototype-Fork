@@ -228,10 +228,23 @@ wall plants are separate switches. Turn on ledge grabs for the course
 and use **Allow ledge grabs** on individual blocks. Ledge assist ranges
 from 0 to 1. Existing parks keep their mounted start by default.
 
+For a route that starts on foot, put a **Board pickup** on a supported
+floor. Click **Add board at focus** in the work view or **Add board at
+rider** while playing. Each course has one board. Move it with the three
+position fields, then restart to try collecting it. A mounted start and
+board checkpoints wait until the player reaches the light. A regular death
+keeps the board. Removing the pickup restores the previous start setting.
+Skydive can place it with
+`await editor.editCourse({boardX: 0, boardY: 0, boardZ: -12}, level)`.
+Use all three coordinates to add it, one or more to move it, and
+`{boardPickup: false}` to remove it.
+
 Skydive can read `(await editor.context()).courseSettings` and use
 `await editor.editCourse({startOnBoard: true, wallPlants: false}, level)`.
 The other switches are `startWarpPad`, `ledgeGrabs`, `allBalanceCrates` and
-`perfectGrindBoost`. The pad is unavailable in hubs, bonuses, boss fights
+`perfectGrindBoost`. Turn off **Bail on huge spring drops** with
+`{hugeDropBail: false}` to allow a long flight off a trampoline. Ordinary
+drops keep their usual landing rules. The pad is unavailable in hubs, bonuses, boss fights
 and skateparks.
 The numeric keys are `spawnX`, `spawnY`, `spawnZ`, `killY`, `ledgeAssist`
 and `fallRecoveryDrop`. Spawn coordinates refer to the rider's feet.
@@ -317,6 +330,46 @@ player at upright faces. **Catch fast landings** (`sweptLanding`)
 checks the flight between frames for contact with steep slopes. With
 **Grindable edges** on, **Grind convex ridges** (`ridgeGrinding`) also
 lets the rider grind along raised creases in the deck.
+
+### Camera volumes and triggers
+
+Use **Follow camera volume** (`cameraView`) to frame a jump, ladder or
+rope catch. The line from the eye to the target sets the angle. Both points
+move with the box. **Smooth rope and bar catches** eases sudden steps in
+the picture. The rider still takes hold on the same frame.
+
+**Camera turn volume** (`cameraTurn`) turns both the view and steering.
+Yaw −90° faces east and 90° faces west. The blend distance runs inward
+from every face. For full influence at the centre, keep each dimension
+greater than twice that distance. A `camnode` still adds a lane point.
+
+| Piece | Skydive fields |
+| --- | --- |
+| Either volume | `width`, `height`, `depth`, `yaw`, `blendDistance` |
+| Follow volume | `eyeX`, `eyeY`, `eyeZ`, `targetX`, `targetY`, `targetZ`, `followDistance`, `targetHeight`, `lookAhead`, `followAcross`, `cameraFov`, `cameraAspect`, `cameraEaseSteps` |
+| Steering and lens | `changeMovement` lets yaw steer the rider. Otherwise `cameraFollowCourse` preserves the live heading. Enable `cameraKeepDistance` and `cameraTelephoto` together for distances above 18 m, up to 100 m. |
+
+Use **Triggered boulder** (`routedStone`) to roll once along an editable
+path of floor points. Shift the whole route with XYZ. Double-click and
+adjust individual nodes, or supply world `{x,y,z}` points via `editPath`.
+For a continuous patrol, choose `stone` and set `patrolAxis`, `range` and
+`speed`.
+
+For a rider crossing, use `trigger: "runner"`. For a rolling boulder, use
+`trigger: "boulder"`. Place the cyan box with `triggerX`, `triggerY`,
+`triggerZ`, `triggerWidth`, `triggerHeight`, `triggerDepth` and
+`triggerYaw`. Box dimensions start at 1 m. The box follows the piece.
+Set `delay` in seconds. A routed boulder may be visible on its perch
+with `hiddenUntilTriggered: false`. Contact starts when it rolls.
+
+- On a `torch`, turn on `cold` to light it on arrival. Otherwise the trigger
+  puts it out. Use `trigger: "always"` for a steady flame.
+- On a `bolt`, turn on `stayInZone` to cancel the strike if the rider
+  leaves before the delay ends. For a repeating storm, set
+  `{trigger: "beat", every: 4, phase: 1.5, warn: 1}`. A positive `reach`
+  starts a local timer on approach. Zero uses the course clock.
+- For either triggered light, `visit` accepts `"every"`, `"first"` or
+  `"again"` for every try, only the first try, or only on retries.
 
 ### Floating crates
 

@@ -3664,7 +3664,7 @@ const editorApi = {
       elementAliases: { ...elementAliases },
       tides: "Inspect a tidal pool for tideId. On a wood, Nitro or TNT crate, edit tidePool and landings (2 to 8). stop2X, stop2Z etc. are offsets from its dry home. Use tidePool: 'off' to detach.",
       path: "When inspect() returns path, use editPath(path, index, level). Replace nodes as a list in world metres. Keep x and z, plus y, radius, bank (degrees) and width where shown. Use closed or curve (corner/spline) only where shown.",
-      courseSettings: "Use editCourse(values, level) with keys from state.courseSettings. Spawn and startOnBoard apply on a fresh start. Ledge assist is 0 to 1. fallRecoveryDrop takes 8 to 120 metres or 0 to disable. Other switches take booleans.",
+      courseSettings: "Use editCourse(values, level) with keys from state.courseSettings. Spawn and startOnBoard apply on a fresh start. Set boardX, boardY, boardZ to require a board pickup at those feet coordinates. Remove with boardPickup: false. Ledge assist is 0 to 1. fallRecoveryDrop takes 8 to 120 metres or 0 to disable. hugeDropBail controls big spring landings. Other switches take booleans.",
       elements: Object.fromEntries(Object.entries(elementPresets).map(([type, preset]) =>
         [type, { label: preset.label, group: preset.group, floorOffset: preset.offset, hint: preset.hint }])),
       platforms: {

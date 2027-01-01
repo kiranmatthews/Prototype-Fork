@@ -13,6 +13,7 @@ function localYaw(c: Piece): number {
 }
 const up = new THREE.Vector3(0, 1, 0);
 export function nodeWorldPosition(c: Piece, p: number[]): THREE.Vector3 {
+  if (c.t === 'stone') return new THREE.Vector3().fromArray(p);
   return new THREE.Vector3(p[0], p[3] ?? 0, p[1]).applyAxisAngle(up, localYaw(c)).add(new THREE.Vector3(...c.p));
 }
 export function nodeLocalOffset(c: Piece, world: THREE.Vector3): THREE.Vector3 {
@@ -32,6 +33,7 @@ function polygon(c: Piece) {
 // Materialize a primitive using exactly the generator's winding, endpoints,
 // and centre. Keep the component's pivot (including on an orbiting rail).
 function pathPoints(c: Piece): Points | undefined {
+  if (c.t === 'stone' && c.cue) return c.pts;
   if (c.bridgeSpan || c.crawlUnder || c.artProxy || c.cloudRoad || c.shoreProfile || c.sideOn !== undefined ||
       c.dkind || c.copies || c.cue || c.wreck) return;
   if (polygon(c)) {
@@ -55,7 +57,7 @@ export function inspectPath(c: Piece): EditorPath | undefined {
     const { x, y, z } = nodeWorldPosition(c, p);
     const node: Node = { x, z };
     if (!polygon(c) && c.t !== 'coastwall') node.y = y;
-    if (c.t !== 'terrain' && c.t !== 'woodpath' && !c.wallHeights) node.radius = p[2] ?? 0;
+    if (c.t !== 'terrain' && c.t !== 'woodpath' && c.t !== 'stone' && !c.wallHeights) node.radius = p[2] ?? 0;
     if (c.t === 'woodpath' || c.t === 'vertramp') node.bank = p[4] ?? 0;
     if (c.t === 'woodpath') node.width = c.widths?.[i] ?? c.w ?? 6;
     return node;
@@ -111,6 +113,12 @@ export function planPath(c: Piece, value: Partial<EditorPath>): Piece {
         (node.radius ?? 0) < 0 || (node.width !== undefined && node.width < .8))
       throw new Error('Invalid path node ' + (i + 1));
     const old = original.nodes[i];
+    // A boulder uses XYZ world points. A vertical drop is a valid segment.
+    if (c.t === 'stone') {
+      if (node.y === undefined) throw new Error('Supply the floor height of each boulder node');
+      pts.push([node.x, node.y, node.z]);
+      continue;
+    }
     // Leave untouched coordinates bit-exact even after reversing a yaw.
     const local = nodeLocalOffset(c, new THREE.Vector3(node.x, node.y ?? c.p[1], node.z));
     const [x, z] = node.x === old?.x && node.z === old.z ? previous[i] : [local.x, local.z];
@@ -119,9 +127,12 @@ export function planPath(c: Piece, value: Partial<EditorPath>): Piece {
   }
   for (let i = closed ? 0 : 1; i < pts.length; i++) {
     const a = pts[i], b = pts[(i || pts.length) - 1];
-    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-5) throw new Error('Separate consecutive nodes in X or Z');
+    if (c.t === 'stone') {
+      if (Math.hypot(a[0]-b[0], a[1]-b[1], a[2]!-b[2]!) < .01) throw new Error('Separate boulder nodes by at least 1 cm');
+    } else if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-5) throw new Error('Separate consecutive nodes in X or Z');
   }
   const draft = materialize(c, pts);
+  if (c.t === 'stone') draft.p = [pts[0][0], pts[0][1], pts[0][2]!];
   if (path.closed !== original.closed) draft.closed = path.closed;
   if (path.curve !== original.curve) draft.curve = path.curve;
   if (c.t === 'woodpath') {

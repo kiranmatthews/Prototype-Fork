@@ -14,6 +14,7 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
   const { platformPresets } = await server.ssrLoadModule('/src/editorPlatforms.ts');
   const { drawPath, inspectPath, planPath } = await server.ssrLoadModule('/src/editorPaths.ts');
   const { sampleLoop } = await server.ssrLoadModule('/src/loopRide.ts');
+  const { cameraViewAt, cameraViewDirection, CameraViewFraming } = await server.ssrLoadModule('/src/cameraViews.ts');
   const targets = new PlaytestTargets(level, player);
   const place = (type,x,y,z) => targets.placement({type,x,y,z}).piece;
   const load = data => {
@@ -91,6 +92,71 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
     } finally { routes.dispose(); }
     console.log('PASS rotated lines, path widths, node editing, real grind bends and polygon cap');
   }
+  {
+    const follow = place('cameraView',0,3,0), turn = place('cameraTurn',30,3,0);
+    const views = load(fixture(follow,turn));
+    try {
+      const forward = {x:0,z:-1};
+      assert.deepEqual(cameraViewDirection(views.cameraViews,0,0,0,forward),forward);
+      assert.ok(cameraViewDirection(views.cameraViews,30,0,0,forward).x>.99);
+      assert.deepEqual(cameraViewDirection(views.cameraViews,30,0,30,forward),forward);
+      const live = cameraViewAt(views.cameraPresentationViews,0,0,0);
+      assert.equal(live.weight,1);
+      assert.ok(Math.abs(cameraViewAt(views.cameraPresentationViews,7,0,0).weight-.5)<1e-5);
+      const lens = new THREE.PerspectiveCamera(60,16/9,.1,250);
+      const frame = new CameraViewFraming();
+      frame.apply(lens,live,new THREE.Vector3(),true);
+      assert.ok(Math.abs(lens.position.distanceTo(new THREE.Vector3(0,2,0))-13)<1e-5);
+      assert.equal(lens.fov,46);
+      frame.restore(lens);
+      assert.equal(lens.fov,60);
+      assert.equal(lens.position.length(),0);
+      console.log('PASS camera volume blending, follow lens, restoration and independent steering');
+    } finally { views.dispose(); }
+  }
+  {
+    const start = place('routedStone',-5,0,0);
+    const nodes = [{x:-5,y:0,z:0},{x:0,y:0,z:0},{x:6,y:-1,z:-6}];
+    const path = planPath(start,{nodes});
+    assert.deepEqual(inspectPath(path),{nodes});
+    assert.throws(()=>planPath(path,{nodes:[nodes[1],nodes[1]]}));
+    const spark = place('bolt',0,0,-4);
+    spark.cue = {by:'runner',zone:[0,1,6,4,4,2,90],delay:.15};
+    const torch = {...place('torch',2,0,0),cold:true,cue:{by:'boulder',zone:[0,1,0,2,4,2]}};
+    const active = load(fixture(path,spark,torch));
+    try {
+      const b = active.setPieces.stones[0], hit = active.storm.bolts[0], fire = active.torches.find(t=>t.cue);
+      const tick = n=>{for(let i=0;i<n;i++) active.update(CONST.fixedStep);};
+      active.playerPos.set(9,0,10);
+      tick(4);
+      assert.equal(b.phase,'ready');
+      assert.equal(fire.wantBurn,0);
+      active.playerPos.set(0,0,6);
+      tick(2);
+      assert.equal(b.phase,'rolling');
+      assert.equal(hit.phase,'waiting');
+      tick(Math.ceil(.8/CONST.fixedStep));
+      assert.equal(hit.strikes,1);
+      assert.equal(fire.wantBurn,1,'a routed boulder lights the torch on its way through');
+      const rebound = load(fixture(shifted,path,spark,torch));
+      try {
+        rebound.inheritPlaytestProgress(active);
+        const moving = rebound.setPieces.stones[0];
+        assert.equal(moving.phase,'rolling');
+        assert.equal(moving.travelled,b.travelled);
+        assert.deepEqual(moving.stone.box,b.stone.box);
+        assert.equal(rebound.torches.find(t=>t.cue).wantBurn,1);
+        assert.equal(rebound.storm.bolts[0].strikes,1);
+        rebound.playerPos.set(0,0,6);
+        for(let i=0;i<40;i++) rebound.update(CONST.fixedStep);
+        assert.equal(rebound.storm.bolts[0].strikes,1,'a fired trigger stays spent');
+      } finally { rebound.dispose(); }
+      tick(Math.ceil(2/CONST.fixedStep));
+      assert.equal(b.phase,'done');
+      assert.equal(hit.strikes,1);
+      console.log('PASS rider triggers, routed boulder, delayed lightning and boulder-triggered torch');
+    } finally { active.dispose(); }
+  }
   for (const [alias,type] of Object.entries(elementAliases))
     assert.deepEqual(place(alias,1,2,3),place(type,1,2,3),alias);
   const draft = structuredClone(base), ids = {};
@@ -152,6 +218,20 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
     }
     console.log('PASS '+Object.keys(ids).length+' isolated previews, native placement, search, bounds, geometry and JSON reload');
   } finally { all.dispose(); }
+
+  // An earlier level or an editor preview must not advance the initial
+  // eyelid pose of the next carrier. Their clocks still differ in a crowd.
+  const carriers = fixture(...Array.from({length:12},(_,i) =>
+    ({...place('enemy',0,0,16-i*3),foe:'carrier',carry:'tnt'})));
+  const faces = () => {
+    const world = load(carriers);
+    try {
+      return world.enemies.map(e=>e.visual.joints.happyL.matrixWorld.elements[5]);
+    } finally { world.dispose(); }
+  };
+  const initialFaces = faces();
+  assert.ok(new Set(initialFaces).size>1,'carrier blinks are staggered');
+  assert.deepEqual(faces(),initialFaces,'loading a course twice starts the same animation');
 
   const threats = fixture(place('grindosaurus',0,0,-12),place('colouredgem',6,0,5),
     {...place('enemy',0,0,12),foe:'carrier',carry:'tnt'},place('enemy',0,0,6));
@@ -227,6 +307,34 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
     assert.equal(mounted.ledgeAssist,.4);
     console.log('PASS authored board start and level traversal rules');
   } finally { mounted.dispose(); }
+
+  const hunt = {
+    ...fixture({...place('checkpoint',0,0,6),boards:true}),
+    lostBoard:[2,0,-6],alwaysSkate:true,hugeDropBail:false,
+  };
+  const foot = load(hunt), rebuiltHunt = load({...hunt,components:[shifted,...hunt.components]});
+  try {
+    player.respawn(foot,true);
+    assert.ok(!foot.mountedStart && !player.freeSkate && player.boardMountBlocked);
+    assert.equal(foot.hugeDropBail,false);
+    assert.equal(player.fallBails(foot),true,'ordinary drops keep the normal rules');
+    player.trampolineAir = true;
+    assert.equal(player.fallBails(foot),false,'authored spring route allows a long drop');
+    player.trampolineAir = false;
+    foot.activateCheckpoint(foot.checkpoints[0],0,0,0,'silent');
+    player.respawn(foot,false);
+    assert.ok(!player.freeSkate && player.boardMountBlocked,'board checkpoint cannot bypass a pickup');
+    player.pos.fromArray(hunt.lostBoard);
+    for(let i=0;i<3;i++) step(foot);
+    assert.ok(!foot.lostBoard.waiting && !player.boardMountBlocked,'walking into the light allows mounting');
+    rebuiltHunt.inheritPlaytestProgress(foot);
+    assert.equal(rebuiltHunt.lostBoard.waiting,false,'unrelated edits keep the unlocked board');
+    player.respawn(foot,false);
+    assert.equal(player.freeSkate,true,'board checkpoint works after collecting the board');
+    player.respawn(foot,true);
+    assert.ok(foot.lostBoard.waiting && player.boardMountBlocked && !player.freeSkate);
+    console.log('PASS board pickup, checkpoint, rebuild, fresh start and spring landing rules');
+  } finally { foot.dispose(); rebuiltHunt.dispose(); }
 
   const trudge = load({...base,components:[place('sticky',0,-.15,0),base.components[1]]});
   try {

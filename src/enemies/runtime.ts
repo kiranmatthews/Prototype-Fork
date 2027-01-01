@@ -68,8 +68,8 @@ function solve(a:T.Bone,b:T.Bone,end:T.Bone,goal:T.Vector3,length:number,pole:nu
   end.quaternion.copy(q).invert();
 }
 
-export function createEnemyVisual(kind:RigKind):EnemyVisual {
-  if(kind==='carrier')return createCarrierVisual();
+export function createEnemyVisual(kind:RigKind, ordinal = 0):EnemyVisual {
+  if(kind==='carrier')return createCarrierVisual(undefined, ordinal);
   const {group,body,mesh,skeleton,joints:j,legs,rig,w,h,hipY,ankleY,boneLength,armLength}=createRig(kind);
   const guard=kind==='guard'?createGuard(group,j,armLength,solve):undefined;
   const shover=kind==='shover'?createShover(group,j,armLength,solve):undefined;

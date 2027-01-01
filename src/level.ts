@@ -5260,7 +5260,10 @@ export class Level {
   get alwaysSkate(): boolean { return this.mountedStart && !this.boardRules; }
   /** A park (or an explicit `alwaysSkate: true` course) puts its rider on the board at the start,
    * and hands the board back after a wipeout taken on it. */
-  get mountedStart(): boolean { return this.builtFromData?.alwaysSkate === true || (this.skatepark && this.builtFromData?.alwaysSkate !== false); }
+  get mountedStart(): boolean {
+    return !this.lostBoard?.waiting &&
+      (this.builtFromData?.alwaysSkate === true || (this.skatepark && this.builtFromData?.alwaysSkate !== false));
+  }
   /** Park and competition levels (and any non-boulder level while Chase Camera is enabled) are filmed
    * by the Shopify park camera: its chase arm on the flat and on foot, BoneMan's wall frame on banks and vert. */
   get parkCamera(): boolean { return (this.skatepark || TUNING.chaseCam > 0.5) && this.boardRules && !this.boulder; }
@@ -7098,6 +7101,8 @@ export class Level {
     if (!this.builtFromData || !previous.builtFromData) return decks;
     this.time = previous.time;
     this.posedAt = previous.posedAt;
+    if (this.lostBoard && previous.lostBoard?.waiting === false &&
+        this.lostBoard.position.equals(previous.lostBoard.position)) this.lostBoard.give();
     // Structural history may have inserted or removed an earlier deck.
     // Match unchanged native owners, including duplicate components, once.
     const match = (old: {mesh: THREE.Object3D}[], current: {mesh: THREE.Object3D}[]) => {
@@ -7208,6 +7213,34 @@ export class Level {
     match(previous.phasePads, this.phasePads);
     match(previous.slotSteps, this.slotSteps);
     match(previous.conveyors, this.conveyors);
+    this.storm.inheritPlaytestState(previous.storm);
+    this.setPieces.visited = previous.setPieces.visited;
+    const fires = match(roots(previous.torches.map(t => t.group)), roots(this.torches.map(t => t.group)));
+    this.torches.forEach((torch, i) => {
+      const old = previous.torches[fires[i]];
+      if (!old?.cue || !torch.cue) return;
+      torch.cue.time = old.cue.time;
+      torch.burn = old.burn;
+      torch.wantBurn = old.wantBurn;
+    });
+    const rocks = match(previous.stones, this.stones);
+    const before = new Map(previous.setPieces.stones.map(s => [s.stone, s]));
+    const after = new Map(this.setPieces.stones.map(s => [s.stone, s]));
+    this.stones.forEach((stone, i) => {
+      const old = previous.stones[rocks[i]];
+      if (!old) return;
+      const current = after.get(stone), prior = before.get(old);
+      if (current && prior) {
+        const { phase, time, travelled, speed } = prior;
+        Object.assign(current, { phase, time, travelled, speed });
+      } else if (stone.chase || old.chase) return;
+      stone.mesh.position.copy(old.mesh.position);
+      stone.mesh.quaternion.copy(old.mesh.quaternion);
+      stone.mesh.visible = old.mesh.visible;
+      stone.box.copy(old.box);
+      stone.dir = old.dir;
+      stone.crushed = old.crushed;
+    });
     const bridges = match(previous.spinBridges, this.spinBridges);
     this.spinBridges.forEach((bridge, i) => {
       if (bridges[i] >= 0) bridge.inheritPlaytestState(previous.spinBridges[bridges[i]]);
@@ -21808,7 +21841,7 @@ export class Level {
   }
 
   private enemyGroup(kind: EnemyKind): EnemyVisual {
-    const visual = createEnemyVisual(kind);
+    const visual = createEnemyVisual(kind, this.enemies.length);
     this.root.add(visual.group);
     return visual;
   }

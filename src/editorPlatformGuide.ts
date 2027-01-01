@@ -37,6 +37,25 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
       last = next;
     }
   };
+  if (c.cue?.zone) {
+    const [x,y,z,w,h,d,a=0] = c.cue.zone;
+    const center = new THREE.Vector3(x,y,z), angle = THREE.MathUtils.degToRad(a);
+    const corners = (height: number) => [-1,1].flatMap(s => [-1,1].map(t =>
+      local(s*w/2,t*d/2,center,angle).setY(y+height)));
+    const top = corners(h/2), bottom = corners(-h/2);
+    top.forEach((point,i) => {
+      line(point,bottom[i]);
+      for (const bit of [1,2]) if (!(i&bit)) {
+        line(point,top[i|bit]);
+        line(bottom[i],bottom[i|bit]);
+      }
+    });
+    line(base,center);
+  }
+  if (c.t === 'stone' && c.cue && c.pts) {
+    for (let i=1; i<c.pts.length; i++)
+      line(new THREE.Vector3().fromArray(c.pts[i-1]),new THREE.Vector3().fromArray(c.pts[i]));
+  }
   if (c.drift) {
     const route = [base, ...c.drift.stops.map(([x,z]) => local(x,z,base,0))];
     route.forEach((point,i) => {
@@ -122,6 +141,25 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
     line(local(-half,0),local(half,0));
     line(local(0,1.5),local(0,-1.5));
     for (const sign of [-1,1]) line(local(0,-1.5),local(.55*sign,-.7));
+  } else if (c.t === 'camnode' && c.cameraView && c.s) {
+    const [w,,d] = c.s;
+    const inset = (c.radius ?? 4) * 2;
+    if (w > inset && d > inset) outline(base, w-inset, d-inset);
+    if (!c.cameraPresentationOnly) {
+      line(base, local(0,-3));
+      for (const sign of [-1,1]) line(local(0,-3),local(.6*sign,-2));
+    }
+    if (c.cameraPosition && c.cameraTarget) {
+      const eye = new THREE.Vector3(...c.cameraPosition), target = new THREE.Vector3(...c.cameraTarget);
+      const right = new THREE.Vector3().subVectors(target,eye).cross(THREE.Object3D.DEFAULT_UP).normalize();
+      line(eye,target);
+      for (const side of [-1,1]) {
+        const ray = target.clone().addScaledVector(right, side * eye.distanceTo(target) *
+          Math.tan(THREE.MathUtils.degToRad((c.cameraFov ?? 46) / 2)) * (c.cameraAspect ?? 16/9));
+        line(eye,ray);
+        line(target,ray);
+      }
+    }
   } else if (c.t === 'zone') {
     const dir = c.dir ?? 'E', alongX = dir === 'E' || dir === 'W';
     const v = alongX ? new THREE.Vector3(dir === 'E' ? 1 : -1,0,0) : new THREE.Vector3(0,0,dir === 'S' ? 1 : -1);

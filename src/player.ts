@@ -6819,7 +6819,7 @@ export class Player {
     }
     if (endlessScore !== null) this.points = endlessScore;
     this.settle(level, placement?.heading);
-    if(!hard&&!placement&&(level.activeCheckpoint?.boards||level.enemyLessonMounted))
+    if(!hard&&!placement&&!level.lostBoard?.waiting&&(level.activeCheckpoint?.boards||level.enemyLessonMounted))
       this.startMounted(level.id==='enemy-lab');
     // After a fall down a hill road he is put back already rolling: it is the going down it that he wants to try again.
     if (!hard && !placement && this.downhill && this.freeSkate) { this.standOnArrival = false; this.speed = DOWNHILL.again; }

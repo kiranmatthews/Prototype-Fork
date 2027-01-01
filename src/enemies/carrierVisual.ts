@@ -409,13 +409,11 @@ const { clamp, lerp } = THREE.MathUtils, TAU = Math.PI * 2;
 const SIDES = [1, -1] as const, TWO = [0, 1] as const;
 /** Up over the first `rise` seconds of a time from `from` to `to`, down over its last `fall`. */
 const window01 = (t: number, from: number, to: number, rise: number, fall = rise): number => ease((t - from) / rise) * (1 - ease((t - to + fall) / fall));
-let born = 0;
-
-export function createCarrierVisual(url?: string): EnemyVisual {
-  return carrierDriver(url);
+export function createCarrierVisual(url?: string, ordinal = 0): EnemyVisual {
+  return carrierDriver(url, false, ordinal);
 }
 
-function carrierDriver(url?: string, bindOnly = false): EnemyVisual {
+function carrierDriver(url?: string, bindOnly = false, ordinal = 0): EnemyVisual {
   const group = new THREE.Group(); group.name = 'Enemy_carrier';
   const body = new THREE.Group(); body.name = 'Enemy_carrier_Aim'; group.add(body);
   const source = url ?? `${import.meta.env.BASE_URL}${FILE}`;
@@ -433,7 +431,9 @@ function carrierDriver(url?: string, bindOnly = false): EnemyVisual {
     lease = bindOnly ? undefined : models.acquire(!url && import.meta.env.SSR ? '' : source);
 
   // What it remembers from step to step.
-  const seed = bindOnly ? 0 : (born++ * .377) % 1, now = { ...REST }, to = { ...REST }, from = { ...REST };
+  // Stagger nearby actors without letting a previously opened course or
+  // an editor rebuild change this carrier's initial blink or strut.
+  const seed = (ordinal * .377) % 1, now = { ...REST }, to = { ...REST }, from = { ...REST };
   const puffs: Puff[] = Array.from({ length: 8 }, () => ({ life: 0, age: 0, size: 0, at: new THREE.Vector3(), by: new THREE.Vector3() }));
   const aerial = { at: new THREE.Vector3(), by: new THREE.Vector3(), off: new THREE.Vector3() }, nape = { at: new THREE.Vector3(), by: new THREE.Vector3(), off: new THREE.Vector3() };
   const ends = [0, 0].map(() => ({ known: false, x: 0, z: 0, yaw: 0 }));

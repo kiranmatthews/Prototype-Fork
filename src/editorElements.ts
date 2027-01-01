@@ -237,6 +237,10 @@ export const elementPresets = {
   pit: preset(danger, 'Death pit', 0, 'XYZ marks the lethal pool. Leave the floor open above it.', { t: 'pit', s: [6,1,6] }),
   crusher: preset(danger, 'Crusher', 0, 'XYZ marks the floor under the press. Cycle and phase are in seconds.', { t: 'crusher', s: [4,3,3], cycle: 3.2, phase: 0 }),
   stone: preset(danger, 'Rolling boulder', 0, 'XYZ marks the patrol centre on the floor. Range is the distance to either end.', { t: 'stone', range: 20, speed: 6, radius: .9 }),
+  routedStone: preset(danger, 'Triggered boulder', 0,
+    'Place the start on the floor. The rock rolls once along the nodes after the rider crosses the trigger box.',
+    ([x,y,z]) => ({ t: 'stone', speed: 8, radius: 1.5, pts: [[x,y,z],[x+10,y,z]],
+      cue: { by: 'runner', zone: [x+5,y+1,z+6,6,5,4] } })),
   pendulum: preset(danger, 'Pendulum · climbable chain', 7, 'XYZ marks the pivot. Leave at least 4.7 m of chain for a grab above the ball.',
     { t: 'pendulum', len: 5, amp: 1, speed: 1.6, phase: 0 }),
   firetiki: preset(danger, 'Sweeping fire head', 0, 'XYZ marks the base. Set the fire reach, sweep and timing.',
@@ -266,6 +270,14 @@ export const elementPresets = {
     'XYZ marks the centre. The lane runs along X. Cover both feet of a side loop and allow space for the run-up.',
     { t: 'zone', s: [40,1,12], dir: 'E', sideOn: true }),
   camnode: preset(route, 'Camera node', 1.5, 'XYZ marks a point on the camera lane. Nodes link in course order.', { t: 'camnode' }),
+  cameraView: preset(route, 'Follow camera volume', 3,
+    'XYZ marks the centre. Aim from the eye to the target. The view follows the rider and leaves movement unchanged.',
+    ([x,y,z]) => ({ t: 'camnode', cameraView: true, cameraPresentationOnly: true, s: [16,12,24], radius: 2,
+      cameraPosition: [x,y+5,z+12], cameraTarget: [x,y-1,z], cameraFollowDistance: 13,
+      cameraFollowTargetHeight: 2, cameraFov: 46 })),
+  cameraTurn: preset(route, 'Camera turn volume', 3,
+    'XYZ marks the centre. Inside, view yaw turns steering and the camera together. Blend distance softens the boundary.',
+    { t: 'camnode', cameraView: true, s: [16,12,24], radius: 2, yaw: -90 }),
 };
 
 // Compile once for the catalogue or a nearby query. Keep literal names
@@ -300,6 +312,8 @@ export const elementAliases = {
   lethalWater: 'deepWater', lavaPool: 'lava', lethalFloor: 'deathFloor', safeReturn: 'returnFloor',
   breakableGlass: 'glass', wedgeWall: 'slopedWall', checkpointTrip: 'boardTrip',
   safetyWall: 'coastwall', lightning: 'bolt', thorns: 'thorn',
+  followCamera: 'cameraView', cameraZone: 'cameraTurn',
+  triggeredBoulder: 'routedStone', boulder: 'stone',
 } as const satisfies Record<string, ElementPreset>;
 
 export function elementKey(value: unknown): ElementPreset | undefined {
@@ -309,6 +323,8 @@ export function elementKey(value: unknown): ElementPreset | undefined {
 }
 
 export function elementType(c: CustomComponent): ElementPreset | undefined {
+  if (c.t === 'stone' && c.cue) return 'routedStone';
+  if (c.t === 'camnode' && c.cameraView) return c.cameraPosition || c.cameraPresentationOnly ? 'cameraView' : 'cameraTurn';
   if (c.t === 'metal') return 'metalBlock';
   if (c.t === 'tumblezone' && c.checkpointTrip) return 'boardTrip';
   if (c.t === 'wallpath' && c.wallHeights) return 'slopedWall';

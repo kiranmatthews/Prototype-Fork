@@ -2832,15 +2832,40 @@ export class Editor {
   }
 
   /** A project edit has no component target and keeps the current selection.
-   * Only the top-level settings and the spawn tuple can change here. */
+   * Work on fresh tuples so a rejected multi-field change is all-or-nothing. */
   editCourse(values: EditorValues): void {
     this.requireLiveTools();
     if (!values || typeof values !== "object" || Array.isArray(values) || !Object.keys(values).length)
       throw new Error("Provide course settings");
-    const current = courseSettings(this.data, this.targetId);
     const draft: CustomLevelData = { ...this.data, spawn: [...this.data.spawn] };
     let changed = false;
+    const keys = Object.keys(values);
+    const boardKeys = ["boardX", "boardY", "boardZ"];
+    const hasCoords = boardKeys.some(key => keys.includes(key));
+    if (keys.includes("boardPickup") && typeof values.boardPickup !== "boolean")
+      throw new Error("Expected true or false for boardPickup");
+    if (values.boardPickup === false) {
+      if (hasCoords) throw new Error("Cannot move and remove a board pickup together");
+      changed = !!draft.lostBoard;
+      delete draft.lostBoard;
+    } else if (hasCoords || values.boardPickup === true) {
+      const old = draft.lostBoard;
+      const at: [number, number, number] = [0, 0, 0];
+      boardKeys.forEach((key, i) => {
+        if (!old && !keys.includes(key)) throw new Error("Place the board with boardX, boardY and boardZ");
+        const value = values[key];
+        const n = !keys.includes(key) ? old![i] : typeof value === "boolean" ? NaN : editorNumber(value, old?.[i] ?? NaN);
+        if (!Number.isFinite(n) || Math.abs(n) > 100000) throw new Error("Invalid value for " + key);
+        if (n !== old?.[i]) changed = true;
+        at[i] = n;
+      });
+      draft.lostBoard = at;
+    }
+    if (draft.lostBoard && values.startOnBoard === true)
+      throw new Error("Remove the board pickup to start on the board");
+    const current = courseSettings(draft, this.targetId);
     for (const [key, value] of Object.entries(values)) {
+      if (key === "boardPickup" || boardKeys.includes(key)) continue;
       const option = traversalSwitches.find(([name]) => name === key);
       if (option) {
         if (typeof value !== "boolean") throw new Error("Expected true or false for " + key);
@@ -5652,6 +5677,7 @@ export class Editor {
       return true;
     }
     c.pts = points.filter((_, i) => !picked.has(i));
+    if (c.t === "stone" && picked.has(0)) c.p = [c.pts[0][0], c.pts[0][1], c.pts[0][2]!];
     if (c.widths) c.widths = c.widths.filter((_, i) => !picked.has(i));
     this.selVtxs.clear();
     this.commit();
@@ -5681,7 +5707,8 @@ export class Editor {
     const isPath =
       c.pts &&
       c.pts.length >= 2 &&
-      (c.t === "rail" ||
+      (c.t === "stone" ||
+        c.t === "rail" ||
         c.t === "trickrail" ||
         c.t === "terrain" ||
         c.t === "vertramp" ||
@@ -6753,6 +6780,11 @@ export class Editor {
             if (this.viewMode !== "z") world.z = snapHalf(world.z);
             if (this.viewMode === "x" || this.viewMode === "z") world.y = snapHalf(world.y);
           }
+          if (c.t === "stone") {
+            c.pts[vi] = world.toArray();
+            if (vi === 0) c.p = world.toArray();
+            continue;
+          }
           const local = nodeLocalOffset(c, world);
           nt[0] = local.x;
           nt[1] = local.z;
@@ -7604,6 +7636,7 @@ export class Editor {
       data: () => this.data,
       number: (label, get, set, step) => this.numRow(label, get, set, step),
       commit: () => { this.commit(); },
+      riderFeet: () => this.playtest?.player.pos.toArray(),
       cameraFocus: () => (this.controls?.target.toArray() ?? this.data.spawn).map(v => +v.toFixed(4)) as [number, number, number],
       focus: point => {
         const center = new THREE.Vector3(point[0], point[1], point[2]);
@@ -9136,6 +9169,19 @@ export class Editor {
       note.textContent = message;
       this.propsEl.appendChild(note);
     };
+    const triggerRows = () => {
+      choiceRow("trigger", "trigger", { always: "Always lit", runner: "Rider enters", boulder: "Boulder enters", beat: "Repeat on timer" });
+      const cue = c.cue;
+      if (!cue?.zone) return;
+      choiceRow("visit", "on retry", { every: "Every try", first: "First try only", again: "After first try" });
+      switchRow("cold", "start unlit");
+      switchRow("hiddenUntilTriggered", "hide until triggered");
+      switchRow("stayInZone", "require rider at strike");
+      num("delay (s)", () => cue.delay ?? 0, v => cue.delay = THREE.MathUtils.clamp(v,c.bolt?.still ? .05 : 0,30), .05);
+      for (const [i, key] of ["x","y","z","width","height","depth","yaw °"].entries())
+        num("trigger " + key, () => cue.zone![i] ?? 0, v => cue.zone![i] = THREE.MathUtils.clamp(v, i >= 3 && i < 6 ? 1 : -10000, 10000), i === 6 ? 15 : .5);
+      help("The trigger box uses world coordinates and moves with this piece. The delay starts on entry.");
+    };
     const togglePlatform = (key: PlatformFlag, label: string): void => {
       const toggle = flags[key];
       if (toggle) boolRow(label, () => toggle.value, toggle.set, true);
@@ -9317,11 +9363,19 @@ export class Editor {
           mut(nt);
           c.pts![vi] = nt;
         };
-        const setWorldAxis = (vi: number, axis: "x" | "z", value: number): void => {
+        const setWorldAxis = (vi: number, axis: "x" | "y" | "z", value: number): void => {
           const world = nodeWorldPosition(c, points()[vi]);
           world[axis] = value;
+          if (c.t === "stone") {
+            c.pts![vi] = world.toArray();
+            if (vi === 0) c.p = world.toArray();
+            return;
+          }
           const local = nodeLocalOffset(c, world);
-          mutate(vi, (nt) => { nt[0] = local.x; nt[1] = local.z; });
+          mutate(vi, (nt) => {
+            if (axis === "y") nt[3] = local.y;
+            else { nt[0] = local.x; nt[1] = local.z; }
+          });
         };
         num(
           `${tag} · x`,
@@ -9331,6 +9385,7 @@ export class Editor {
           },
         );
         if (
+          c.t === "stone" ||
           c.t === "rail" ||
           c.t === "trickrail" ||
           c.t === "terrain" ||
@@ -9341,9 +9396,9 @@ export class Editor {
         ) {
           num(
             `${tag} · y`,
-            () => c.p[1] + (points()[picked[0]][3] ?? 0),
+            () => nodeWorldPosition(c, points()[picked[0]]).y,
             (v) => {
-              for (const vi of picked) mutate(vi, (nt) => (nt[3] = v - c.p[1]));
+              for (const vi of picked) setWorldAxis(vi, "y", v);
             },
           );
         }
@@ -9354,7 +9409,7 @@ export class Editor {
             for (const vi of picked) setWorldAxis(vi, "z", v);
           },
         );
-        if (c.t !== "woodpath" && c.t !== "terrain" && c.t !== "worldmap" && !c.wallHeights)
+        if (c.t !== "stone" && c.t !== "woodpath" && c.t !== "terrain" && c.t !== "worldmap" && !c.wallHeights)
           num(
             `${tag} · radius`,
             () => points()[picked[0]][2] ?? 0,
@@ -9412,7 +9467,7 @@ export class Editor {
         const b = next >= 0 ? points[next] : points[Math.max(0, index - 1)];
         const point = Array.from({ length: Math.max(a.length, b.length) }, (_, axis) =>
           next >= 0 ? ((a[axis] ?? 0) + (b[axis] ?? 0)) / 2
-            : (axis === 0 || axis === 1 || axis === 3)
+            : (c.t === "stone" || axis === 0 || axis === 1 || axis === 3)
               ? 2 * (a[axis] ?? 0) - (b[axis] ?? 0) : a[axis] ?? 0,
         ) as typeof a;
         if (c.widths) c.widths.splice(index + 1, 0,
@@ -10384,17 +10439,40 @@ export class Editor {
       this.propsEl.appendChild(shuffle);
       colorRow();
     } else if (c.t === "camnode" && c.cameraView && c.s) {
-      boolRow("change movement direction", () => !c.cameraPresentationOnly, value => {
-        if (value) delete c.cameraPresentationOnly; else c.cameraPresentationOnly = true;
-      });
-      const note = document.createElement("div");
-      note.className = "ed-dim";
-      note.textContent = "With this off, the view only changes framing. Movement keeps the course direction.";
-      this.propsEl.appendChild(note);
+      switchRow("changeMovement", "change movement direction");
+      help(c.cameraPresentationOnly ? "Movement follows the course. Yaw rotates the volume." :
+        "Yaw turns the controls inside the volume. Use −90° to face east, 90° west and 0° along −Z.");
       num("view yaw °",()=>c.yaw??0,v=>c.yaw=v,15);
       num("blend distance",()=>c.radius??4,v=>c.radius=Math.max(.01,v));
       for(const [i,label] of ["view width","view height","view depth"].entries())
         num(label,()=>c.s![i],v=>c.s![i]=Math.max(.1,v));
+      if (c.cameraPosition && c.cameraTarget) {
+        help("The line from eye to target sets the viewing angle. Both points move with the volume.");
+        for (const [i, axis] of ["x","y","z"].entries()) {
+          num("eye " + axis, () => c.cameraPosition![i], v => c.cameraPosition![i] = v, .1);
+          num("target " + axis, () => c.cameraTarget![i], v => c.cameraTarget![i] = v, .1);
+        }
+        num("follow distance", () => c.cameraFollowDistance ??
+          new THREE.Vector3(...c.cameraPosition!).distanceTo(new THREE.Vector3(...c.cameraTarget!)),
+          v => c.cameraFollowDistance = THREE.MathUtils.clamp(v,2,100), .5);
+        switchRow("cameraFollowCourse", "turn with course");
+        if (c.cameraFollowDistance !== undefined) {
+          num("target height", () => c.cameraFollowTargetHeight ?? 1.3, v => c.cameraFollowTargetHeight = THREE.MathUtils.clamp(v,0,8), .1);
+          num("look ahead", () => c.cameraFollowLead ?? 0, v => c.cameraFollowLead = THREE.MathUtils.clamp(v,0,.7), .05);
+          num("follow across", () => c.cameraFollowAcross ?? 1, v => c.cameraFollowAcross = THREE.MathUtils.clamp(v,0,1), .05);
+          switchRow("cameraKeepDistance", "hold distance through turns");
+          switchRow("cameraTelephoto", "long lens");
+          switchRow("cameraEaseSteps", "smooth rope and bar catches");
+          help("The usual follow limit is 18 m. Hold distance and use a long lens for up to 100 m.");
+        }
+      }
+      if (c.cameraPosition || c.cameraFov !== undefined) {
+        num("vertical FOV", () => c.cameraFov ?? 46, v => c.cameraFov = THREE.MathUtils.clamp(v,10,120), 1);
+        if (c.cameraFov !== undefined) num("frame aspect", () => c.cameraAspect ?? 0, v => {
+          if (v <= 0) delete c.cameraAspect;
+          else c.cameraAspect = THREE.MathUtils.clamp(v,.5,3);
+        }, .05);
+      }
     } else if (c.t === "camnode") {
       num(
         "corner radius",
@@ -10903,6 +10981,7 @@ export class Editor {
       num("phase seconds",()=>c.phase??0,v=>c.phase=v,.2);
       num("turn arc",()=>c.amp??28,v=>c.amp=Math.max(0,Math.min(60,v)),2);
     } else if (c.t === "torch") {
+      triggerRows();
       num(
         "post height",
         () => c.rise ?? 2.2,
@@ -11045,14 +11124,28 @@ export class Editor {
       }
     } else if (c.t === "bolt" && c.bolt) {
       const bolt = c.bolt;
+      triggerRows();
       num("ring radius (0: none)", () => bolt.mark ?? 0, v => { if (v < .5) { delete bolt.mark; delete bolt.warn; delete bolt.wire; } else bolt.mark = Math.min(12, v); }, 0.1);
       num("light 0–1", () => lightOf(bolt), v => (bolt.flash = THREE.MathUtils.clamp(v, 0, 1)), 0.05);
       num("lit for (s)", () => bolt.seconds ?? .62, v => (bolt.seconds = THREE.MathUtils.clamp(v, .3, 2)), 0.05);
-      if (bolt.every !== undefined) num("every (s)", () => bolt.every!, v => (bolt.every = THREE.MathUtils.clamp(v, 1.5, 60)), 0.1);
-      else if (c.cue) num("delay (s)", () => c.cue!.delay ?? 0, v => (c.cue!.delay = THREE.MathUtils.clamp(v, 0, 30)), 0.05);
+      if (bolt.mark !== undefined) num("warning seconds", () => bolt.warn ?? (c.cue ? -1 : 1), v => {
+        if (v < 0) delete bolt.warn;
+        else bolt.warn = Math.min(5,v);
+      }, .1);
+      if (bolt.every !== undefined) {
+        num("every (s)", () => bolt.every!, v => (bolt.every = THREE.MathUtils.clamp(v, 1.5, 60)), 0.1);
+        num("phase seconds", () => bolt.phase ?? 0, v => bolt.phase = THREE.MathUtils.clamp(v,0,60), .1);
+        num("wake distance", () => bolt.reach ?? 0, v => {
+          if (v <= 0) delete bolt.reach;
+          else bolt.reach = THREE.MathUtils.clamp(v,10,600);
+        });
+        help("A positive wake distance starts a local timer on approach. Zero uses the course clock.");
+      } else if (bolt.mark !== undefined) help("Set warning seconds to −1 for a ring that brightens on approach.");
     } else if (c.t === "stone") {
+      triggerRows();
+      choiceRow("patrolAxis", "patrol axis", { x: "X", z: "Z" });
       if (!c.cue) num(
-        "patrol ±z",
+        "patrol ±",
         () => c.range ?? 20,
         (v) => (c.range = Math.max(1, v)),
         1,
@@ -11060,7 +11153,7 @@ export class Editor {
       num(
         "speed",
         () => c.speed ?? (c.cue ? 20 : 6),
-        (v) => (c.speed = Math.max(0, v)),
+        (v) => (c.speed = Math.max(c.cue ? .1 : 0, v)),
         0.5,
       );
       num(
@@ -11069,6 +11162,7 @@ export class Editor {
         (v) => (c.radius = Math.max(0.2, v)),
         0.1,
       );
+      if (c.cue) nodeRows();
     } else if (c.t === "pendulum") {
       num(
         "arm len",
