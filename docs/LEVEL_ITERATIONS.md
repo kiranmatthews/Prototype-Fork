@@ -26147,3 +26147,45 @@ The [crate contact test](../tools/test-skate-crate-direction.mjs) covers
 both directions on foot and on the board, perpendicular rejection and
 the earlier replay rule. All five Powderkeg Peak bridges, the grind input
 buffer checks and TypeScript passed. No level data changed.
+
+## 2027-01-01 — Body slam range in bonus rooms
+
+About **eight minutes from the request to the first playable revision**
+of both changed rooms. The player now measures each reinforced crate
+from the impact point on the lid or landing. The existing slam radius
+is about 3.42 m in the horizontal plane. Crate centres must also be
+within 3 m below or 0.6 m above the impact. A broken crate cannot start
+another wave. Reinforced crates keep their armour during the dive.
+
+All 43 bonus layouts passed validation. Seven use reinforced crates.
+The two edited Grey Box rooms kept their original totals. The parent
+course layouts stayed unchanged.
+
+- [The Merchant Wreck](../src/levels/merchant-wreck-greybox-bonus.json)
+  has separate gold arrows over the keel switch hatch and the winch.
+  The manifest switch supplies both loads. Save the loose box for the jump
+  to the crow’s nest. Its switch completes a compact return stack above
+  the purse. The full route and the return for a missed
+  stamp both earned 48/48. Slamming early earned 37 with the default
+  animations. Spinning through the launch
+  box earned 39. Skipping the manifest yard left the exit accessible
+  with 13. The gangplank scan found no coplanar overlaps in either
+  position.
+- [Tunnelbore Tracks](../src/levels/tunnelbore-tracks-greybox-bonus.json)
+  keeps the three upper bands and the switch arm near the strike.
+  The four lower props are wood. Spin them out from the side, give
+  the falling spring space, then use it to return to the roof.
+  Taking the life before slamming the roof cargo earned 37/37.
+- [Deadwater Park](DEADWATER_PARK_GREYBOX.md) kept its five-wide seal.
+  The input test now aims at the middle lid. Three wrong-order runs
+  finished at 30, 28 and 30 without the gem. The retry earned 32/32.
+- Sky Bridge earned 22/22 and its shortcut checks passed. Targeted
+  drops cleared all three loads in Beach Street, all three in Uga
+  Ambush and the hatch in Ripcord River.
+
+The [slam regression](../tools/test-reinforced-slam.mjs) exercises a
+touching row, an isolated crate, the exact radius boundary, vertical
+limits, a smaller radius, ordinary landings, spin, outlines and retry.
+The 48 single-landing cases, life and multi-hit checks and TypeScript
+passed. In Chromium at MAX/native (1280 × 720), both edited rooms
+finished from MENU with all crates, no deaths and no console errors.

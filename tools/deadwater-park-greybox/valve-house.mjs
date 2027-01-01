@@ -153,8 +153,9 @@ export function* runValveHouse(r, { earlyDry = false, earlyReturn = false } = {}
     double: true, ascentTarget: [49.4, 6, 0],
   });
   yield* collect('Top prize');
-  yield* c.walk(at(51.85), 'Over the drain');
-  yield* slam(51.85);
+  const centre = named('Upper seal 3').mesh.position.x;
+  yield* c.walk(at(centre), 'Over the drain');
+  yield* slam(centre);
   yield* collect('Catch the falling seal');
 
   yield* c.walk(at(50.6), 'Step out of the trough');

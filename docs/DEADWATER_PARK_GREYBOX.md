@@ -82,9 +82,10 @@ the teal pipe. Go left, light the **right** charge at low water and return
 to the bank. The second blast clears that pair. If you miss them, the
 low drain and red spring still lead out.
 
-Go right on the second arrow bounce. Collect the life before slamming
-through the upper hatch. Hop back left to break the arrow box, then take
-the red spring to the prize counter. The room banks its boxes on return.
+Go right on the second arrow bounce. Collect the life, then slam the
+middle of the five lids to clear the whole upper hatch. Hop back left to
+break the arrow box, then take the red spring to the prize counter.
+The room banks its boxes on return.
 
 The main count is **114** including 100 breakable boxes and 14 checkpoint boxes. The three ordinary switches
 and the green switch are separate. Add the Valve House's **32** to get **146**.

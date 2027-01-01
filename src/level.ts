@@ -335,7 +335,7 @@ export interface Crate {
   bouncy?: boolean; // WOOD arrow crate: stomp = super bounce; spin/slam breaks it
   metalBounce?: boolean; // METAL arrow crate: same bounce, never breaks, uncounted
   metal?: boolean; // plain METAL box: never breaks, uncounted, LETHAL if it lands on you
-  strapped?: boolean; // WOOD box in iron straps: steel to everything (`metal` is on) except to a body slam, which takes every box strapped beside it too
+  strapped?: boolean; // Iron-bound wood. Solid like metal until caught in a body slam.
   tnt?: boolean; // red TNT: solid box; stomp lights the 3-2-1 fuse, spin/slam detonates
   fuse?: number; // seconds left on a lit TNT
   life?: boolean; // extra-life crate: breaking it grants one life
@@ -1141,7 +1141,7 @@ export interface CustomComponent {
   berms?: boolean; // terrain: kerbs + grindable lips down both edges
   n?: number; // decor: strand/piece count (hanging vines)
   outline?: boolean; // crate/solid mesh starts as a pass-through ghost; a grouped '!' makes it real
-  strapped?: boolean; // wood crate: held shut by iron straps, so that only a body slam breaks it (and the ones strapped beside it)
+  strapped?: boolean; // Reinforced wood. Each crate must be in the player's slam radius.
   exactCrateY?: true; // deliberately lifted or lowered off the automatic support height
   range?: number;
   speed?: number;
@@ -5113,7 +5113,7 @@ export class Level {
   private terrainSupportTriangleTests = 0;
   private terrainSupportRayWork = 0;
   crates: Crate[] = [];
-  /** The ones a body slam alone gets through: the player drops their `metal` while he is in one. */
+  /** Reinforced lids stay solid until a body slam reaches them. */
   readonly strappedCrates: Crate[] = [];
   readonly spinBridges: SpinBridge[] = [];
   private speedPadLook?: SpeedPadLook;

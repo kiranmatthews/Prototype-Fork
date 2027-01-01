@@ -16496,6 +16496,15 @@ export class Player {
     level.flingTurtleShell(enemy, velocity);
   }
 
+  // Both a breakaway lid and a solid landing measure from the player's
+  // footprint. The shock reaches down through supports, not up a tower.
+  private inSlamRadius(c: Crate, impactY: number): boolean {
+    const p = c.mesh.position;
+    const dx = p.x - this.pos.x, dz = p.z - this.pos.z;
+    return dx * dx + dz * dz <= TUNING.slamRadius * TUNING.slamRadius &&
+      p.y >= impactY - 3 && p.y <= impactY + .6;
+  }
+
   private slamImpact(level: Level): void {
     this.slamActive = false;
     this.slamSquash = CONST.slamSquashTime;
@@ -16511,17 +16520,11 @@ export class Player {
     this.emitSparks(12, 0xd8e6ff, 2.5);
     for (const c of level.crates) {
       if (!crateTouchable(c) || c.bouncy || c.metalBounce) continue;
-      const p = c.mesh.position;
-      const dx = p.x - this.pos.x;
-      const dz = p.z - this.pos.z;
-      if (dx * dx + dz * dz > TUNING.slamRadius * TUNING.slamRadius) continue;
-      // The shock travels down through an indestructible metal support stack,
-      // but a floor slam is not an attack on crates above the player.
-      if (p.y > this.pos.y + 0.6 || p.y < this.pos.y - 3) continue;
+      if (!this.inSlamRadius(c, this.pos.y)) continue;
       if (c.tnt) level.detonate(c);
       else if (c.nitro) level.detonate(c);
       else if (c.bang) level.triggerBang(c); // shockwave flips the switch
-      else this.smashCrate(level, c);
+      else this.smashCrate(level, c, { slam: true });
     }
     for (const e of level.enemies) {
       if (e.group.position.distanceTo(this.pos) >= TUNING.slamRadius + 0.6) continue;
@@ -22372,7 +22375,6 @@ export class Player {
     level.pressCartonTops(this.pos, CONST.playerHalf, this.vVel);
     const singleCrateLanding = this.state === 'air' && this.vVel < 0 &&
       !this.spinning && !this.slamActive;
-    for (const c of level.strappedCrates) c.metal = !this.slamActive; // steel, but for a body slam
     const {
       ordered: crateContacts,
       stomps: crateStompContacts,
@@ -22384,6 +22386,16 @@ export class Player {
       // swept contacts on the neighbouring lids or convert them to side hits.
       if (singleCrateLanding && this.vVel >= 0) break;
       if (!crateTouchable(c)) continue;
+      if (c.strapped && this.slamActive && crateStompContacts.has(c)) {
+        // A suspended hatch can break before the player reaches the floor.
+        // Use the crossed lid height, independent of this tick's fall distance.
+        const impactY = c.box.max.y;
+        for (const lid of level.strappedCrates) {
+          if (crateTouchable(lid) && this.inSlamRadius(lid, impactY))
+            this.smashCrate(level, lid, { slam: true });
+        }
+        continue;
+      }
       this.refreshCrateBounds();
       const solid = metalCrate(c);
       // Side-by-side steel lids share a lip. Do not restart the lift on
@@ -23942,22 +23954,20 @@ export class Player {
 
   private hitMultiCrate(level: Level, c: Crate): void {
     const remaining = level.hitMultiCrate(c);
-    if (remaining <= 0) this.smashCrate(level, c, 2);
+    if (remaining <= 0) this.smashCrate(level, c, { fruit: 2 });
     else {
       this.spawnFruit(c.box, 2);
       this.emitSparks(3, 0xffc45c, 0.8);
     }
   }
 
-  private smashCrate(level: Level, c: Crate, fruitOverride?: number): void {
-    const wasAlive = c.alive;
+  private smashCrate(level: Level, c: Crate, hit?: { slam?: boolean; fruit?: number }): void {
+    if (!crateTouchable(c)) return;
     PUFF_C.copy(c.box.getCenter(PUFF_C));
     const crateFloor = c.box.min.y;
-    level.breakCrate(c);
+    level.breakCrate(c, c.strapped && hit?.slam);
     // switches and metal never actually broke — no tally, no reward
     if (c.alive) return;
-    if (c.strapped) for (const o of level.strappedCrates)
-      if (o.alive && o.mesh.position.distanceTo(c.mesh.position) < CRATE_SIZE * 1.3) this.smashCrate(level, o);
     // green '!' sits outside the gem tally; explosives ARE in it, but they
     // tally when they detonate, so counting one here too would double it
     if (!c.nitroBang && !c.nitro && !c.tnt) this.cratesBroken++;
@@ -23965,14 +23975,14 @@ export class Player {
     // crate's own centre, its flat ring on the deck under it, and the haze it
     // leaves behind — all three are children of the one preset, fired off one
     // seed so the whole cloud replays identically.
-    if (wasAlive && !c.art)
+    if (!c.art)
       puffs.burst('crateSmash', PUFF_C.x, PUFF_C.y, PUFF_C.z, {
         surface: 'wood',
         groundY: crateFloor,
         strength: 1,
       });
     this.score(CONST.ptsCrate, 'Box');
-    this.crateReward(c, fruitOverride);
+    this.crateReward(c, hit?.fruit);
   }
 
   /** What breaking a crate pays. `blasted`: a Nitro's or a TNT's blast broke it, and whatever was in it went up
