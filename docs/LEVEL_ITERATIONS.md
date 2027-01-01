@@ -25963,3 +25963,37 @@ with no bails, deaths, failed loads or console errors.
 The level check passed. Across 5,127 triangles the face scan found no
 visible coplanar overlap. All 54,672 support samples, 430 movement checks,
 600 moving side contacts and 96 switch and spring landings passed.
+
+## 2027-01-01 — Haunted Hassle (Grey Box) Bonus · More forgiving landings
+
+About **four minutes to the first playable 29/29** after the request.
+Lowering the return ticket by half a metre let an early spin turn into
+a stomp. In the [revised room](../src/levels/haunted-hassle-greybox-bonus.json)
+it sits 29 cm lower and 65 cm closer to the TNT. The two high stubs
+came down with it. In a sweep of 28 jump timings after the TNT bounce,
+the working window grew from 20 to 24 consecutive frames at 60 Hz.
+
+The three car lids came down by 5, 11 and 23 cm. The hop between the
+last two is 25 cm shorter. The gallery came down 85 cm, with its rim
+still covering the upper edge. A late jump now has room to land. The
+signs and fruit follow the revised heights. In 20 charged double jumps
+from the floor at each target, none landed on the ticket or the last
+car. The 21 last-car launch tests found no shelf penetrations.
+
+The [input test](../tools/haunted-hassle-greybox/bonus.mjs) includes a
+second full clear with a five-frame charge onto the first car and both
+follow-up jumps seven frames past the peak. Run it alongside the early
+breaks with `node tools/haunted-hassle-greybox/play.mjs --booth`.
+
+Both clears earned 29/29 and the gem. Spinning through the return
+ticket left 27/29, spinning through the last car left 23/29, and
+doing both left 21/29. The early spring break left 26/29. All 17
+platforms, two risers, four low entrances and four shortcut checks
+passed. The level validator passed and the scan of 956 triangles
+found no overlapping faces pointing the same way within 5 mm.
+
+In Chromium at MAX/native, the regular and late clears earned the
+gem. Breaking both setup crates early left the same eight prizes
+behind. All three runs finished without deaths or console errors.
+Entering from the parent and returning with all 29 gave 171/171
+and the gem with `node tools/haunted-hassle-greybox/play.mjs --all --slide --bonus`.

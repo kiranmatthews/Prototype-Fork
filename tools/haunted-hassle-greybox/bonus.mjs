@@ -13,6 +13,9 @@ export function* runHauntedBonus(r, { mode = 'full' } = {}) {
   const ringBell = mode !== 'shortcut' && mode !== 'early';
   const spinEarly = mode === 'spam' || mode === 'rush';
   const skipGallery = mode === 'cars' || mode === 'rush';
+  // The full clear should also work with a short first jump onto the cars
+  // and a second jump just over a tenth of a second after each apex.
+  const late = mode === 'late';
   const at = x => [x, 0, 0];
   const stubCentre = (stubs[0].mesh.position.x + stubs[1].mesh.position.x) / 2;
   const mash = i => i % 6 < 3;
@@ -80,6 +83,7 @@ export function* runHauntedBonus(r, { mode = 'full' } = {}) {
     yield* until(() => plunger.fuse !== undefined, () => steer(at(plunger.mesh.position.x)),
       { label: 'Stomp the plunger', limit: 65 });
     yield* until(() => p.vVel < .65, { moveX: 1 }, { label: 'Ride the TNT rebound', limit: 45 });
+    if (late) yield* stepFor(7, { moveX: 1 });
     yield* tick({ moveX: 1, jumpHeld: true });
     if (ringBell) {
       yield* until(() => !ticket.alive, i => ({ ...steer(at(ticket.mesh.position.x)), spinHeld: spinEarly && mash(i) }),
@@ -111,7 +115,7 @@ export function* runHauntedBonus(r, { mode = 'full' } = {}) {
     }
 
     yield* walk(at(50.2));
-    yield* charge();
+    yield* charge(late ? 5 : undefined);
     yield* tick({ jumpReleased: true });
     for (const car of cars) {
       const spin = skipGallery && car === cars[2];
@@ -133,14 +137,15 @@ export function* runHauntedBonus(r, { mode = 'full' } = {}) {
     yield* until(() => !p.crawling && !p.sliding, { moveX: 1 }, { label: 'Stand clear of the booth', limit: 50 });
   } else {
     yield* until(() => p.vVel < .65, { moveX: 1 }, { label: 'Rise off the last car', limit: 45 });
+    if (late) yield* stepFor(7, { moveX: 1 });
     yield* tick({ jumpHeld: true, moveX: 1 });
-    yield* land(67.4, 11.15);
+    yield* land(67.4, Math.min(...prizes.map(box => box.box.min.y)));
     for (const box of prizes) if (box.alive) yield* hit(box, 'Jackpot');
     yield* land(76, 0);
   }
   yield* land(86, -4.55);
   if (mode !== 'shortcut') yield* raid(83, () => !named('Unclaimed tickets').alive);
-  if (mode === 'full') {
+  if (mode === 'full' || late) {
     yield* c.clearAll();
     yield* c.finish();
   } else {
