@@ -1,4 +1,5 @@
-import { moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
+import { planMinefieldChange } from "./editorMinefields";
+import { minefieldGuide, moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
 import { defaultPathPoints, drawPath, inspectPath, nodeLocalOffset, nodeWorldPosition, planPath, type EditorPath } from "./editorPaths";
 import {
   canConvertDeck, convertDeck, deckDimension, deckVariants, fitsDeck, makePlatform, mechanismOffset,
@@ -35,7 +36,8 @@ import { COLOURED_GEMS } from "./colouredGems";
 import {ENEMY_KINDS} from './enemies/types';
 import {ENEMY_NAMES,ENEMY_ROSTER} from './enemies/catalog';
 import {enemyQuarter, enemyFacingLabel, isDirectionalEnemy} from './enemies/direction';
-import { EditorEnvironment, courseSettings, setTraversalSwitch, traversalSwitches } from "./editorEnvironment";
+import { validVerticalLoop } from "./verticalLoop";
+import { EditorEnvironment, courseSettings, setTraversalSwitch, traversalSwitches, wrapForSpawn } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
 import { LADDER, RIGGING } from "./ladder";
 import { withPortableAtmosphere } from "./levelAtmosphere";
@@ -2239,6 +2241,7 @@ export class Editor {
   private pointer = new THREE.Vector2();
   private selBoxes: THREE.Box3Helper[] = [];
   private spawnMarker: THREE.Group | null = null;
+  private mineGuide?: THREE.LineSegments;
   private snap = true;
   // drag state — a grab on any selected component moves the WHOLE selection
   private dragging = false;
@@ -2752,6 +2755,7 @@ export class Editor {
     return {
       level: this.targetId, course: this.targetName, mode: "editor", view: this.view,
       courseSettings: courseSettings(this.data, this.targetId),
+      minefieldIds: this.data.minefields?.map(f => f.id) ?? [],
       selection: [...this.sel], index: this.selected, name: c?.nm || (c?.t === "crate" ? pieceLabel(c) : undefined),
       type: c?.t, preset: c && elementType(c), kind: c?.kind ?? (c?.t === "crate" ? "wood" : undefined), position: c?.p.slice(),
       ...this.playtest?.describe(this.data, this.selected),
@@ -2832,6 +2836,21 @@ export class Editor {
     if (this.playtest) this.showPlaytestStatus();
   }
 
+  minefields() {
+    return structuredClone(this.data.minefields ?? []);
+  }
+
+  editMinefield(change: unknown): number {
+    this.requireLiveTools();
+    const { id, fields } = planMinefieldChange(this.data, change);
+    if (JSON.stringify(fields) === JSON.stringify(this.data.minefields ?? [])) return id;
+    if (fields.length) this.data.minefields = fields;
+    else delete this.data.minefields;
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Minefield change rejected");
+    if (this.data.components[this.selected]?.t === "rail") this.renderProps();
+    return id;
+  }
+
   /** A project edit has no component target and keeps the current selection.
    * Work on fresh tuples so a rejected multi-field change is all-or-nothing. */
   editCourse(values: EditorValues): void {
@@ -2864,9 +2883,10 @@ export class Editor {
     }
     if (draft.lostBoard && values.startOnBoard === true)
       throw new Error("Remove the board pickup to start on the board");
+    const wrapKeys = ["wrapHeight", "wrapBottom", "wrapCamera", "wrapYaw", "wrapCenterX", "wrapCenterZ"];
     const current = courseSettings(draft, this.targetId);
     for (const [key, value] of Object.entries(values)) {
-      if (key === "boardPickup" || boardKeys.includes(key)) continue;
+      if (key === "boardPickup" || boardKeys.includes(key) || wrapKeys.includes(key)) continue;
       const option = traversalSwitches.find(([name]) => name === key);
       if (option) {
         if (typeof value !== "boolean") throw new Error("Expected true or false for " + key);
@@ -2889,6 +2909,38 @@ export class Editor {
         else draft.spawn[key === "spawnX" ? 0 : key === "spawnY" ? 1 : 2] = next;
       }
       changed = true;
+    }
+    if (keys.some(k => wrapKeys.includes(k))) {
+      const read = (key: string, start: number) => {
+        if (!keys.includes(key)) return start;
+        const v = values[key], n = typeof v === "boolean" ? NaN : editorNumber(v, start);
+        if (!Number.isFinite(n)) throw new Error("Invalid value for " + key);
+        return n;
+      };
+      const height = read("wrapHeight", current.wrapHeight);
+      if (!height) {
+        if (wrapKeys.slice(1).some(k => keys.includes(k))) throw new Error("Provide wrapHeight to configure vertical wrap");
+        delete draft.verticalLoop;
+      } else {
+        const loop = draft.verticalLoop = structuredClone(draft.verticalLoop ?? wrapForSpawn(draft.spawn[1], height)) as NonNullable<CustomLevelData["verticalLoop"]>;
+        loop.height = height;
+        loop.minY = read("wrapBottom", loop.minY);
+        if (keys.includes("wrapCamera")) {
+          if (typeof values.wrapCamera !== "boolean") throw new Error("Expected true or false for wrapCamera");
+          if (values.wrapCamera) loop.launchCamera = true;
+          else delete loop.launchCamera;
+        }
+        const degrees = read("wrapYaw", current.wrapYaw);
+        if (degrees || (!keys.includes("wrapYaw") && loop.twist)) {
+          const [x, z] = loop.twist?.center ?? [draft.spawn[0], draft.spawn[2]];
+          loop.twist = { degrees, center: [read("wrapCenterX", x), read("wrapCenterZ", z)] };
+        } else {
+          if (keys.includes("wrapCenterX") || keys.includes("wrapCenterZ")) throw new Error("Set wrapYaw before the turn centre");
+          delete loop.twist;
+        }
+        if (!validVerticalLoop(loop)) throw new Error("Invalid vertical wrap height, turn or centre");
+      }
+      changed ||= JSON.stringify(draft.verticalLoop) !== JSON.stringify(this.data.verticalLoop);
     }
     if (!changed) return;
     this.data = draft;
@@ -3421,6 +3473,7 @@ export class Editor {
     if (this.spawnMarker) {
       this.removeHelper(this.spawnMarker);
       this.spawnMarker = null;
+      this.mineGuide = undefined;
     }
   }
 
@@ -7206,6 +7259,17 @@ export class Editor {
       this.data.spawn[1],
       this.data.spawn[2],
     );
+    if (this.mineGuide) {
+      this.mineGuide.removeFromParent();
+      this.removeHelper(this.mineGuide);
+      this.mineGuide = undefined;
+    }
+    const fields = this.data.minefields?.length && this.getLevel().minefields;
+    if (fields) {
+      this.mineGuide = minefieldGuide(fields);
+      this.mineGuide.position.copy(this.spawnMarker.position).negate();
+      this.spawnMarker.add(this.mineGuide);
+    }
   }
 
   // ---- panel ----
@@ -7424,6 +7488,34 @@ export class Editor {
       }
       popAdd.appendChild(pal);
     }
+    // Course-owned objects live outside the layers list. Search them here
+    // and open the same controls used by PROJECT without creating duplicates.
+    const projectLinks = [
+      ["BOARD PICKUP", "Board pickup", "lost skateboard start mount"],
+      ["MINED GROUND", "Mined ground", "minefields landmines mines pressure fields plates buried TNT nitro traps explosives safe areas"],
+      ["TRAVERSAL", "Traversal", "wall plants ledge grabs balance grinds start on board arrival warp pad"],
+      ["VERTICAL WRAP", "Vertical wrap", "endless falling vertical loops repeat course twist"],
+      ["OCEAN", "Ocean", "water waves sea shoreline"],
+      ["SAND PATCHES", "Sand patches", "beach island sand"],
+      ["SHORE FOAM", "Shore foam", "beach waves"],
+      ["ATMOSPHERE", "Atmosphere", "sky lighting fog stars"],
+    ];
+    const projectHeading = h('<div class="ed-sect">PROJECT TOOLS</div>');
+    const grid = h('<div class="ed-grid"></div>');
+    const items = projectLinks.map(([section, label, keywords]) => {
+      const button = h('<button class="ed-btn ed-palbtn"></button>') as HTMLButtonElement;
+      button.textContent = label + " →";
+      button.title = "Open in Project";
+      button.addEventListener("click", () => {
+        this.setPop("");
+        this.setPanelTab("proj");
+        this.environment?.reveal(section);
+      });
+      grid.appendChild(button);
+      return { button, text: label + " " + keywords };
+    });
+    paletteRows.push({ heading: projectHeading, grid, items });
+    popAdd.append(projectHeading, grid);
     popAdd.appendChild(empty);
     this.popAdd = popAdd;
     wrap.appendChild(popAdd);
@@ -7636,7 +7728,11 @@ export class Editor {
       levelId: () => this.targetId,
       data: () => this.data,
       number: (label, get, set, step) => this.numRow(label, get, set, step),
-      commit: () => { this.commit(); },
+      commit: () => {
+        this.commit();
+        if (this.data.components[this.selected]?.t === "rail") this.renderProps();
+      },
+      nearGround: () => this.playerView ? this.playtest?.groundAhead() : undefined,
       riderFeet: () => this.playtest?.player.pos.toArray(),
       cameraFocus: () => (this.controls?.target.toArray() ?? this.data.spawn).map(v => +v.toFixed(4)) as [number, number, number],
       focus: point => {
@@ -10175,6 +10271,12 @@ export class Editor {
       }
       if (c.t === "rail") {
         settings("Rail");
+        if (elements.choices.minefieldTrap) {
+          const names: Record<string, string> = { off: "Off" };
+          for (const f of this.data.minefields ?? []) names[f.id] = "#" + f.id + (f.charges ? " · Charges" : " · Pressure");
+          choiceRow("minefieldTrap", "wired minefield", names);
+          if (c.minefieldTrap) help("Rail contact triggers this pressure field or ignites nearby charges.");
+        }
         if (c.turning) {
           choiceRow("turnAxis", "turn axis", { x: "X", y: "Y", z: "Z" });
           num("turn °/s", () => c.turning!.speed,

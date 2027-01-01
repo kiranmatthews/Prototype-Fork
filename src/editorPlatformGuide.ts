@@ -6,6 +6,51 @@ import { LOOP_TURN, sampleLoop } from './loopRide';
 import { SHELL_BODY, SPINE_RAIL } from './enemies/grindosaurus';
 import { CRATE_SIZE } from './crateDimensions';
 import type { CustomComponent } from './level';
+import type { Minefields } from './minefields';
+import { FOOT_REACH } from './buriedCharges';
+
+// Pressure rules have no art of their own. Draw one non-pickable overlay
+// from the live contact data, including safe margins and shared plate seams.
+export function minefieldGuide(mines: Minefields): THREE.LineSegments {
+  const positions: number[] = [], colors: number[] = [];
+  const danger = new THREE.Color(0xff544e), safe = new THREE.Color(0x56ffc4);
+  const border = new THREE.Color(0xf8c35c), wire = new THREE.Color(0xb997ff);
+  const path = (color: THREE.Color, y: number, points: number[][]) => {
+    let a = points[points.length - 1];
+    for (const b of points) {
+      positions.push(a[0], y + .065, a[1], b[0], y + .065, b[1]);
+      colors.push(color.r, color.g, color.b, color.r, color.g, color.b);
+      a = b;
+    }
+  };
+  const box = (color: THREE.Color, x: number, y: number, z: number, w: number, d: number) =>
+    path(color, y, [[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]);
+  const circle = (color: THREE.Color, x: number, y: number, z: number, r: number) =>
+    path(color, y, Array.from({length: 32}, (_, i) => [x + Math.cos(i*Math.PI/16)*r, z + Math.sin(i*Math.PI/16)*r]));
+  for (const f of mines.data) {
+    box(f.charges ? border : danger, ...f.p, ...f.s);
+    for (const [x,z,r] of f.spots ?? []) circle(safe, x, f.p[1], z, r);
+    for (const [x,z,w,d] of f.rectangles ?? []) box(safe, x, f.p[1], z, w, d);
+  }
+  for (const c of mines.buried.list) {
+    const [x,y,z] = c.data.p;
+    const color = c.dud && !c.rotten ? safe : danger;
+    if (c.data.deep) circle(wire, x, y, z, .2);
+    else if (c.data.plate) {
+      const [left,right,ahead,behind] = c.live;
+      box(color, x+(right-left)/2, y, z+(behind-ahead)/2, left+right, ahead+behind);
+    } else circle(color, x, y, z, FOOT_REACH);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const guide = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: .95, depthTest: false, depthWrite: false, toneMapped: false,
+  }));
+  guide.renderOrder = 42;
+  guide.raycast = () => {};
+  return guide;
+}
 
 /** Work-view only. Sample the same displacement as gameplay, and show the
  * footprint at either end so an off-screen or retracted deck can be lined up. */

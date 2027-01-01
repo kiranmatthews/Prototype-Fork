@@ -19,6 +19,10 @@ that same editor directly on the rider. The pencil starts in the work view.
   it picks the support. In a normal game, show the developer controls with **M**
   first. **Find component during play** accepts names, types, numbers,
   `pointer`, `here` and `ahead`. Press Enter to take the nearest match.
+- **ADD → Find a piece** also searches Project tools. For a board pickup,
+  mined ground, vertical wrap, water, sand or lighting, follow the arrow to
+  the corresponding section. These settings belong to the course and stay
+  out of the layers list.
 - **Add object** starts a stationary, collision-free preview near the rider.
   Choose a kind. Click a surface in the game, use **At pointer** or **Near
   rider**, or type X, Y and Z. Grid snapping rounds suggested X and Z to half
@@ -122,6 +126,8 @@ console.log(result.saved, result.storageHealthy)
 | `await editor.create(spec?, expectedLevel?)` | Add and select a piece, or place the current preview when spec is omitted. |
 | `await editor.cancelPreview()` | Remove the preview. |
 | `await editor.editCourse(values, expectedLevel?)` | Change the course's starting point and traversal rules in one undo step. Keeps the component selection. |
+| `await editor.minefields(expectedLevel?)` | Read an independent copy of the course's [mined ground](#mined-ground). |
+| `await editor.editMinefield(change, expectedLevel?)` | Create, update or remove one field. Returns the current selection and `minefieldId`. |
 | `await editor.editPath(path, target = "selected", expectedLevel?)` | Reshape one route or outline. Read `path` from the selection first. |
 | `await editor.edit(values, target = "selected", expectedLevel?)` | Set numbers, switches and travel axis together. With an array, pass one action alone using `{ kind }` for crates, `{ convertTo }` or `{ sequence }`. |
 | `await editor.convert(type, target = "selected", expectedLevel?)` | Convert one block or an ordered array of blocks. See `options.convertTo` for compatible presets. |
@@ -391,6 +397,86 @@ the hazards above. Additional triggers are `blast` for an explosion
 and `checkpoint` for an activated checkpoint in the box. Set `seconds`
 for the first move. The `ease` and `leaves` options take `slide`, `fall`,
 `launch` or `linear`. Use the time-based pads below for repeated cycles.
+
+### Mined ground
+
+Open **ADD**, search for **pressure plates** and choose **Mined ground →**.
+You can also use **PROJECT → Environment → Mined ground**. Start with a
+supporting floor. New fields sit at the camera focus in a work view, or on
+the ground about 7 m ahead of the rider in Player camera. Set Y to the top
+of the floor. Moving the field carries its safe areas, charges and lamps.
+
+- **Add pressure field** marks a rectangle in red. Add safe circles or
+  rectangles and position them with world X and Z. Mint outlines mark
+  safe areas. Feet can cross a safe lane or jump across a gap. A step
+  anywhere else inside the field detonates the whole area. The outlines
+  are editing guides. Put visible clues on the ground for players.
+- **Add explosive plate** starts a group of buried charges. Use **Add
+  charge here** for more. The amber field boundary tracks nearby deaths.
+  In this mode each charge has its own contact area. Work views show
+  the live footprint, including the safe margin at a plate edge. Covers
+  are visual. They need a floor or a block underneath them.
+- Select **TNT** for a fuse, **nitro** for an instant blast or **dud**
+  for a harmless plate. **Point** removes the plate and uses a 0.78 m
+  contact radius. Exposed fraction sets how far the bundle sticks out.
+  **Wake** ignites a charge on approach. Zero disables it. Give several
+  TNT charges the same positive **patch ID** to ignite them together.
+- Set the group's fuse, landing time, stride, chain delay, blast radius
+  and shove. Set landing to −1 to use the normal fuse and stride to 0 to
+  use time alone. Lit charges keep burning across unrelated edits.
+- On a stationary or moving rail, set **Wired minefield**. A pressure
+  field fires when the rider touches the rail. A charge group lights
+  charges within 2.4 m of a grind. Unlink the rail before removing its
+  field. Turning rails cannot be wired.
+
+For Skydive, read `(await editor.context()).minefieldIds` and
+`await editor.minefields(level)`. Returned data is a copy. In this example
+the floor is at Y = 0. Each change is one undo step.
+
+```js
+const editor = window.__game.editorApi
+const { level } = await editor.context()
+const pressure = await editor.editMinefield({
+  p: [0, 0, -12], s: [10, 8],
+  spots: [[0, -12, 1.5]], rectangles: [[3, -12, 2, 8]]
+}, level)
+const plates = await editor.editMinefield({
+  p: [0, 0, -24], s: [8, 6], fuse: 1.2, ripple: .15,
+  charges: [
+    {p: [-2, 0, -24], plate: [3, 3], cover: "hatch", patch: 7},
+    {p: [2, 0, -24], plate: [3, 3], cover: "iron", patch: 7}
+  ]
+}, level)
+await editor.editMinefield({id: pressure.minefieldId, p: [0, 0, -14]}, level)
+```
+
+Omit `id` to add a field. Use `{id, remove: true}` to remove one.
+Pass a complete `charges`, `spots` or `rectangles` list to replace it.
+Array coordinates are absolute, even when the same patch moves the field.
+Each field accepts safe areas or individual charges. Use a separate field
+for the other type. Select a rail and use
+`await editor.edit({minefieldTrap: plates.minefieldId}, railIndex, level)`.
+Use `"off"` to unlink. The file supports up to 32 fields, 50,000 m² of
+pressure fields and 1,600 individual charges per course.
+
+### Repeating a course vertically
+
+Use **Vertical wrap → Repeat vertically** to build an endless drop or climb.
+Keep the spawn and solid surfaces between the bottom and top, with empty
+space at both edges. Crossing either edge places the rider in the adjoining
+copy with momentum intact. The course keeps one set of pickups and hazards.
+Normal fall limits resume when you turn wrapping off. **Rotate copies**
+turns each lower copy around the chosen X and Z. **Spring camera** enables
+the high-jump camera. **Traversal → Soft landing marker** changes the
+landing cross to a pool of light.
+
+Skydive can use `editCourse` with `wrapHeight` (32–2,048 m), `wrapBottom`
+(Y), `wrapCamera`, `wrapYaw` (−45° to 45°), `wrapCenterX`, `wrapCenterZ`
+and `landingPool`. For example, use
+`await editor.editCourse({wrapHeight: 96, wrapBottom: -48, wrapYaw: 15}, level)`.
+Use `{wrapYaw: 0}` for straight copies or `{wrapHeight: 0}` to stop repeating.
+For a track the board can ride all the way around, use the
+[rideable loop pieces](#climbing-surfaces-and-skate-lines).
 
 ### Floating crates
 

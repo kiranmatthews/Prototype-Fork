@@ -1,5 +1,6 @@
 import type { CustomLevelData, CustomOceanData } from "./level";
 import { defaultStartWarpPad } from "./campaign";
+import { EditorMinefields } from "./editorMinefields";
 import { ATMOSPHERE_NUMBERS, ATMOSPHERE_COLORS, SKY_PRESETS, atmosphereColorHex, resolveDataAtmosphere, usesNightworksAtmosphere,
   type AtmosphereColor, type CustomAtmosphereData } from "./levelAtmosphere";
 
@@ -38,7 +39,12 @@ export const traversalSwitches = [
   ["allBalanceCrates", "crates on balance paths"],
   ["perfectGrindBoost", "perfect grind boost"],
   ["hugeDropBail", "bail on huge spring drops"],
+  ["landingPool", "soft landing marker"],
 ] as const;
+
+export function wrapForSpawn(y: number, height = 96) {
+  return { minY: Math.max(-10000, Math.min(10000, y - height / 2)), height };
+}
 
 function canUseArrivalPad(d: CustomLevelData) {
   return !(d.skatepark || d.encounter || d.hudMode === "bonus" || d.hudMode === "hub");
@@ -51,7 +57,10 @@ export function courseSettings(d: CustomLevelData, id = "") {
     startOnBoard: !d.lostBoard && (d.alwaysSkate ?? !!d.skatepark),
     boardPickup: !!d.lostBoard,
     boardX: d.lostBoard?.[0], boardY: d.lostBoard?.[1], boardZ: d.lostBoard?.[2],
-    hugeDropBail: d.hugeDropBail !== false,
+    hugeDropBail: d.hugeDropBail !== false, landingPool: d.landingMark === "pool",
+    wrapHeight: d.verticalLoop?.height ?? 0, wrapBottom: d.verticalLoop?.minY,
+    wrapCamera: d.verticalLoop?.launchCamera ?? false, wrapYaw: d.verticalLoop?.twist?.degrees ?? 0,
+    wrapCenterX: d.verticalLoop?.twist?.center[0], wrapCenterZ: d.verticalLoop?.twist?.center[1],
     startWarpPad: canUseArrivalPad(d) ? d.startWarpPad ?? defaultStartWarpPad(id) : undefined,
     ledgeGrabs: d.ledgeGrabs !== false, wallPlants: d.wallPlants !== false,
     ledgeAssist: d.ledgeAssist ?? 0, fallRecoveryDrop: d.fallRecoveryDrop ?? 0,
@@ -60,6 +69,11 @@ export function courseSettings(d: CustomLevelData, id = "") {
 }
 
 export function setTraversalSwitch(d: CustomLevelData, key: typeof traversalSwitches[number][0], on: boolean, id = ""): void {
+  if (key === "landingPool") {
+    if (on) d.landingMark = "pool";
+    else delete d.landingMark;
+    return;
+  }
   const field = key === "startOnBoard" ? "alwaysSkate" : key;
   const normal = field === "alwaysSkate" ? !!d.skatepark : field === "startWarpPad"
     ? defaultStartWarpPad(id) : field === "ledgeGrabs" || field === "wallPlants" || field === "hugeDropBail";
@@ -75,16 +89,23 @@ interface EnvironmentHooks {
   focus: (point: readonly number[]) => void;
   cameraFocus: () => Point;
   riderFeet?: () => Point | undefined;
+  nearGround?: () => Point | undefined;
 }
 
 /** Level-owned scenery has the same transactions as components. List selectors
  * keep hundreds of shoreline rings from creating thousands of input elements. */
 export class EditorEnvironment {
   readonly element = document.createElement("details");
+  private mines = new EditorMinefields();
   private sandIndex = 0;
   private foamIndex = 0;
   private shoreIndex = 0;
   private structure = "";
+  private headings = new Map<string, HTMLElement>();
+  reveal(section: string): void {
+    this.element.open = true;
+    (this.headings.get(section) ?? this.element).scrollIntoView({ block: "start" });
+  }
   private choices: { element: HTMLSelectElement | HTMLInputElement; get: () => string }[] = [];
   constructor(private hooks: EnvironmentHooks) {
     this.element.className = "ed-environment";
@@ -93,7 +114,7 @@ export class EditorEnvironment {
 
   private structureKey(): string {
     const d = this.hooks.data();
-    return `${!!d.lostBoard}:${!!this.hooks.riderFeet?.()}:${canUseArrivalPad(d)}:${!!d.fallRecoveryDrop}:${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
+    return `${this.mines.structureKey(d)}:${!!d.verticalLoop}:${!!d.verticalLoop?.twist}:${!!d.lostBoard}:${!!this.hooks.riderFeet?.()}:${canUseArrivalPad(d)}:${!!d.fallRecoveryDrop}:${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
   }
 
   sync(): void {
@@ -106,12 +127,14 @@ export class EditorEnvironment {
     const { data, number, focus, cameraFocus } = this.hooks;
     const d = data();
     this.element.replaceChildren();
+    this.headings.clear();
     this.choices = [];
     const summary = document.createElement("summary");
     summary.textContent = `Environment · ${d.ocean ? 1 : 0} ocean · ${d.unitySand?.length ?? 0} sand · ${d.shoreFoam?.length ?? 0} foam`;
     this.element.append(summary);
     const heading = (text: string): void => {
       const h = document.createElement("div"); h.className = "ed-sect"; h.textContent = text;
+      this.headings.set(text, h);
       this.element.append(h);
     };
     const button = (text: string, action: () => void): void => {
@@ -137,11 +160,11 @@ export class EditorEnvironment {
       button(`frame ${prefix}`, () => focus(get()));
       button(`${prefix} = camera focus`, () => change(() => set(cameraFocus())));
     };
-    const list = (label: string, count: number, index: number, select: (i: number) => void): void => {
+    const list = (label: string, count: number, index: number, select: (i: number) => void, name?: (i: number) => string): void => {
       const input = document.createElement("select"); input.className = "ed-select";
       input.setAttribute("aria-label", label);
       for (let i = 0; i < count; i++) {
-        const o = document.createElement("option"); o.value = String(i); o.textContent = `${label} ${i + 1}`; input.append(o);
+        const o = document.createElement("option"); o.value = String(i); o.textContent = name ? name(i) : `${label} ${i + 1}`; input.append(o);
       }
       input.value = String(index);
       input.addEventListener("change", () => { select(Number(input.value)); this.render(); });
@@ -169,11 +192,11 @@ export class EditorEnvironment {
         v => setTraversalSwitch(data(), key, v === "on", this.hooks.levelId?.()));
     }
     num("ledge assist", () => data().ledgeAssist ?? 0, v => { data().ledgeAssist = Math.min(1, Math.max(0, v)); }, 0.05);
-    choice("end void falls", ["off", "on"], () => data().fallRecoveryDrop ? "on" : "off", v => {
+    if (!d.verticalLoop) choice("end void falls", ["off", "on"], () => data().fallRecoveryDrop ? "on" : "off", v => {
       if (v === "off") delete data().fallRecoveryDrop;
       else data().fallRecoveryDrop ??= 24;
     });
-    if (d.fallRecoveryDrop) {
+    if (!d.verticalLoop && d.fallRecoveryDrop) {
       num("fall limit (m)", () => data().fallRecoveryDrop ?? 24, v => {
         data().fallRecoveryDrop = Math.min(120, Math.max(8, v));
       }, 1);
@@ -181,6 +204,34 @@ export class EditorEnvironment {
       note.className = "ed-dim";
       note.textContent = "End the fall after 8–120 m if the rider can no longer reach a landing.";
       this.element.append(note);
+    }
+    heading("VERTICAL WRAP");
+    choice("repeat vertically", ["off", "on"], () => data().verticalLoop ? "on" : "off", v => {
+      if (v === "off") delete data().verticalLoop;
+      else data().verticalLoop ??= wrapForSpawn(data().spawn[1]);
+    });
+    if (d.verticalLoop) {
+      const loop = () => data().verticalLoop!;
+      const bound = (n: number) => Math.max(-10000, Math.min(10000, n));
+      const note = document.createElement("div");
+      note.className = "ed-dim";
+      note.textContent = "Cross the top or bottom to enter the next copy. Keep both edges clear of solid ground. Normal fall limits pause while repeating.";
+      this.element.append(note);
+      num("wrap bottom y", () => loop().minY, v => { loop().minY = bound(v); });
+      num("wrap height", () => loop().height, v => { loop().height = Math.max(32, Math.min(2048, v)); }, 1);
+      choice("spring camera", ["off", "on"], () => loop().launchCamera ? "on" : "off", v => {
+        if (v === "on") loop().launchCamera = true;
+        else delete loop().launchCamera;
+      });
+      choice("rotate copies", ["off", "on"], () => loop().twist ? "on" : "off", v => {
+        if (v === "off") delete loop().twist;
+        else loop().twist ??= { degrees: 15, center: [bound(data().spawn[0]), bound(data().spawn[2])] };
+      });
+      if (d.verticalLoop.twist) {
+        num("turn per copy °", () => loop().twist!.degrees, v => { loop().twist!.degrees = Math.max(-45, Math.min(45, v)); }, 1);
+        for (const [i, axis] of ["x", "z"].entries())
+          num("turn centre " + axis, () => loop().twist!.center[i], v => { loop().twist!.center[i] = bound(v); });
+      }
     }
     heading("BOARD PICKUP");
     const placeBoard = () => change(() => {
@@ -203,6 +254,17 @@ export class EditorEnvironment {
       button("focus board", () => { const at = data().lostBoard; if (at) focus(at); });
       button("remove board pickup", () => change(() => { delete data().lostBoard; }));
     }
+
+    this.mines.render({
+      data, heading, button, change, num, list, choice, focus,
+      at: () => this.hooks.nearGround?.() ?? cameraFocus(),
+      note: text => {
+        const note = document.createElement("div");
+        note.className = "ed-dim";
+        note.textContent = text;
+        this.element.append(note);
+      },
+    });
 
     heading("ATMOSPHERE");
     const resolved = () => resolveDataAtmosphere(data(), this.hooks.levelId?.());

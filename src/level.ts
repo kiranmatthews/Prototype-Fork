@@ -7214,6 +7214,9 @@ export class Level {
     match(previous.slotSteps, this.slotSteps);
     match(previous.conveyors, this.conveyors);
     this.storm.inheritPlaytestState(previous.storm);
+    const charges = previous.minefields && this.minefields?.inheritPlaytestState(previous.minefields);
+    // Keep a growing blast alive for neighbouring crates, mines and cues.
+    this.explosions = previous.explosions.map(ex => ({ ...ex, center: ex.center.clone() }));
     const bodies = match(previous.setPieces.bodies, this.setPieces.bodies);
     this.setPieces.inheritPlaytestState(previous.setPieces,bodies);
     const savedBodies = (saved?: boolean[]) => saved && bodies.map(i => saved[i] ?? false);
@@ -7305,7 +7308,8 @@ export class Level {
       savedHitsRemaining: rows.map((i, j) => old.savedHitsRemaining[i] ?? this.crates[j].hitsRemaining),
       savedFuse: old.savedFuse && rows.map(i => old.savedFuse![i]),
       savedSpinBridges: bridges.map(i => old.savedSpinBridges[i] ?? false),
-      savedSetPieces: savedBodies(old.savedSetPieces), savedCharges: old.savedCharges?.slice(),
+      savedSetPieces: savedBodies(old.savedSetPieces),
+      savedCharges: old.savedCharges && charges?.map(i => old.savedCharges![i] ?? false),
       savedKiteDistance: old.savedKiteDistance, savedCratesBroken: old.savedCratesBroken,
       savedFruit: old.savedFruit, savedPoints: old.savedPoints,
     });

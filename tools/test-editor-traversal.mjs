@@ -32,6 +32,108 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
     player.commitRenderStep(world);
   };
   const shifted = {t:'platform',p:[-55,0,0],s:[4,1,4]};
+  {
+    const { minefieldGuide } = await server.ssrLoadModule('/src/editorPlatformGuide.ts');
+    const { planMinefieldChange } = await server.ssrLoadModule('/src/editorMinefields.ts');
+    const data = fixture({...place('rail',-5,1,0),minefieldTrap:1},{...place('rail',5,1,0),minefieldTrap:2});
+    const change = patch => { data.minefields = planMinefieldChange(data,patch).fields; };
+    change({p:[-5,0,0],s:[8,10],spots:[[-7,0,1]],rectangles:[[-3,0,2,3]]});
+    const tnt = {p:[5,0,0],plate:[2,3],cover:'hatch',patch:2,show:.35};
+    const link = {p:[8,0,0],patch:2};
+    const nitro = {p:[0,0,10],kind:'nitro',plate:[2,2],cover:'leaves'};
+    change({p:[4,0,0],s:[10,30],charges:[tnt,link,nitro],fuse:.5,ripple:.2,blast:1.7});
+    const before = load(data);
+    const p = (x,y=0,z=0) => new THREE.Vector3(x,y,z);
+    const fields = before.minefields;
+    const after = [];
+    try {
+      assert.equal(fields.trappedRails.length,2);
+      assert.ok(before.chargeArt, 'real buried charge art missing');
+      const guide = minefieldGuide(fields);
+      const vertices = guide.geometry.attributes.position;
+      assert.ok(vertices.count > 90);
+      assert.equal(vertices.count, guide.geometry.attributes.color.count);
+      assert.ok(vertices.array.every(Number.isFinite));
+      const hits = [];
+      guide.raycast(new THREE.Raycaster(),hits);
+      assert.equal(hits.length,0);
+      guide.geometry.dispose(); guide.material.dispose();
+      assert.equal(fields.contact(p(-7),p(-7),true,null),false);
+      assert.equal(fields.contact(p(-3),p(-7),false,null),false);
+      assert.equal(fields.contact(p(-3),p(-3),true,null),false);
+      assert.equal(fields.contact(p(-3),p(-7),true,null),true,'swept step missed unsafe strip');
+      before.reset(true);
+      fields.contact(p(-5,1),p(-5,1),false,fields.trappedRails[0].rail);
+      assert.equal(fields.fields[0].detonated,true);
+      fields.contact(p(5,1),p(5,1),false,fields.trappedRails[1].rail);
+      assert.equal(fields.buried.list[0].state,'lit');
+      before.reset(true);
+      fields.contact(p(-5),p(-5),true,null);
+      fields.contact(p(5),p(5),true,null);
+      fields.update(.2,before.explosions);
+      assert.deepEqual(fields.buried.list.map(c=>c.state),['lit','lit','set']);
+      const newcomer = {p:[8,0,9],plate:[2,2],kind:'dud'};
+      change({id:2,charges:[newcomer,tnt,link,nitro]});
+      data.components.unshift(shifted);
+      const rebuilt = load(data); after.push(rebuilt);
+      rebuilt.inheritPlaytestProgress(before);
+      const live = rebuilt.minefields, list = live.buried.list;
+      assert.deepEqual(list.map(c=>c.state),['set','lit','lit','set']);
+      assert.equal(live.fields[0].age,.2);
+      assert.equal(live.fields[0].detonated,true);
+      live.update(.29,rebuilt.explosions);
+      assert.equal(rebuilt.explosions.length,0);
+      live.update(.02,rebuilt.explosions);
+      assert.equal(rebuilt.explosions.length,2);
+      assert.equal(fields.buried.list[0].state,'lit','rebuild shared a fuse');
+      rebuilt.activateBonusCheckpoint(p(0),0,0,0);
+      change({id:2,charges:[nitro,link,newcomer,tnt]});
+      const banked = load(data); after.push(banked);
+      banked.inheritPlaytestProgress(rebuilt);
+      assert.equal(banked.explosions.length,2);
+      assert.notEqual(banked.explosions[0].center,rebuilt.explosions[0].center);
+      banked.reset(false);
+      const mines = banked.minefields;
+      assert.deepEqual(mines.buried.list.map(c=>c.state),['set','spent','set','spent']);
+      mines.contact(p(0,0,10),p(0,0,10),true,null);
+      assert.equal(mines.buried.touched, mines.buried.list[0]);
+      mines.update(CONST.fixedStep,banked.explosions);
+      assert.equal(banked.explosions.length,1);
+      banked.reset(true);
+      assert.ok(mines.buried.list.every(c=>c.state==='set'));
+      assert.equal(mines.fields[0].detonated,false);
+      console.log('PASS mined ground and plates, swept safe lanes, wires, blast timing, live reorder and restart');
+    } finally { before.dispose(); for (const world of after) world.dispose(); }
+  }
+  {
+    const data = {...fixture(),killY:-15,landingMark:'pool',fallRecoveryDrop:12,
+      verticalLoop:{minY:-18,height:36,launchCamera:true,twist:{degrees:30,center:[1,-1]}}};
+    const wrap = load(data), flat = load({...data,verticalLoop:undefined});
+    try {
+      assert.equal(wrap.landingPool,true);
+      player.respawn(wrap,true);
+      const offset = player.verticalLoopOffset;
+      const cross = (course,y,speed) => {
+        player.state = 'air'; player.grounded = false; player.vVel = speed;
+        player.pos.y = y; player.prevPos.copy(player.pos);
+        step(course);
+      };
+      player.pos.set(5,0,-1);
+      cross(wrap,-18.1,-2);
+      assert.ok(player.pos.y > 17 && player.pos.y < 18 && player.vVel < 0);
+      assert.ok(Math.abs(player.pos.x - (1 + Math.sqrt(12))) < .02 && Math.abs(player.pos.z-1)<.02);
+      assert.equal(player.verticalLoopOffset,offset+36);
+      assert.equal(player.groundHit,null);
+      cross(wrap,18.1,3);
+      assert.equal(player.verticalLoopOffset,offset);
+      assert.ok(Math.abs(player.pos.x - 5) < .02 && Math.abs(player.pos.z+1)<.02);
+      assert.ok(player.pos.y < -17 && player.pos.y > -18 && player.vVel > 0);
+      player.respawn(flat,true);
+      cross(flat,-18.1,-2);
+      assert.equal(player.state,'dead');
+      console.log('PASS twisting vertical wrap, inverse crossing, airborne momentum and restoration of normal falls');
+    } finally { wrap.dispose(); flat.dispose(); }
+  }
   // Compare actual placement with the native file contract. A new gameplay
   // piece needs a route into the palette, even if its type differs from its
   // preset name. Art, the campaign map and historical saves have other paths.

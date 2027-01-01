@@ -59,6 +59,10 @@ await withBlockworksRuntime(async ({ server, Level, p, l, tick, worldDirectionIn
   assert.deepEqual([...session.targets.keys()].sort((a,b) => a-b), [0,1,2,3,4,5,6,7,8,9,12,13,15,16]);
   assert.equal(session.here,0);
   assert.equal(session.ahead,1);
+  const floor = session.groundAhead();
+  assert.deepEqual(floor,session.placement({type:'bolt',at:'near'}).piece.p);
+  assert.equal(session.ahead,1,'suggesting a ground position must not change the ahead target');
+  assert.deepEqual(session.describe(data,0).ahead,session.ahead);
   assert.deepEqual(session.support(data), { index:0, name:'Start', type:'platform', editable:true, reason:undefined });
   assert.equal(session.nearby(data,3,'ledge')[0].index,1);
   assert.equal(session.apply(data, 10), null, 'Locked pieces are never live targets');

@@ -81,6 +81,9 @@ to change routes, convert blocks and sequence steps in the running game.
 See [Climbing, surfaces and skate lines](docs/EDITOR_PLAYTEST.md#climbing-surfaces-and-skate-lines)
 for ladders, rigging, ropes, suspension bridges, water, sticky floors, loops and pipes.
 The ADD palette, **Add object** and the Skydive API share these presets.
+Search ADD for **Board pickup**, [Mined ground](docs/EDITOR_PLAYTEST.md#mined-ground)
+or [Vertical wrap](docs/EDITOR_PLAYTEST.md#repeating-a-course-vertically)
+to open their course settings in **PROJECT**.
 
 To [build a moving or timed section](docs/EDITOR_PLAYTEST.md#designing-moving-and-timed-obstacles),
 choose **Add object** or select an existing block and use **Convert to**.

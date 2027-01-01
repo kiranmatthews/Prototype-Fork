@@ -1606,9 +1606,18 @@ try {
     v: 1, name: "Native editor catalogue", spawn: [0,.1,4], killY: -80,
     secretComboGem: true, wallPlants: false, startWarpPad: true, ledgeAssist: .4,
     fallRecoveryDrop: 20, lostBoard: [0,0,-4], hugeDropBail: false,
+    minefields: [
+      { id: 1, p: [0,0,-6], s: [10,4], spots: [[-3,-6,1]], rectangles: [[2,-6,3,4]] },
+      { id: 4, p: [0,0,7], s: [12,4], fuse: 1.2, charges: [
+        {p:[-4,0,7],plate:[2,2],cover:"hatch",patch:3}, {p:[0,0,7],kind:"dud",plate:[2,2]},
+        {p:[4,0,7],kind:"nitro",show:.3},
+      ] },
+    ],
     components: [
       {t:"platform", p:[0,-.5,0], s:[14,1,20]},
-      ...Object.values(elementPresets).map((p,i) => p.make([50*(i+1),p.offset,0])),
+      ...Object.entries(elementPresets).map(([type,p],i) => ({
+        ...p.make([50*(i+1),p.offset,0]), ...(type === "rail" && {minefieldTrap: 4}),
+      })),
       ...Object.keys(platformPresets).map((k,i) => makePlatform(k,[-50*(i+1),1,0])),
     ],
   };

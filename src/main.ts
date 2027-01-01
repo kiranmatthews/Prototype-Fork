@@ -3662,6 +3662,8 @@ const editorApi = {
         ". phasepad vanishes, slotstep withdraws. Use at 'pointer', 'rider' or 'near' (default). Optional x, y, z and snap. Preview pins the spot while the rider moves.",
       fields: "Use state.fields or state.aliases. Numbers accept absolute or relative values. Switches take true or false. Choose selectors from state.options, including axis, loopKind, surface, dir and vkind. liveFields update in place. For crates use kind alone with wood, tnt, nitro, life, multihit, bouncy, metalbounce, metal or empty.",
       elementAliases: { ...elementAliases },
+      verticalWrap: "Use editCourse with wrapHeight 32 to 2048 m to repeat a course vertically. Keep a clear gap at wrapBottom and the top. wrapHeight 0 turns this off. wrapYaw rotates successive copies by up to 45 degrees either way around wrapCenterX, wrapCenterZ. wrapCamera enables the spring camera. landingPool selects a soft landing marker.",
+      minefields: "Read minefields(level). Use editMinefield({p:[x,y,z],s:[width,depth]}, level) for mined ground. Add spots [[x,z,radius]] and rectangles [[x,z,width,depth]] for safe areas, or charges [{p:[x,y,z],plate:[width,depth],cover:'hatch'}] for individual TNT (kind 'nitro' or 'dud' optional). Pass id from minefieldIds to update. Moving p carries children unless replacing their lists in world coordinates. Wire a rail with minefieldTrap set to an id or 'off'. Remove with {id,remove:true}.",
       tides: "Inspect a tidal pool for tideId. On a wood, Nitro or TNT crate, edit tidePool and landings (2 to 8). stop2X, stop2Z etc. are offsets from its dry home. Use tidePool: 'off' to detach.",
       path: "When inspect() returns path, use editPath(path, index, level). Replace nodes as a list in world metres. Keep x and z, plus y, radius, bank (degrees) and width where shown. Use closed or curve (corner/spline) only where shown.",
       courseSettings: "Use editCourse(values, level) with keys from state.courseSettings. Spawn and startOnBoard apply on a fresh start. Set boardX, boardY, boardZ to require a board pickup at those feet coordinates. Remove with boardPickup: false. Ledge assist is 0 to 1. fallRecoveryDrop takes 8 to 120 metres or 0 to disable. hugeDropBail controls big spring landings. Other switches take booleans.",
@@ -3673,7 +3675,7 @@ const editorApi = {
         motion: "Set axis and orbit before or with the matching radius fields. A Y orbit uses radiusX and radiusZ. Enable pickupLift on an eligible vertical mover, disable it before changing its route. Use walkableTop on visible solid walls.",
       },
       methods: [
-        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])", "editCourse(values, level)",
+        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])", "editCourse(values, level)", "minefields(level)", "editMinefield(change, level)",
         "editPath({nodes: [{x: 0, y: 1, z: 0}, {x: 3, y: 2, z: -10}]}, railIndex, level)",
         "edit({y: '+=0.25'}, index, level)", "edit({kind: 'tnt'}, [index, ...], level)",
         "edit({tidePool: pool.tideId, landings: 3, stop2X: 3, stop3Z: 2}, crate, level)",
@@ -3716,6 +3718,14 @@ const editorApi = {
     instance.selectTarget(target);
     instance.editPath(value);
     return instance.inspectSelection();
+  },
+  async minefields(expectedLevel?: string) {
+    return (await editingCourse(expectedLevel)).minefields();
+  },
+  async editMinefield(change: unknown, expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    const minefieldId = instance.editMinefield(change);
+    return { ...instance.inspectSelection(), minefieldId };
   },
   async editCourse(values: EditorValues, expectedLevel?: string) {
     const instance = await editingCourse(expectedLevel);

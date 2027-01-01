@@ -28,6 +28,16 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   const workKeys = await catalogue.locator('button[data-preset]').evaluateAll(nodes => nodes.map(n => n.dataset.preset));
   for (const type of Object.keys(help.elements)) assert.ok(workKeys.includes(type),type+' missing in ADD');
   const filter = catalogue.getByLabel('Find a piece');
+  await filter.fill('pressure plates');
+  const mined = catalogue.getByRole('button',{name:/mined ground/i});
+  assert.ok(await mined.isVisible());
+  await mined.click();
+  assert.ok(await panel.locator('.ed-environment').evaluate(el=>el.open));
+  assert.ok(await button('add pressure field').isVisible());
+  if (process.env.EDITOR_SCREENSHOT)
+    await page.screenshot({path:process.env.EDITOR_SCREENSHOT.replace(/\.png$/,'-project.png')});
+  await button('SELECTION').click();
+  await addTab.click();
   for (const [query,key] of [['moving platforms','mover'],['withdrawing platforms','slotstep'],
       ['vanishing platforms','phasepad'],['sticky floors','sticky'],['loops','loop'],['ropes','ropeswing'],['ladders','ropeladder']]) {
     await filter.fill(query);
@@ -84,11 +94,42 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   await choose('start on board').selectOption('off');
   await frame();
   assert.equal((await api('context')).courseSettings.startOnBoard,false);
+  await choose('repeat vertically').selectOption('on');
+  await frame();
+  const wrap = await api('editCourse',{wrapHeight:90,wrapBottom:-40,wrapYaw:20,wrapCenterX:14,landingPool:true},id);
+  assert.equal(wrap.courseSettings.wrapCenterX,14);
+  assert.equal(await page.evaluate(()=>__game.getLevel().verticalLoop.twist.degrees),20);
+  assert.equal(await choose('turn per copy °').inputValue(),'20');
+  await choose('repeat vertically').selectOption('off');
+  await frame();
+  assert.equal((await api('context')).courseSettings.wrapHeight,0);
   await button('add board at rider').click();
   await frame();
   assert.equal((await api('context')).courseSettings.boardPickup,true);
   await button('remove board pickup').click();
   await frame();
+  await button('add pressure field').click();
+  await frame();
+  const [field] = await api('minefields',id);
+  assert.equal(field.p[1],0);
+  assert.deepEqual((await api('context')).minefieldIds,[field.id]);
+  await button('add safe circle').click();
+  await frame();
+  await choose('circle radius').fill('1.25');
+  await choose('circle radius').press('Enter');
+  await frame();
+  await api('editMinefield',{id:field.id,p:[7,0,-6]},id);
+  assert.deepEqual((await api('minefields',id))[0].spots,[[7,-6,1.25]]);
+  await api('undo');
+  assert.deepEqual((await api('minefields',id))[0].p,field.p);
+  await api('redo');
+  const {minefieldId} = await api('editMinefield',{p:[-7,0,-5],s:[4,6],
+    charges:[{p:[-7,0,-5],plate:[2,3],cover:'hatch',patch:3}],fuse:1.2},id);
+  await assert.rejects(api('editMinefield',{id:minefieldId,fuse:0},id),/Invalid minefield/);
+  await assert.rejects(api('editMinefield',{id:minefieldId,remove:true},id+'-old'),/Course changed/);
+  const traps = await api('minefields',id);
+  assert.equal(traps[1].fuse,1.2);
+  assert.equal(await page.evaluate(()=>__game.getLevel().minefields.buried.list.length),1);
   const hunt = await api('editCourse',{boardX:-4,boardY:0,boardZ:-14,hugeDropBail:false},id);
   assert.equal(hunt.courseSettings.boardPickup,true);
   assert.equal(hunt.courseSettings.boardZ,-14);
@@ -145,6 +186,14 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   const rail = await add('rail',120,{travel:5,axis:'z',speed:1,drive:10,settle:2,trip:true});
   assert.equal(rail.preset,'movingRail');
   assert.equal(rail.fields.trip,true);
+  assert.ok(rail.options.minefieldTrap.includes(String(field.id)));
+  await choose('wired minefield').selectOption(String(field.id));
+  await frame();
+  assert.equal((await api('inspect',rail.index)).fields.minefieldTrap,String(field.id));
+  await assert.rejects(api('editMinefield',{id:field.id,remove:true},id),/Unlink/);
+  await change(rail.index,{minefieldTrap:minefieldId});
+  assert.equal(await page.evaluate(()=>__game.getLevel().minefields.trappedRails[0].id),minefieldId);
+  console.log('PASS native mined ground, safe areas, buried plate, rail wiring and stale target checks');
   const editPath = patch => api('editPath',patch,rail.index,id);
   assert.deepEqual(rail.path.nodes.map(n=>n.z),[-16,-4]);
   await button('edit path nodes').click();
@@ -264,7 +313,10 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.ok(saved.saved && saved.storageHealthy);
   console.log('PASS floor contact, sticky to ice, undo, save');
   await api('view','3d');
+  if (process.env.EDITOR_SCREENSHOT)
+    await page.screenshot({path:process.env.EDITOR_SCREENSHOT.replace(/\.png$/,'-mines.png')});
   await api('inspect',loop.index,true);
+  assert.ok(await page.evaluate(()=>__game.editor.mineGuide?.geometry.attributes.position.count > 0 && __game.editor.mineGuide.parent.visible));
   if (process.env.EDITOR_SCREENSHOT) {
     await page.keyboard.press('f');
     await page.waitForFunction(()=>!__game.editor.focusAnim);
@@ -274,7 +326,9 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   await button('PROJECT').click();
   const [download] = await Promise.all([page.waitForEvent('download'), button('export').click()]);
   const buffer = await readFile(await download.path());
-  const {components} = JSON.parse(buffer.toString());
+  const {components, minefields} = JSON.parse(buffer.toString());
+  assert.deepEqual(minefields,traps);
+  assert.equal(components[rail.index].minefieldTrap,minefieldId);
   assert.deepEqual(components[rail.index].pts[1],[5,0,1.5,3]);
   assert.equal(components[loop.index].loopSide,true);
   assert.equal(components[loop.index].loopOffset,4);
@@ -304,6 +358,8 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   await ready();
   const restored = await api('inspect',loop.index);
   assert.equal(restored.preset,'sideLoop');
+  assert.deepEqual(await api('minefields'),traps);
+  assert.equal((await api('inspect',rail.index)).fields.minefieldTrap,String(minefieldId));
   assert.equal(restored.fields.loopRadius,7);
   assert.equal(restored.courseSettings.wallPlants,false);
   assert.equal(restored.courseSettings.ledgeAssist,.35);

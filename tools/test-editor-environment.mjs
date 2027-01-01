@@ -26,7 +26,19 @@ new Function('exports', 'require', atmosphereCode)(atmosphereExports, name => {
   if (name === './nightworksRocks') return { isNightworksSurface: kind => !!kind && Object.hasOwn(nightworksShapes, kind) };
   assert.equal(name, 'three'); return THREE;
 });
+const modules = { three: THREE, './audio': {}, './puffs': {}, './tuning': {} };
+for (const file of ['buriedCharges', 'minefields', 'editorMinefields']) {
+  const compiled = ts.transpileModule(await readFile(new URL('../src/' + file + '.ts', import.meta.url), 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const mod = modules['./' + file] = {};
+  new Function('exports', 'require', compiled)(mod, name => {
+    assert.ok(name in modules, name);
+    return modules[name];
+  });
+}
 new Function('exports', 'document', 'require', code)(exports, { createElement: tag => new Element(tag) }, name => {
+  if (name === './editorMinefields') return modules[name];
   if (name === './campaign') return {defaultStartWarpPad: id => id === 'campaign-test'};
   assert.equal(name, './levelAtmosphere'); return atmosphereExports;
 });
@@ -115,6 +127,24 @@ assert.equal(data.fallRecoveryDrop,15);
 choose('end void falls','off');
 assert.ok(!env.element.children.some(e => e.textContent === 'fall limit (m)'));
 assert.equal(data.fallRecoveryDrop,undefined);
+choose('soft landing marker','on');
+assert.equal(data.landingMark,'pool');
+choose('soft landing marker','off');
+assert.equal(data.landingMark,undefined);
+choose('repeat vertically','on');
+edit('wrap height',64); edit('wrap bottom y',-28);
+choose('spring camera','on');
+choose('rotate copies','on');
+edit('turn per copy °',-25); edit('turn centre x',10); edit('turn centre z',-15);
+assert.deepEqual(data.verticalLoop,{minY:-28,height:64,launchCamera:true,twist:{degrees:-25,center:[10,-15]}});
+assert.equal(select('end void falls'),undefined);
+choose('rotate copies','off');
+assert.equal(data.verticalLoop.twist,undefined);
+data = clone(history.at(-1)); env.sync();
+assert.equal(select('rotate copies').value,'on');
+choose('repeat vertically','off');
+assert.equal(data.verticalLoop,undefined);
+assert.equal(select('end void falls').value,'off');
 assert.equal(select('automatic ledge grabs').value, 'on');
 assert.equal(select('wall plants').value, 'on');
 choose('wall plants','off');
@@ -219,4 +249,55 @@ assert.deepEqual(atmosphereExports.resolveDataAtmosphere(data), atmosphereExport
   'enabling custom atmosphere changed inherited Nightworks appearance');
 choose('keep authored fog', 'off'); assert.equal(data.keepPlayFog, false);
 console.log('PASS atmosphere controls, effective defaults, bounded fields, fallback visibility, precise display and history rebinding');
+const selectList = (label, index) => {
+  const input = env.element.children.find(e => e.attributes['aria-label'] === label);
+  assert.ok(input, label);
+  input.value = String(index); input.listeners.change();
+};
+button('add pressure field');
+button('add safe circle'); edit('circle radius', 1.5); edit('circle x', 14);
+button('add safe circle'); edit('circle z', -26);
+button('add safe rectangle'); edit('rectangle depth', 3);
+edit('field x', 16); edit('field z', -20); edit('field width', 18);
+const safety = clone(data.minefields[0]);
+assert.deepEqual(safety.spots, [[18, -20, 1.5], [16, -21, 1]]);
+assert.deepEqual(safety.rectangles, [[16,-20,2,3]]);
+selectList('Safe circle',0);
+button('remove circle');
+assert.deepEqual(data.minefields[0].spots, [[16,-21,1]]);
+data = clone(history.at(-1)); env.sync();
+assert.deepEqual(data.minefields[0], safety);
+button('add explosive plate');
+choose('charge type','nitro');
+choose('plate cover','leaves');
+edit('field y', 5);
+edit('plate depth', 4);
+edit('patch ID · 0 off', 3); edit('wake m · 0 off', 2);
+edit('fuse s', 2.2); edit('landing s', .25);
+edit('chain delay s', .2); edit('blast radius', 3); edit('shove radius', 1); edit('stride m · 0 off', 4);
+button('add charge here'); edit('charge z', -35);
+choose('plate cover','point');
+assert.equal(data.minefields[1].charges[1].plate, undefined);
+choose('charge type','dud');
+assert.ok(data.minefields[1].charges[1].plate);
+selectList('Charge',0);
+assert.equal(select('charge type').value,'nitro');
+assert.deepEqual(data.minefields[1].charges[0], {
+  p:[12,5,-25], kind:'nitro', plate:[2.4,4], cover:'leaves', show:.35, patch:3, wake:2,
+});
+choose('charge type','dud');
+assert.equal(data.minefields[1].charges[0].patch,undefined);
+assert.equal(data.minefields[1].charges[0].wake,undefined);
+assert.ok(modules['./minefields'].validMinefields(data.minefields));
+button('remove charge');
+assert.equal(data.minefields[1].charges[0].p[2], -35);
+selectList('Minefield',0);
+assert.deepEqual(data.minefields[0], safety);
+data.components.push({ t:'rail', p:[0,1,0], len:4, minefieldTrap: safety.id });
+env.sync();
+assert.ok(!env.element.children.some(e => e.textContent === 'remove field'));
+data.components.pop(); env.sync();
+button('remove field'); button('remove field');
+assert.equal(data.minefields,undefined);
+console.log('PASS pressure and buried field controls, safe areas, plates, charges, wiring and undo');
 console.log('PASS environment add/move/resize/rotate/remove, independent patch selection, undo/reset bindings, live choices, map ownership and safe shoreline conversion');

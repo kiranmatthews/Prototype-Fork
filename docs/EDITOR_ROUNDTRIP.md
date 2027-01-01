@@ -89,6 +89,25 @@ optional variation seeds, base-anchored height handles and paired undo/redo are
 covered by the editor UX and actual geometry tests. Retired cars and their route
 metadata are removed by migration before any build or re-export.
 
+### Traversal in a live edit
+
+The work palette, Add object and Skydive use the same gameplay presets.
+The file keeps native components, including a loop's generated mesh,
+a plank's bridge endpoints, the timing cues on a moving deck and a
+crate's tide ID. A path edit uses world points and replaces the route
+in one transaction. A structural edit matches unchanged owners across
+the rebuild, including the player's climbing surface, grind rail,
+moving support, pressure fields, charges and their checkpoint records.
+An inserted charge starts armed even if its new index used to be spent.
+A hard restart clears that progress.
+
+The board pickup, repeating vertical space and mined ground belong to
+the course. Search ADD to reach their Project controls. Wiring uses a
+stable minefield ID. A field with links cannot be removed. Safe zones,
+plates and lamps use world coordinates and move with their parent.
+An editor outline never acts as ground. For controls and example calls
+see [Edit while playing](EDITOR_PLAYTEST.md#mined-ground).
+
 ## Choosing a regression check
 
 Community creators will use this editor after the game reaches gold master.

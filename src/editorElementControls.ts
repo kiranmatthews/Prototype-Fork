@@ -10,7 +10,7 @@ import { meshScenerySolid } from './worldSurfaceBinding';
 
 // Keep the order explicit. A selector can reveal a flag, and a flag can
 // reveal numeric rows. The inspector and the page API share these setters.
-export const elementChoices = ['surface','waterUse','waterMotion','tidePool','landings','breakable','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry',
+export const elementChoices = ['surface','waterUse','waterMotion','tidePool','minefieldTrap','landings','breakable','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry',
   'patrolAxis','deckAction','trigger','visit','ease','leaves'] as const;
 export const elementFlags = [
   'sticky','slippery','customIceGrip','gravitySlide','ledgeGrab','feetOnly','crawlUnder','edgeGrinding',
@@ -82,9 +82,16 @@ function setLandings(drift: NonNullable<CustomComponent['drift']>, count: number
   }
 }
 
-export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLevelData,'toonPark'|'skatepark'|'components'>>) {
+export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLevelData,'toonPark'|'skatepark'|'components'|'minefields'>>) {
   const flags: Partial<Record<ElementFlag, Toggle>> = {};
   const choices: Partial<Record<ElementChoice, Selector>> = {};
+  if (c.t === 'rail' && !c.turning && data?.minefields?.length) {
+    choices.minefieldTrap = selector(c.minefieldTrap ? String(c.minefieldTrap) : 'off',
+      ['off', ...data.minefields.map(f => String(f.id))], value => {
+        if (value === 'off') delete c.minefieldTrap;
+        else c.minefieldTrap = Number(value);
+      });
+  }
   if (c.t === 'stone' && !c.cue)
     choices.patrolAxis = selector(c.axis === 'x' ? 'x' : 'z', ['x','z'], value => { c.axis = value; });
   if (c.t === 'mesh' && c.cue) {

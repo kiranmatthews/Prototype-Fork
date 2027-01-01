@@ -223,7 +223,7 @@ export function planPlatformEdit(c: CustomComponent, values: EditorValues, data?
   for (const key of elementChoices) {
     if (!inputs.has(key)) continue;
     const choice = elementControls(draft, data).choices[key], input = inputs.get(key);
-    const value = (key === 'landings' || key === 'tidePool') && typeof input === 'number' ? String(input) : input;
+    const value = (key === 'landings' || key === 'tidePool' || key === 'minefieldTrap') && typeof input === 'number' ? String(input) : input;
     if (!choice || typeof value !== 'string' || !choice.choices.includes(value)) throw new Error('Invalid option for ' + key);
     if (choice.value !== value) { choice.set(value); changed = true; }
     inputs.delete(key);
@@ -587,6 +587,25 @@ export class PlaytestTargets {
     return submitted.has(draw.id) ? 'rendered' : 'not drawn';
   }
 
+  /** The actual floor contact before a preset adds its own height offset. */
+  private floorAt(x: number, y: number, z: number): number {
+    this.ray.ray.origin.set(x, y + 1, z);
+    this.ray.ray.direction.set(0, -1, 0);
+    this.ray.far = 24;
+    return this.level.raycastGround(this.ray)[0]?.point.y ?? y;
+  }
+
+  private positionAhead(distance: number): THREE.Vector3 {
+    const heading = this.player.skateCameraHeading.clone().setY(0).normalize();
+    return this.player.pos.clone().addScaledVector(heading, distance);
+  }
+
+  groundAhead(): Point {
+    const p = this.positionAhead(7);
+    const x = Math.round(p.x * 2) / 2, z = Math.round(p.z * 2) / 2;
+    return [x, +this.floorAt(x, p.y, z).toFixed(4), z];
+  }
+
   /** An absolute placement is reproducible while the rider moves. In the UI
    * the first suggestion becomes an editable, stationary preview. */
   placement(spec: Placement, pointer?: Point): { piece: CustomComponent; origin: Point } {
@@ -601,25 +620,14 @@ export class PlaytestTargets {
     if (spec.at === 'pointer' && !pointer) throw new Error('Point at a surface in the game');
     for (const v of [spec.x, spec.y, spec.z])
       if (v !== undefined && (!Number.isFinite(v) || Math.abs(v) > 100000)) throw new Error('Invalid placement coordinates');
-    const at = this.player.pos.clone();
-    if (spec.at === 'pointer') at.fromArray(pointer!);
-    else if (spec.at !== 'rider') {
-      const heading = this.player.skateCameraHeading.clone().setY(0).normalize();
-      at.addScaledVector(heading, spec.type === 'crate' || spec.type === 'wall' || spec.type === 'invisibleWall' ? 4 : 7);
-    }
+    const at = spec.at === 'pointer' ? new THREE.Vector3(...pointer!) : spec.at === 'rider' ? this.player.pos :
+      this.positionAhead(spec.type === 'crate' || spec.type === 'wall' || spec.type === 'invisibleWall' ? 4 : 7);
     const snap = (v: number) => spec.snap === false ? v : Math.round(v * 2) / 2;
     const x = spec.x ?? snap(at.x), z = spec.z ?? snap(at.z);
     let y = spec.y;
     if (y === undefined) {
-      y = at.y;
-      if (spec.at !== 'pointer') {
-        this.ray.ray.origin.set(x, at.y + 1, z);
-        this.ray.ray.direction.set(0, -1, 0);
-        this.ray.far = 24;
-        y = this.level.raycastGround(this.ray)[0]?.point.y ?? at.y;
-      }
-      y += placementOffset(spec.type);
-      y = +y.toFixed(4);
+      const floor = spec.at === 'pointer' ? at.y : this.floorAt(x, at.y, z);
+      y = +(floor + placementOffset(spec.type)).toFixed(4);
     }
     if (![x,y,z].every(v => Number.isFinite(v) && Math.abs(v) <= 100000)) throw new Error('Invalid placement coordinates');
     const origin: Point = [spec.x ?? at.x, y, spec.z ?? at.z], p: Point = [x,y,z];

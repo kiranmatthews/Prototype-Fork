@@ -546,6 +546,84 @@ try {
     assert.deepEqual(editor.data,mounted);
     assert.ok(normalizeCustomLevelData(editor.data));
   });
+  check("vertical wrap settings apply together independent of key order and clear without losing fall rules", () => {
+    const editor = editorFor(fixture([elementPresets.rail.make([0,1,0])]));
+    editor.playtest = {};
+    editor.hooks.canInspect = () => true;
+    editor.editCourse({wrapCenterX:2,wrapCamera:true,wrapBottom:-20,wrapCenterZ:4,wrapYaw:-18,
+      wrapHeight:50,fallRecoveryDrop:42,landingPool:true});
+    const saved = clone(editor.data);
+    assert.deepEqual(saved.verticalLoop,{minY:-20,height:50,launchCamera:true,twist:{degrees:-18,center:[2,4]}});
+    assert.equal(saved.landingMark,"pool");
+    assert.ok(normalizeCustomLevelData(saved));
+    for (const bad of [{wrapHeight:31},{wrapHeight:0,wrapYaw:12},{wrapBottom:-10001},{wrapCamera:0},
+      {wrapYaw:-55,landingPool:false},{wrapCenterZ:10001},{wrapYaw:0,wrapCenterX:1}]) {
+      assert.throws(()=>editor.editCourse(bad));
+      assert.deepEqual(editor.data,saved);
+    }
+    assert.equal(editor.commits,1);
+    editor.editCourse({wrapHeight:"*=2",wrapYaw:"+=3",wrapCenterZ:"+=2"});
+    assert.equal(editor.data.verticalLoop.height,100);
+    assert.deepEqual(editor.data.verticalLoop.twist,{degrees:-15,center:[2,6]});
+    editor.editCourse({wrapYaw:0,wrapCamera:false});
+    assert.deepEqual(editor.data.verticalLoop,{minY:-20,height:100});
+    editor.editCourse({wrapHeight:0,landingPool:false});
+    assert.equal(editor.data.verticalLoop,undefined);
+    assert.equal(editor.data.fallRecoveryDrop,42);
+    assert.equal(editor.data.landingMark,undefined);
+    assert.throws(()=>editor.editCourse({wrapYaw:20}));
+  });
+  check("minefield transactions are atomic, move nested world coordinates and keep wired rail IDs valid", () => {
+    const editor = editorFor(fixture([elementPresets.rail.make([0,1,0])]));
+    editor.hooks.canInspect = () => true;
+    const change = patch => {
+      editor.playtest = {fields:()=>[], crateBottom:()=>undefined};
+      try { return editor.editMinefield(patch); }
+      finally { delete editor.playtest; }
+    };
+    const create = {p:[1,0,5],s:[8,6],spots:[[2,5,1]],rectangles:[[0,6,2,3]]};
+    assert.throws(()=>editor.editMinefield(create),/Resume/);
+    const id = change(create);
+    create.p[0] = 7;
+    const copy = editor.minefields();
+    copy[0].p[0] = -5;
+    assert.equal(editor.minefields()[0].p[0],1);
+    change({id,p:[13,4,1]});
+    assert.deepEqual(editor.minefields(),[{id,p:[13,4,1],s:[8,6],spots:[[14,1,1]],rectangles:[[12,2,2,3]]}]);
+    change({id,p:[13,4,1]});
+    assert.equal(editor.commits,2);
+    const field = change({p:[1,0,5],s:[8,6],charges:[{p:[2,0,5],kind:"nitro",veil:1,plate:[2,2],cover:"hatch"}],
+      lamps:[[0,0,5]],land:.2});
+    change({id:field,p:[4,2,3],land:null});
+    const moved = editor.minefields()[1];
+    assert.deepEqual(moved.charges[0].p,[5,2,3]);
+    assert.deepEqual(moved.lamps,[[3,2,3]]);
+    assert.equal(moved.land,undefined);
+    change({id:field,p:[-8,0,0],charges:[{p:[1,2,3],patch:12}]});
+    assert.deepEqual(editor.minefields()[1].charges,[{p:[1,2,3],patch:12}]);
+    const before = clone(editor.data), commits = editor.commits;
+    for (const bad of [{},{id:600},{id,remove:true,s:[2,3]},{id,charges:[]},{id,s:[23,-1]},{id,p:[0,0]},
+      {id:field,charges:[{p:[0,0,0],kind:"dud"}]},{id:field,fuse:.01},{id,p:[6,7,8],rectangles:[[2,3,4,0]]},
+      {id,unknown:false},{id:field,charges:[{p:[0,0,0],cover:"snow"}]},{p:[0,0,0],s:[500,500]}])
+      assert.throws(()=>change(bad));
+    assert.equal(editor.commits,commits);
+    assert.deepEqual(editor.data,before);
+    editor.renderProps = Editor.prototype.renderProps;
+    editor.renderProps();
+    assert.throws(()=>editor.editSelection({minefieldTrap:777}));
+    editor.editSelection({minefieldTrap:id});
+    assert.equal(editor.data.components[0].minefieldTrap,id);
+    assert.throws(()=>change({id,remove:true}),/Unlink/);
+    editor.editSelection({minefieldTrap:String(field)});
+    assert.equal(editor.data.components[0].minefieldTrap,field);
+    assert.ok(normalizeCustomLevelData(editor.data));
+    change({id,remove:true});
+    assert.equal(editor.minefields()[0].id,field);
+    editor.editSelection({minefieldTrap:"off"});
+    assert.equal(editor.data.components[0].minefieldTrap,undefined);
+    change({id:field,remove:true});
+    assert.equal(editor.data.minefields,undefined);
+  });
   check("path transaction rejects locks, active gestures and invalid shapes without mutating the source", () => {
     const editor = editorFor(fixture([{t:"rail",p:[12,3,4],len:8,yaw:90}]));
     const before = structuredClone(editor.data.components[0]);
