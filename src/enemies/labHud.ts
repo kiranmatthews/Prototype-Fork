@@ -7,8 +7,9 @@ import { droneActive } from './nest';
 import { PULSE } from './pulse';
 import { FUSE } from './fuse';
 import { createEnemyVisual } from './runtime';
+import { SPINE_RAIL } from './grindosaurus';
 
-type Opponent = Enemy | Grindosaurus;
+export type Opponent = Enemy | Grindosaurus;
 type Wharf = Pick<Level,'enemies'|'grindosauri'|'projectiles'>;
 const danger = new Set(['chase','swipe','strike','rush','wave','drop','flight','pass','cut','block','sealed','dive','fire','burst','pounce','close','closed','live','blast']);
 
@@ -308,6 +309,9 @@ export function describeEncounter(e:Opponent|undefined,shot?:Shot,mounted=false)
   // The board keeps spin and landing attacks. Teach a viable path through
   // the same pose when a low hit or a downward strike requires a dismount.
   if(mounted)switch(kind){
+    case 'antiAir':
+      hint='Ride low or use a single ollie. Spin through the crossing if you jump again.';
+      break;
     case 'guard':
       hint='Land on top. Riding or spinning into the shield shoves you back. Watch the edge behind you.';
       break;
@@ -355,6 +359,21 @@ export function describeEncounter(e:Opponent|undefined,shot?:Shot,mounted=false)
   return {name:e.omni?role.name+' · 360°':role.name,action,moves:counter,hint,hot};
 }
 
+// In course practice the panel stays on the selected placement through
+// a crossing, an approach from behind, a shell conversion and respawn.
+// XZ is the actual horizontal distance, independent of the camera path.
+export function practiceReadout(enemy:Opponent,x:number,y:number,z:number){
+  const rail=enemy.kind==='grindosaurus';
+  if(!enemy.alive&&(rail||!enemy.shell))return '';
+  const at=rail?enemy.position:enemy.group.position;
+  const distance=Math.hypot(x-at.x,z-at.z);
+  const top=rail?at.y+SPINE_RAIL.height:(enemy.shell?.box??enemy.box).max.y;
+  const delta=top-y;
+  const gap=distance.toFixed(1)+' m away';
+  if(!Number.isFinite(delta))return gap;
+  return gap+'   ·   '+(rail?'Rail':'Top')+' '+Math.abs(delta).toFixed(1)+' m '+(delta<0?'below':'above')+' feet';
+}
+
 const cardWidth=500;
 /** The DOM and the pre-CRT surface use the same pixels and layout. Debug
  * visibility only changes the room allowed for an open side drawer. */
@@ -383,17 +402,28 @@ export class EnemyLabHud {
     layer.append(this.canvas);
   }
 
-  update(level?:Wharf,z=0,x=0,mounted=false):void {
+  update(level?:Wharf,z=0,x=0,mounted=false,focus?:Opponent,y=0):void {
     if(!level){
       if(this.active)this.canvas.style.display='none';
       this.previous=undefined;this.currentLesson=undefined;
       this.active=false;
       return;
     }
-    const enemy=this.previous=wharfOpponent(level,z,x,this.previous);
+    const enemy=this.previous=focus??wharfOpponent(level,z,x,this.previous);
     const shot=closestShot(level,enemy,z,x);
-    this.currentLesson=enemy&&wharfLesson(level,enemy);
+    this.currentLesson=!focus&&enemy?wharfLesson(level,enemy):undefined;
     const card=describeEncounter(enemy,shot,mounted);
+    const measure=focus?practiceReadout(focus,x,y,z):'';
+    if(focus&&!measure){
+      card.action='Cleared';
+      card.moves='Continue';
+      card.hot=false;
+      card.hint='With debug controls open, press R to retry from the same start.';
+    }else if(focus?.kind==='railRider'&&focus.state!=='lock'&&focus.state!=='rush'&&focus.state!=='recover'){
+      card.hint='Grind the occupied rail to draw the rider. Spin on the rail or hop over it.';
+    }else if(focus?.kind==='turtle'&&focus.shell){
+      card.hint='Hold jump for a higher bounce. Spin again to launch the pad.';
+    }
     const group=this.currentLesson==='patrolGroup';
     const name=group?'Patrol · group':card.name;
     const hint=group&&enemy&&(enemy.state==='patrol'||enemy.state==='notice')?
@@ -418,7 +448,7 @@ export class EnemyLabHud {
     this.width=width;
     if(!this.active)this.canvas.style.display='block';
     this.active=true;
-    const text=[name,action,moves,hint].join(' · ');
+    const text=[name,action,moves,hint,measure].filter(Boolean).join(' · ');
     const form=enemy?.kind==='turtle'&&enemy.shell?'spring':
       enemy?.kind==='shutters'&&enemy.state==='sealed'?'shutters-sealed':
       enemy?.kind==='carrier'&&!enemy.visual.body.children.length?'carrier-loading':enemy?.kind;
@@ -430,7 +460,7 @@ export class EnemyLabHud {
     // Narrow screens get their own typesetting. The hint uses the full
     // width under a smaller portrait instead of scaling the desktop type.
     const W=column?Math.max(158,width):compact?Math.max(304,width):cardWidth;
-    const H=column?169:compact?106:130;
+    const H=(column?169:compact?106:130)+(measure?column?32:22:0);
     const start=column?55:compact?65:123,right=W-(column?10:compact?13:17),span=right-start;
     const cx=column?28:compact?33:62,cy=column?27:compact?29:65,r=column?18:compact?22:47;
     this.height=width*H/W;
@@ -489,6 +519,14 @@ export class EnemyLabHud {
     }while(lines.length>(column?5:3)&&font>=10);
     const pitch=column?Math.min(16,78/Math.max(1,lines.length-1)):compact?16:19;
     lines.forEach((line,i)=>c.fillText(line,left,(column?85:compact?63:77)+pitch*i,limit));
+    if(measure){
+      c.fillStyle='#8fe1ed';
+      c.font=compact?'700 12px system-ui':'700 14px system-ui';
+      if(column){
+        const parts=measure.split('   ·   ');
+        parts.forEach((part,i)=>c.fillText(part,left,H-25+i*14,limit));
+      }else c.fillText(measure,left,H-13,limit);
+    }
     c.restore();
   }
   paint(ctx:CanvasRenderingContext2D,size:Readonly<{width:number;height:number}>):void{

@@ -82,12 +82,19 @@ try {
       p.collide(l);
       return p.state==='air'&&p.vVel>0&&!p.airJumpUsed;
     };
+    e.box.getCenter(p.pos);
+    p.pos.y=e.box.max.y+1.2;
+    p.prevPos.copy(p.pos);
+    p.state='air';p.grounded=false;p.vVel=-3;
+    p.commitRenderStep(l);
+    const mark=p.floorX.visible&&Math.abs(p.floorX.position.y-e.box.max.y-.05)<1e-5&&
+      p.floorX.children.some(c=>c.isGroup&&c.visible&&c.children.every(m=>m.material.depthTest));
     const first=land(e.box,.36);
     const again=!!e.shell&&land(e.shell.box,.44);
-    return {first,again,converted:!e.alive&&!!e.shell};
+    return {mark,first,again,converted:!e.alive&&!!e.shell};
   });
-  assert.deepEqual(spring,{first:true,again:true,converted:true});
-  console.log('PASS mobile spring edge conversion and repeat bounce');
+  assert.deepEqual(spring,{mark:true,first:true,again:true,converted:true});
+  console.log('PASS spring landing marker, mobile spring edge conversion and repeat bounce');
   const result=await page.evaluate(()=>{
     const g=window.__game,l=g.getLevel(),p=g.player;
     const e=l.enemies.find(e=>e.kind==='grunt');

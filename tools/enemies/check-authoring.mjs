@@ -102,7 +102,14 @@ await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
   assert.match(reachText('skimmer',foe('skimmer',0,{range:1.25})),/up to 2.5 m/);
   for(const [key,mode] of [['swoop','Hover only'],['antiAir','Perch only'],['sideswipe','No cut'],['pounce','No jump'],['skimmer','No rush']])
     assert.ok(reachText(key,foe(key,0,{range:.24,speed:1})).includes(mode));
-  near(limits(foe('antiAir',0,{range:3.2})).max.z,6,'jump interceptor sees both approaches');
+  const {SKY_SIGHT,SKY_BOARD_SIGHT}=await server.ssrLoadModule('/src/enemies/antiAir.ts');
+  const rise=foe('antiAir',0,{range:3.2});
+  const airborne=enemyGuide(rise,2),points=airborne.geometry.attributes.position;
+  for(const distance of [SKY_SIGHT,SKY_BOARD_SIGHT])for(const end of [distance,-distance]){
+    assert.ok(Array.from({length:points.count},(_,i)=>points.getZ(i)).some(z=>Math.abs(z-end)<1e-5),
+      'jump interceptor marks both on-foot and mounted approaches');
+  }
+  airborne.geometry.dispose();airborne.material.dispose();
   assert.match(reachText('antiAir',foe('antiAir',0,{range:3.2})),/fly ±2.58 m/);
   const [walker,phased,bot,carrier,live,fuse]=level.enemies;
   const editor=Object.assign(Object.create(Editor.prototype),{

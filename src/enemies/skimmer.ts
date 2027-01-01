@@ -18,6 +18,14 @@ const bounds=new Box3(), volume={bottom:-Infinity};
 const distance=(a:Vector3,b:Vector3)=>Math.hypot(a.x-b.x,a.z-b.z);
 const heading=(a:Vector3,b:Vector3)=>Math.atan2(b.x-a.x,b.z-a.z);
 const rest=-.12, low=-.27, raised=.11;
+const nose=.88*width, waterStep=.21;
+
+/** The target is where the pivot stops. The warning and the last water
+ * check include the reaching cheek, even in the last ticks of a rush. */
+export function skimmerRushEnd({origin,target}:Enemy['mind'],out:Vector3){
+  const d=distance(origin,target);
+  return out.lerpVectors(origin,target,d>EPS?1+nose/d:1);
+}
 
 export function finLift(state:string,t:number,from=rest):number {
   if(state==='flare')return lerp(from,raised,ease(t/.54))-.055*Math.sin(Math.PI*ease(t/.32));
@@ -80,15 +88,23 @@ function openWater(e:Enemy,world:World){
   if(!e.mind.locked)target.y=y;
   const d=distance(origin,target),yaw=heading(origin,target);
   const sideX=.34*width*Math.cos(yaw),sideZ=-.34*width*Math.sin(yaw);
-  const count=Math.ceil(d/.21);
+  const count=Math.ceil(d/waterStep);
   for(let i=1;i<=count;i++){
     next.lerpVectors(origin,target,i/count);
-    if(surface(e,world,next.x,next.z)===null||blocked(world,next,next,next.y,yaw)||
+    const water=surface(e,world,next.x,next.z);
+    if(water===null||blocked(world,next,next,water,yaw)||
        surface(e,world,next.x+sideX,next.z+sideZ)===null||
        surface(e,world,next.x-sideX,next.z-sideZ)===null)return false;
   }
-  next.lerpVectors(origin,target,1+.88*width/d);
-  return surface(e,world,next.x,next.z)!==null&&clearSight(e,world,next);
+  skimmerRushEnd(e.mind,next);
+  // A narrow lip can sit between the final pivot and the tip of the
+  // warning. The body check above already includes this reach for walls.
+  const steps=Math.ceil(nose/waterStep);
+  for(let i=1;i<=steps;i++){
+    const u=i/steps;
+    if(surface(e,world,lerp(target.x,next.x,u),lerp(target.z,next.z,u))===null)return false;
+  }
+  return clearSight(e,world,next);
 }
 
 /** Follow a figure eight at constant arc speed. If a bank clips a lobe,
@@ -135,7 +151,6 @@ function patrol(e:Enemy,world:World,dt:number){
 
 function stroke(e:Enemy,world:World,dt:number){
   const p=e.group.position,m=e.mind;
-  if(e.state==='flare'||e.state==='recover')e.baseY=surface(e,world,p.x,p.z)??e.baseY;
   if(e.state==='flare'){
     if(!m.locked){
       if(aim(e,world))m.target.copy(target);
@@ -184,6 +199,10 @@ export function stepSkimmer(e:Enemy,world:World,dt:number):void {
   if(dt>0||m.firstPass){
     const x=p.x,z=p.z,y=p.y,lift=p.y-e.baseY,yaw=e.group.rotation.y;
     const previous=e.state, elapsed=e.stateT;
+    // A bank turn or a drifting crate can hold XZ for longer than the
+    // tide takes to rise through the allowed step between water samples.
+    // Keep the local surface current even on ticks with no forward travel.
+    e.baseY=surface(e,world,x,z)??e.baseY;
     e.stateT+=dt;
     if(e.state==='swim')patrol(e,world,dt);
     else stroke(e,world,dt);
@@ -213,6 +232,7 @@ export function stepSkimmer(e:Enemy,world:World,dt:number):void {
 }
 
 const sides=['Left','Right'] as const;
+const headWidth=.73, tailWidth=.59, tailOffset=.126;
 
 /** Waterline root, independently compressible ribs, hinged lower jaw,
  * paired sculling blades and a segmented tail ending in a vertical fork. */
@@ -227,13 +247,13 @@ export function buildSkimmer(j:Joints,part:Part,w:number,h:number,joint:Joint){
   const neck=joint('Neck',centre,0,0,.24*w);
   part(neck,'round',metal,[.64*w,.62*h,.61*w],[0,0,.105*w]);
   const head=joint('Head',neck,0,.03*h,.285*w);
-  part(head,'round',frame,[.73*w,.68*h,.75*w]);
+  part(head,'round',frame,[headWidth*w,.68*h,.75*w]);
   part(head,'box',tool,[.55*w,.103*h,.13*w],[0,.077*h,.293*w]);
   const jaw=joint('Jaw',head,0,-.12*h,.015*w);
   part(jaw,'round',hazard,[.63*w,.24*h,.61*w],[0,-.055*h,.118*w]);
   part(jaw,'box',light,[.46*w,.074*h,.095*w],[0,.022*h,.341*w]);
   const tail=joint('Tail',centre,0,0,-.33*w);
-  part(tail,'round',metal,[.59*w,.63*h,.68*w],[0,0,-.126*w]);
+  part(tail,'round',metal,[tailWidth*w,.63*h,.68*w],[0,0,-tailOffset*w]);
   const stem=joint('Peduncle',tail,0,0,-.31*w);
   part(stem,'round',frame,[.33*w,.38*h,.61*w],[0,0,-.156*w]);
   const tip=joint('TailTip',stem,0,0,-.34*w);
@@ -270,13 +290,16 @@ export function poseSkimmer(j:Joints,f:EnemyAnimationFrame){
   j.Neck.scale.z=1+flex.impulse[1]*(drive-load+.84*recoil);
   const look=flare?1-ease(t/FIN.track):rush?0:recover?ease(t/.2):1;
   j.Neck.rotation.y=.07*look*Math.sin(beat+.75);
-  j.Head.rotation.set(.13*load-.07*drive-.14*brake,0,.75*bank);
+  // Raise the pale lower rim clear of the water for the held warning.
+  // Pivot about the cheek so it still leads the bite on the level stroke.
+  j.Head.rotation.set(-.13*load-.07*drive-.14*brake,0,.75*bank);
   j.Jaw.rotation.x=.09+.57*load+.15*drive+.08*recoil;
   j.Dorsal.rotation.x=-.62+.58*load-.25*drive-.61*trail;
   j.Dorsal.scale.y=1+flex.impulse[2]*(load+recoil);
 
   // The beat travels aft. The tail coils to one side, holds, then snaps
-  // through straight as both pectorals fold against the hull.
+  // through straight. Fold the arms back, but keep the webs planing
+  // either side of the ribs under a glancing landing.
   const swing=stroke+.39*drive;
   j.Tail.rotation.set(.16*load,.29*swing*Math.sin(beat)-.44*load+.45*bank,0);
   j.Peduncle.rotation.y=.39*swing*Math.sin(beat-.91)-.71*load+.49*bank;
@@ -288,10 +311,10 @@ export function poseSkimmer(j:Joints,f:EnemyAnimationFrame){
   for(const side of sides){
     const s=side==='Left'?1:-1;
     const arm=j[side+'Fin'],web=j[side+'Web'];
-    const sweep=.51-.6*load+.78*drive+.44*trail-.69*brake;
-    const lift=.18*stroke*Math.sin(beat-.38)+.48*load-.27*trail+.55*brake;
+    const sweep=.51-.6*load+.53*drive+.44*trail-.69*brake;
+    const lift=.18*stroke*Math.sin(beat-.38)+.48*load-.09*drive-.27*trail+.55*brake;
     arm.rotation.set(.09*stroke*Math.cos(beat),s*sweep,s*lift+.35*bank);
-    web.rotation.set(0,s*(.39-.3*load-.44*brake),s*(.21*stroke*Math.sin(beat-1.19)-.29*load));
+    web.rotation.set(0,s*(.39-.3*load-1.2*drive-.44*brake),s*(.21*stroke*Math.sin(beat-1.19)-.29*load));
     arm.scale.x=1+flex.impulse[1]*(load-drive+recoil);
     web.scale.x=1+flex.impulse[2]*(load-.71*drive-.42*recoil);
   }
@@ -310,12 +333,15 @@ export function fitSkimmerBoxes(e:Enemy){
   m.contactBox.setFromCenterAndSize(e.group.position,span.setScalar(2*core));
   bounds.setFromCenterAndSize(head,span.setScalar(2*cheek));
   m.contactBox.union(bounds);
-  m.targetBox.union(bounds.expandByVector(padding));
   bounds.setFromCenterAndSize(tail,span.setScalar(2*tailRoot));
   m.contactBox.union(bounds);
-  // A descending shoe can land on the nose and tail that can bite from
-  // the side. The shared swept landing test follows these moving faces.
+  // On a diagonal pass a shoe can catch the forehead or the fleshy
+  // base of the tail. Keep the same landing height and smaller bite.
   e.box.union(m.contactBox);
+  e.box.union(bounds.setFromCenterAndSize(head,span.set(headWidth*width,0,headWidth*width)));
+  next.set(0,0,-tailOffset*width).applyMatrix4(j.Tail.matrixWorld);
+  e.box.union(bounds.setFromCenterAndSize(next,span.set(tailWidth*width,0,tailWidth*width)));
+  m.targetBox.copy(e.box).expandByVector(padding);
 }
 
 /** Corners of the enclosing box stay clear on a diagonal pass. A deep

@@ -1,19 +1,30 @@
 // node tools/enemies/check-skimmer.mjs
 import assert from 'node:assert/strict';
-import { Box3, Vector3 } from 'three';
+import { Box3, Color, Group, Vector3 } from 'three';
 import { withEnemyModules } from './role-harness.mjs';
 
 await withEnemyModules(async server=>{
   const load=name=>server.ssrLoadModule('/src/enemies/'+name+'.ts');
   const { createEnemyVisual }=await load('runtime');
   const { EnemyMind }=await load('tactics');
+  const { EnemySignal }=await load('signals');
+  const { frame,light }=await load('proxy');
   const { FIN,stepSkimmer,finLift }=await load('skimmer');
   const { crossesEnemyTop,enemyBodyHits,updateCombatBoxes }=await load('combat');
   const { ENEMY_ROSTER:{skimmer} }=await load('catalog');
   const { SWIMMING,stepSwimVelocity }=await server.ssrLoadModule('/src/swimming.ts');
   const {range,speed}=skimmer,dt=1/60;
   const visual=createEnemyVisual('skimmer'),{group,joints:j,skeleton}=visual;
-  const triangles=group.getObjectByName('Proxy').geometry.index.count/3;
+  const stage=new Group(),signal=new EnemySignal(stage);
+  const mesh=group.getObjectByName('Proxy'),triangles=mesh.geometry.index.count/3;
+  const {skinIndex,color}=mesh.geometry.attributes;
+  const paint=new Color(),teeth=[],back=[],web=[];
+  for(let i=0;i<skinIndex.count;i++){
+    const bone=skeleton.bones[skinIndex.getX(i)],hue=paint.fromBufferAttribute(color,i).getHex();
+    if(bone===j.Jaw&&hue===light)teeth.push(i);
+    if(bone===j.Tail||bone===j.Head&&hue===frame)back.push(i);
+    if(bone===j.LeftWeb)web.push(i);
+  }
   assert.ok(triangles<30000&&j.Jaw.parent===j.Head&&j.TailTip.parent===j.Peduncle);
   assert.deepEqual(skimmer.attacks,['spin','stomp']);
   const playerPos=new Vector3(),hurt=new Box3(),point=new Vector3();
@@ -47,7 +58,7 @@ await withEnemyModules(async server=>{
     world.walls.length=world.crates.length=0;
     visual.reset();group.rotation.set(0,0,0);group.position.set(0,level,0);
     playerPos.set(0,water-SWIMMING.idleImmersion,3);
-    const e={group,visual,homePosition:group.position.clone(),axis,x0:-range,x1:range,speed,
+    const e={group,visual,alive:true,homePosition:group.position.clone(),axis,x0:-range,x1:range,speed,
       t:0,kind:'skimmer',state:skimmer.start,stateT:0,mind:new EnemyMind(),box:new Box3(),baseY:water,vy:0};
     tick(e,0);
     assert.ok(!e.mind.locked&&e.mind.previousBox.isEmpty()&&e.touchHurt);
@@ -65,6 +76,20 @@ await withEnemyModules(async server=>{
     return hurt;
   }
 
+  // Read the drawn warning before the rush. Compare its far end with
+  // the actual rounded cheek throughout the attack, on either bearing.
+  function stripeEnd(e,forward){
+    signal.update(e);
+    const [{geometry,position,visible}]=stage.children;
+    assert.ok(visible&&position.y>water,'submerged warning');
+    let end=-Infinity;
+    for(let i=0;i<geometry.drawRange.count;i++){
+      point.fromBufferAttribute(geometry.attributes.position,i).add(position);
+      end=Math.max(end,point.dot(forward));
+    }
+    return end;
+  }
+
   // The same marked line must play out above and below world zero. After
   // lock feed a reversal and change the surface under the stationary fish.
   let frames=0;
@@ -80,6 +105,8 @@ await withEnemyModules(async server=>{
     }
     assert.ok(m.target[axis]>first[axis]+.45,'failed to lead a moving swimmer');
     const lock=m.target.clone(),origin=m.origin.clone();
+    const forward=lock.clone().sub(origin).setY(0).normalize();
+    const end=stripeEnd(e,forward);
     playerPos[axis]=-3;
     water+=.09;
     const wait=until(e,e=>{
@@ -90,11 +117,15 @@ await withEnemyModules(async server=>{
     });
     assert.equal(wait,Math.round((FIN.warning-FIN.track)/dt));
     assert.ok(wait>=32&&e.baseY===water&&j.Jaw.rotation.x>.6&&j.Ribs.scale.z<.92);
+    assert.ok(teeth.length&&teeth.every(i=>mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld).y>water),
+      'submerged jaw on the last warning pose');
     const wide=j.LeftWeb.getWorldPosition(point).distanceTo(j.RightWeb.getWorldPosition(new Vector3()));
     const heading=group.rotation.y,commit=pose();
     tick(e,0);
     assert.deepEqual(pose(),commit);
-    const forward=lock.clone().sub(origin).setY(0).normalize();
+    assert.ok(Math.abs(stripeEnd(e,forward)-end)<1e-5,'the locked warning moved at launch');
+    let reachedEnd=false;
+    const posed=new Box3(),vertex=new Vector3();
     while(e.state==='rush'){
       frames++;
       assert.ok(m.locked&&m.target.equals(lock)&&group.rotation.y===heading);
@@ -103,8 +134,23 @@ await withEnemyModules(async server=>{
       assert.ok(!enemyBodyHits(e,swimmer(point,.94)),'deep plunge caught');
       const head=j.Head.getWorldPosition(point);
       assert.ok(enemyBodyHits(e,hurt.setFromCenterAndSize(head,zero))&&m.targetBox.containsPoint(head));
+      const tip=head.clone().addScaledVector(forward,end-head.dot(forward));
+      assert.ok(!enemyBodyHits(e,hurt.setFromCenterAndSize(tip,zero)),'bite beyond the warning');
+      reachedEnd||=enemyBodyHits(e,hurt.setFromCenterAndSize(tip.addScaledVector(forward,-.1),zero));
       assert.ok(!enemyBodyHits(e,hurt.setFromCenterAndSize(m.contactBox.max,zero)),'square corner caught');
       assert.ok(e.box.containsBox(m.contactBox),'exposed cheek outside the landing surface');
+      posed.makeEmpty();
+      for(const i of back)posed.expandByPoint(mesh.getVertexPosition(i,vertex).applyMatrix4(mesh.matrixWorld));
+      for(const k of ['x','z']){
+        assert.ok(posed.min[k]>=e.box.min[k]-.05&&posed.max[k]<=e.box.max[k]+.05,'visible back outside the landing surface');
+        const a=e.box.min[k]-m.targetBox.min[k],b=m.targetBox.max[k]-e.box.max[k];
+        assert.ok(a>0&&Math.abs(a-b)<1e-6,'spin tolerance changes between head and tail');
+      }
+      if(Math.abs(e.stateT-FIN.rush/2)<dt/2){
+        posed.makeEmpty();
+        for(const i of web)posed.expandByPoint(mesh.getVertexPosition(i,vertex).applyMatrix4(mesh.matrixWorld));
+        assert.ok(posed.min.y<water&&posed.max.y>water,'folded fin missed the surface');
+      }
       const before=head.clone().setY(m.previousBox.max.y+.12),after=head.clone().setY(e.box.max.y-.10);
       assert.ok(crossesEnemyTop(e,before,after)&&!crossesEnemyTop(e,after,before),'descending sole only');
       if(e.stateT>.2){
@@ -113,6 +159,7 @@ await withEnemyModules(async server=>{
       }
       tick(e);
     }
+    assert.ok(reachedEnd,'empty water at the marked end of the rush');
     assert.ok(e.state==='recover'&&!m.locked);
     assert.ok(point.subVectors(group.position,lock).setY(0).length()<1e-6);
     playerPos.copy(origin).y=water-SWIMMING.idleImmersion;
@@ -125,6 +172,29 @@ await withEnemyModules(async server=>{
     playerPos.x=15;
     until(e,e=>e.touchHurt);
     assert.ok(m.cooldown>0&&scans<=5);
+  }
+
+  // A tide can cross the vertical bank tolerance in the time it takes
+  // to turn around, or while a drifting crate blocks the return.
+  for(const phase of ['swim','return']){
+    const e=start();
+    if(phase==='return')until(e,e=>e.state==='return');
+    playerPos.z=12;
+    const at=group.position.clone().setY(water);
+    const crate={alive:true,box:new Box3().setFromCenterAndSize(at,new Vector3(.4,1,.4))};
+    world.crates.push(crate);
+    const delta=phase==='swim'?-.025:.025;
+    for(let i=0;i<36;i++){
+      water+=delta;
+      crate.box.translate(point.set(0,delta,0));
+      tick(e);
+      assert.ok(e.baseY===water&&group.position.x===at.x&&group.position.z===at.z,'lost the tide in '+phase);
+      if(phase==='return')assert.ok(!e.touchHurt);
+    }
+    crate.alive=false;
+    until(e,e=>point.subVectors(e.group.position,at).setY(0).length()>.5);
+    if(phase==='return')until(e,e=>e.state==='swim');
+    assert.equal(e.baseY,water);
   }
 
   // Sample the same acceleration as a real keyboard swimmer. Delay a
@@ -174,8 +244,8 @@ await withEnemyModules(async server=>{
   }
 
   // A previously clear stroke is rechecked at launch, including both
-  // shoulders. The centreline alone would miss this strip of dry bank.
-  for(const kind of ['bank','cover']){
+  // shoulders and the water between the final pivot and the nose.
+  for(const kind of ['bank','cover','lip']){
     const e=start();
     until(e,e=>e.mind.locked);
     const {origin,target}=e.mind;
@@ -183,7 +253,8 @@ await withEnemyModules(async server=>{
     const direction=target.clone().sub(origin).normalize();
     edge.x+=.33*direction.z;
     edge.z-=.33*direction.x;
-    if(kind==='bank')world.swimmingSurfaceAt=(x,z)=>Math.hypot(x-edge.x,z-edge.z)<.15?null:water;
+    if(kind==='lip')edge.copy(target).addScaledVector(direction,.4*skimmer.size[0]);
+    if(kind!=='cover')world.swimmingSurfaceAt=(x,z)=>Math.hypot(x-edge.x,z-edge.z)<.15?null:water;
     else world.walls.push(new Box3().setFromCenterAndSize(edge,new Vector3(.11,1.3,.11)));
     until(e,e=>e.state!=='flare');
     assert.ok(!e.touchHurt&&!e.mind.locked&&e.state==='recover');
@@ -204,6 +275,7 @@ await withEnemyModules(async server=>{
     return [pose(),e.mind.target.toArray(),e.mind.contactBox.clone()];
   };
   assert.deepEqual(retry(),retry());
+  signal.dispose();
   visual.dispose();
   console.log('PASS '+frames+' live poses, both axes, depth, cover, retry, '+margin+' ticks to sidestep after lock, '+triangles+' triangles.');
 });

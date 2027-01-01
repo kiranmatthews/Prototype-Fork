@@ -20,6 +20,7 @@ import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
 import { LOOP_TURN, loopAngleAt, loopContactPressure, sampleLoop, stepLoopMotion, type LoopForces, type LoopShape } from './loopRide';
 import { SIDE_LOOP_LANES, SideLoop, sideLoopsOf, type SideLane } from './sideLoop';
 import { sampleTeeterMotion, teeterHandOpen, sampleBoardTeeterMotion, probeTeeterEdge, probeBoardTeeterEdge, teeterFooting, teeterDepth, teeterExtent, type FootTeeter } from './teeterMotion';
+import { acceptsStomp } from './enemies/landing';
 import { LandingIndicator } from './landingIndicator';
 import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlantPushProgress, WALL_PLANT_CROUCH,
   WALL_PLANT_LEAN, WALL_PLANT_LEAP_SECONDS, WALL_PLANT_PEEL_FROM, WALL_PLANT_PEEL_SECONDS, WALL_PLANT_PERCH, WALL_PLANT_PUSH_SECONDS,
@@ -7511,7 +7512,8 @@ export class Player {
   // crate snapshot it takes is the honest one for having got here without
   // breaking anything on the way.
   private warpedTo: { level: Level; stop: number; spawn: THREE.Vector3 } | null = null; // the last skip, for as long as he has banked nothing since
-  warpCheckpoint(level: Level, dir: number): boolean {
+  warpCheckpoint(level: Level, dir: number, practiceStart?: number): boolean {
+    if (practiceStart !== undefined && (level.boss || level.id === 'enemy-lab')) return false;
     if (level.runMode || this.competitionMode) return false; // no checkpoints in a trial/combo run
     const stops = [{ cp: null as Checkpoint | null, at: level.spawnPos }];
     for (const cp of level.checkpoints) stops.push({ cp, at: cp.spawnPos });
@@ -7531,7 +7533,7 @@ export class Player {
       near = 0;
       while (near+1<stops.length && this.pos.z<=stops[near+1].at.z+.3) near++;
     }
-    const i = near + (dir < 0 ? -1 : 1);
+    const i = practiceStart ?? near + (dir < 0 ? -1 : 1);
     if (!Number.isInteger(i) || i < 0 || i >= stops.length) return false;
     const stop = stops[i];
     this.laneCursor.s = -1; this.viewInput.reset(); this.turnedInput.reset(); // a teleport invalidates the lane's continuity bias
@@ -7553,7 +7555,7 @@ export class Player {
     }
     else if (stop.cp && (!stop.cp.active || level.id==='enemy-lab')) {
       const passed = dir < 0 && !stop.cp.active;
-      level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.points, inLab ? 'silent' : 'pop');
+      level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.points, inLab || practiceStart ? 'silent' : 'pop');
       // Back to a box he ran past: there it is as at the last one he did take before it, not as he has left it since.
       // (What a blast has opened stays open: its boxes are banked as they are now.)
       if (passed) stop.cp.savedSetPieces = level.setPiecesFrom(stops.slice(0, i).filter(s => s.cp?.active).pop()?.cp?.savedSetPieces, stop.cp.savedSetPieces);
@@ -7561,7 +7563,8 @@ export class Player {
     else if (stop.cp) { level.currentSpawn.copy(stop.cp.spawnPos); level.skippedBackTo = { savedSetPieces: stop.cp.savedSetPieces, savedKiteDistance: level.kiteDistance }; }
     else if (inLab) level.currentSpawn.copy(level.spawnPos);
     if (inLab) level.currentSpawn.x = this.pos.x;
-    if (level.id==='enemy-lab') {
+    if (inLab || practiceStart) {
+      // A silent checkpoint has no pop animation to remove the crate.
       level.enemyLessonMounted=false;
       if(stop.cp)stop.cp.mesh.visible=false;
       else level.activeCheckpoint=null;
@@ -7768,6 +7771,16 @@ export class Player {
     this.previousCrawlStepUp.copy(this.crawlStepUp);
     const warp = input.warpForwardPressed ? 1 : input.warpBackPressed ? -1 : 0;
     if(input.enemyLabRole)this.startEnemyLesson(level,input.enemyLabRole);
+    else if (input.practiceStart && !level.runMode && !this.competitionMode && !level.boss && level.id !== 'enemy-lab') {
+      // Retry the whole approach, even after a closer checkpoint. The
+      // take retains its selected start and records the normal R edge.
+      if (input.restartPressed) this.respawn(level, true);
+      this.warpCheckpoint(level, 1, input.practiceStart);
+      if (input.restartPressed) {
+        this.finishVisualStep(input, dt);
+        return;
+      }
+    }
     else if (warp && this.warpCheckpoint(level, warp)) this.warpedThisStep = warp;
     if (this.grounded) this.footJumpStudyLaunch = null;
     this.runLevel = level;
@@ -22822,7 +22835,7 @@ export class Player {
         }
         continue;
       }
-      const canStomp = this.slamActive ? e.slamKill : e.stompKill || e.kind === 'press';
+      const canStomp = acceptsStomp(e, this.slamActive);
       const landing = falling && (canStomp || e.kind === 'spiker') && crossesEnemyTop(e, this.prevPos, this.pos);
       const validStomp = landing && canStomp;
       // The crown wins a vertical approach. A spin reaching sideways stays safe.
@@ -22848,9 +22861,9 @@ export class Player {
         // One impulse per impact. Stay solid if the player is pinned against
         // scenery, and accept a new contact immediately after separation.
         if(!body&&!spin){
-          if(e.mind.guardContact&&!this.feetBox.intersectsBox(target)&&
-              !e.attackBox?.intersectsBox(this.feetBox)&&!e.mind.otherHand.intersectsBox(this.feetBox))
-            e.mind.guardContact=false;
+          // Keep the full shoe margin while touching, but the extra
+          // attack reach must not suppress a new hit around a corner.
+          if(e.mind.guardContact&&!guardHits(e,this.feetBox,undefined,level))e.mind.guardContact=false;
           continue;
         }
         if(!e.mind.guardContact||spin&&e.mind.blockedSpin!==this.debrisSpinToken){
@@ -22998,10 +23011,18 @@ export class Player {
       // Keep ordinary hazards live and finish testing other enemies before
       // applying the shove. An active glide must not erase it on the next tick.
       this.endAirSpinGlide(false);
-      const impulse=guardShove(push,level,this.feetBox,this.enemyBump);
+      const impulse=guardShove(push,level,this.feetBox,this.enemyBump,this.prevPos);
       playEnemySound(push,'guard',this.pos);
       push.mind.contactBox.clampPoint(this.feetBox.getCenter(PUFF_C),PUFF_C);
       puffs.burst('spark',PUFF_C.x,PUFF_C.y,PUFF_C.z,{count:6,strength:.85});
+      // A board measures lateral travel towards the rider's left. The
+      // walking frame on a camera lane points right. Resolve the shove
+      // in the frame that will carry it after stepping off the board.
+      if(this.boardCombat){
+        this.resolveBailControlFrame(level);
+        this.axisF.copy(BAIL_CONTROL_F);
+        this.axisL.copy(BAIL_CONTROL_L);
+      }
       this.bumpedBack(push.group.position,impulse,GUARD_LIFT);
     }else if(push)this.bumpedBack(push.group.position,shoveVelocity(push,level,this.playerBox,this.enemyBump));
     else if(boardHit){
@@ -32857,7 +32878,8 @@ export class Player {
       this.shadowGroundY = this.queryShadowGround(level, true);
       if (this.swimming) this.landingX.reset();
       else this.landingX.commit(level, this.pos, this.shadowHits,
-        this.grounded ? 'grounded' : this.state === 'air' ? 'air' : 'attached');
+        this.grounded ? 'grounded' : this.state === 'air' ? 'air' : 'attached', this.slamActive,
+        this.spinning ? this.debrisSpinToken : undefined);
       this.shadowHits.length = 0;
     }
     if (this.shadowGroundY !== null) this.lastGroundY = this.shadowGroundY;

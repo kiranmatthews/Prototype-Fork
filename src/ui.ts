@@ -12,7 +12,7 @@ import { LIFE_PORTRAITS, lifePortraitUrl, setLifePortraitStyle } from './lifePor
 import { BonusPayout } from "./bonusPayout";
 import { BonusTitleAnimation } from "./bonusTitle";
 import {BonusTransferHud} from './bonusTransferHud';
-import { EnemyLabHud } from './enemies/labHud';
+import { EnemyLabHud, type Opponent } from './enemies/labHud';
 import { levelSources, levelSourcesLoaded } from './levelSources';
 import { labRoleId } from './enemies/types';
 import type {BonusTransferFrame} from './bonusTransfer';
@@ -1004,13 +1004,13 @@ export class UI {
     return role;
   }
 
-  setEnemyLab(level?: Level, z = 0, x = 0, mounted = false): void {
+  setEnemyLab(level?: Level, z = 0, x = 0, mounted = false, focus?: Opponent, y = 0): void {
     if (!level) {
       this.enemyLabHud?.update();
       return;
     }
     this.enemyLabHud ??= new EnemyLabHud(this.gameHudLayer);
-    this.enemyLabHud.update(level, z, x, mounted);
+    this.enemyLabHud.update(level, z, x, mounted, focus, y);
   }
 
   /** Draw the complete gameplay HUD into the current pre-CRT colour target. */

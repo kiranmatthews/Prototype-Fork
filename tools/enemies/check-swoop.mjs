@@ -11,7 +11,7 @@ await withEnemyModules(async server=>{
   const {EnemySignal}=await load('signals');
   const {ENEMY_ROSTER:{swoop}}=await load('catalog');
   const {createEnemyVisual}=await load('runtime');
-  const {updateCombatBoxes,enemyHurtBox,crossesEnemyTop}=await load('combat');
+  const {updateCombatBoxes,enemyBodyHits,enemyHurtBox,crossesEnemyTop}=await load('combat');
   const {range,speed,size:[w]}=swoop, dt=CONST.fixedStep;
   const visual=createEnemyVisual('swoop'),{group,joints:j}=visual, p=group.position;
   const mesh=group.getObjectByName('Proxy'),triangles=mesh.geometry.index.count/3;
@@ -22,6 +22,7 @@ await withEnemyModules(async server=>{
   const half=new Vector3().copy(CONST.playerHalf), reach=new Vector3(CONST.spinReach,0,CONST.spinReach);
   const world={
     walls:[],crates:[],playerPos:player,nearbyFloorY:()=>0,zoneAt:()=>null,cameraDirAt:()=>null,
+    enemyTargetLive:true,enemyTargetBoard:false,enemyTargetGrounded:true,enemyBoardVelocity:new Vector3(),
     projectilePathBlocked(a,b){
       ray.origin.copy(a);ray.direction.subVectors(b,a).normalize();
       const blocked=(box,pad)=>ray.intersectBox(box,hit)&&a.distanceTo(hit)<=a.distanceTo(b)+pad;
@@ -35,6 +36,9 @@ await withEnemyModules(async server=>{
     world.walls.length=world.crates.length=0;
     world.nearbyFloorY=()=>0;
     world.zoneAt=world.cameraDirAt=()=>null;
+    world.enemyTargetLive=true;
+    world.enemyTargetBoard=false;
+    world.enemyBoardVelocity.set(0,0,0);
     n=0;
     player.set(x,0,z);
     visual.reset();
@@ -70,9 +74,10 @@ await withEnemyModules(async server=>{
   function wait(ticks){
     for(let i=0;i<ticks;i++)tick();
   }
-  function attacks(player,live=e.touchHurt,contact=e.mind.contactBox,target=e.mind.targetBox){
+  function attacks(player){
     const feet=new Box3(player.clone().sub(half),player.clone().add(half)).translate(new Vector3(0,half.y,0));
-    return {hurt:live&&enemyHurtBox(new Box3(),feet).intersectsBox(contact),spin:feet.expandByVector(reach).intersectsBox(target)};
+    const body=enemyHurtBox(new Box3(),feet);
+    return {hurt:enemyBodyHits(e,body),spin:feet.expandByVector(reach).intersectsBox(e.mind.targetBox)};
   }
 
   // Compare the rig with its landing and contact planes on every low frame.
@@ -109,6 +114,8 @@ await withEnemyModules(async server=>{
     assert.ok(attacks(at).spin,'jump-spin missed the low pass');
     at.set(p.x+w/2-.09+half.x-.1-.001,0,p.z);
     assert.ok(attacks(at).hurt);
+    const corner=at.clone().setZ(p.z+w/2-.09+half.z-.101);
+    assert.deepEqual(attacks(corner),{hurt:false,spin:true},'empty space beside the beak');
     at.x+=.002;
     assert.ok(!attacks(at).hurt,'sidestep clipped by wing');
     const a=m.previousBox.getCenter(new Vector3()).setY(m.previousBox.max.y+.15);
@@ -151,24 +158,23 @@ await withEnemyModules(async server=>{
   // target boxes. A pre-existing spin wins on the first dangerous tick.
   const spinTicks=Math.round(TUNING.spinDuration/dt);
   let window=Infinity;
-  for(const pace of [0,TUNING.walkSpeed,12,TUNING.maxSpeed]){
-    reset(0,pace?24:4);
+  for(const pace of [0,TUNING.walkSpeed,TUNING.cruiseSpeed,TUNING.maxSpeed,TUNING.downhillMax]){
+    reset(0,pace?Math.max(24,pace*1.1+range):4);
+    world.enemyTargetBoard=pace>TUNING.walkSpeed;
+    if(world.enemyTargetBoard)world.enemyBoardVelocity.z=-pace;
     const contacts=[];
     let lock,hit;
     do{
       player.z-=pace*dt;
+      // Player resolves the previous pose before the new one is published.
+      const contact=attacks(player);
       tick();
       if(e.mind.locked&&!lock)lock=n;
-      const contact=attacks(player);
       contacts.push(contact);
       if(contact.hurt&&!hit)hit=n;
     }while(e.state!=='bank'&&n<240);
     assert.ok(lock&&n<240,'never acquired '+pace+' m/s approach');
-    if(pace===TUNING.maxSpeed){
-      assert.ok(!hit,'caught a player who had already passed');
-      continue;
-    }
-    assert.ok(hit-lock>=57,'late tell at '+pace+' m/s');
+    assert.ok(hit&&hit-lock>=57,'missed or late tell at '+pace+' m/s');
     let best=0,streak=0;
     for(let press=0;press<hit;press++){
       const killed=contacts.slice(press,Math.min(hit,press+spinTicks)).some(c=>c.spin);
@@ -178,6 +184,48 @@ await withEnemyModules(async server=>{
     window=Math.min(window,best);
   }
   assert.ok(window>=18,'only '+window+' successful spin ticks');
+  // A short wake in a side view still allows a full tell against a
+  // runner already at speed. There is only one sample of their motion.
+  for(const sign of [-1,1]){
+    reset(sign*10,0);
+    world.zoneAt=()=>({dir:sign>0?'W':'E'});
+    let lock,hit;
+    for(let i=0;i<90;i++){
+      player.x-=sign*TUNING.walkSpeed*dt;
+      if(attacks(player).hurt)hit??=i;
+      tick();
+      if(e.mind.locked)lock??=i;
+    }
+    assert.ok(hit-lock>=57,'missed a running side approach');
+  }
+  // Waking inside the rider's travel during the tell is too late. Do
+  // not swing round to chase them or draw a warning behind their board.
+  reset(0,TUNING.maxSpeed*.8);
+  world.enemyTargetBoard=true;
+  world.enemyBoardVelocity.z=-TUNING.maxSpeed;
+  for(let i=0;i<80;i++){
+    player.addScaledVector(world.enemyBoardVelocity,dt);
+    tick();
+    assert.equal(e.state,'hover','attacked after the rider had gone by');
+  }
+
+  // Once the route is painted, a carve does not steer the pass. Check
+  // both sides with the same real velocity data as the direct approach.
+  for(const side of [-1,1]){
+    reset(0,32);
+    world.enemyTargetBoard=true;
+    let track,lock;
+    for(let i=0;i<125&&e.state!=='bank';i++){
+      const yaw=lock?side*Math.min(.5,Math.max(0,n-lock-30)*dt):0;
+      world.enemyBoardVelocity.set(Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(TUNING.maxSpeed);
+      player.addScaledVector(world.enemyBoardVelocity,dt);
+      assert.ok(!attacks(player).hurt,'carve caught by moving strip');
+      tick();
+      if(!lock&&e.mind.locked){track=e.mind.target.clone();lock=n;}
+      if(track)assert.ok(track.equals(e.mind.target),'carve moved the lock');
+    }
+    assert.ok(lock&&e.state==='bank'&&Math.sign(player.x)===side);
+  }
 
   // A late change of lane never drags the track. Clearing the near edge
   // by a single centimetre is enough even if the player then stops.
@@ -232,8 +280,30 @@ await withEnemyModules(async server=>{
     }
     assert.ok(e.state==='hover'&&!e.mind.locked&&!e.mind.spent,'blocked return');
   }
+
+  // Losing a live target at full extension used to leave the stripe
+  // and damage active. Folding for the escape must not snap a joint.
+  let arc=0;
+  for(const [state,ticks] of [['lock',16],['dive',12],['pass',4]]){
+    reset();until(state);wait(ticks);
+    world.enemyTargetLive=false;
+    const bones=visual.skeleton.bones;
+    for(let i=0;i<125&&e.state!=='hover';i++){
+      const previous=bones.map(b=>b.quaternion.clone());
+      tick();
+      for(let j=0;j<bones.length;j++)arc=Math.max(arc,previous[j].angleTo(bones[j].quaternion));
+      assert.ok(!signal.visible&&!e.mind.warning&&!e.touchHurt,'stale warning on '+state);
+      if(!i&&state!=='pass'){
+        const held=bones.map(b=>b.quaternion.toArray());
+        tick(0);
+        assert.deepEqual(bones.map(b=>b.quaternion.toArray()),held,'pause moved a folding wing');
+      }
+    }
+    assert.ok(e.state==='hover'&&!e.mind.spent&&p.y>3,'failed to return from '+state);
+  }
+  assert.ok(arc<.3,'interrupted wing snapped '+arc+' rad');
   console.log('PASS swoop',frames,'frames,',low,'low,',open,'safe recovery,',window,'spin starts,',
-    stomps,'quick-jump starts,',triangles,'triangles');
+    stomps,'quick-jump starts,',arc.toFixed(3),'rad on interrupt,',triangles,'triangles');
   signal.dispose();
   visual.dispose();
 });

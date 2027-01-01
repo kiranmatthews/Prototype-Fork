@@ -94,6 +94,7 @@ type InputLike = { moveAnalog?: boolean; moveX: number; moveY: number; jumpCance
   replayBail?: BailFeedback;
   warpForwardPressed?: boolean; warpBackPressed?: boolean; brakeHeld?: boolean;
   enemyLabRole?: number;
+  practiceStart?: number;
   spinDirection?: { x: number; y: number }; grabDirection?: { x: number; y: number } } &
   Record<Exclude<(typeof CHANNELS)[number], null | 'jumpCancelled' | 'moveAnalog' | 'warpForwardPressed' | 'warpBackPressed' | 'brakeHeld'>, boolean>;
 // player.camDir, structurally — replay.ts stays free of a three.js import
@@ -113,6 +114,8 @@ export const camYawOf = (aim: { x: number; z: number }): number => {
 export interface ReplayFile {
   v: 2;
   level: string; // the level's stable slug id
+  /** Campaign practice starts and restarts at this native checkpoint. */
+  practiceStart?: number;
   date: string;
   tuning: Record<string, number>;
   tuningChanges: Array<[number, string, number]>; // [frame, key, newValue]
@@ -225,6 +228,10 @@ export function isReplayFile(value: unknown): value is ReplayFile {
     return false;
   const frames = value.frames as number;
   if (typeof value.truncated !== 'boolean') return false;
+  if (value.practiceStart !== undefined &&
+      (typeof value.practiceStart !== 'number' || !Number.isInteger(value.practiceStart) ||
+       value.practiceStart < 1 || value.practiceStart > 128 || !frames ||
+       value.truncated || value.level === 'enemy-lab')) return false;
   if (value.endlessDeaths !== undefined && typeof value.endlessDeaths !== 'boolean') return false;
   if (value.visited !== undefined && typeof value.visited !== 'boolean') return false;
   if (value.surfaceFrictionPolicy !== undefined && value.surfaceFrictionPolicy !== 1) return false;
@@ -330,6 +337,7 @@ export class Recorder {
   private tuningPrev: Record<string, number> = {};
   private tuningChanges: Array<[number, string, number]> = [];
   private truncated = false;
+  private practiceStart = 0;
   private dirs: Array<[number, 0 | 1, number, number]> = [];
   private startPoses: number[] = [];
   private endlessDeaths = false;
@@ -350,6 +358,7 @@ export class Recorder {
     this.dirs = [];
     this.startPoses = [];
     this.truncated = false;
+    this.practiceStart = 0;
     this.head = 0;
     this.dropped = 0;
     this.tuning0 = { ...(TUNING as unknown as Record<string, number>) };
@@ -360,6 +369,7 @@ export class Recorder {
   // (and the camera aim it saw, which the lip stall and chase cam both read).
   record(input: InputLike, aim?: { x: number; z: number }): void {
     const absTick = this.dropped + this.b.length;
+    if (!absTick && this.level !== 'enemy-lab') this.practiceStart = input.practiceStart ?? 0;
     if (this.b.length >= MAX_FRAMES) {
       // Rolling window: discard the earliest tick in O(1) and keep recording.
       const oldest = this.dropped;
@@ -453,6 +463,7 @@ export class Recorder {
     return {
       v: 2,
       level: this.level,
+      ...(!this.truncated && this.practiceStart ? { practiceStart: this.practiceStart } : {}),
       date: new Date().toISOString(),
       tuning: { ...this.tuning0 },
       tuningChanges: this.tuningChanges.map(([frame, key, value]): [number, string, number] => [frame - base, key, value]),
@@ -630,6 +641,7 @@ export class Replayer {
       const channel = CHANNELS[i];
       if (channel) input[channel] = (mask & (1 << i)) !== 0;
     }
+    input.practiceStart = this.frame === 0 || input.restartPressed ? d.practiceStart ?? 0 : 0;
     // A press without an entry used its frame's stick, which the player falls back to.
     input.spinDirection = input.grabDirection = undefined;
     for (let next = d.dirs?.[this.nextDir]; next?.[0] === this.frame; next = d.dirs?.[++this.nextDir])

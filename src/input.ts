@@ -55,6 +55,7 @@ export class Input {
   warpForwardPressed = false;
   warpBackPressed = false;
   enemyLabRole = 0;
+  practiceStart = 0;
   pausePressed = false;
   // World-map-only semantic edges. Gameplay ignores them; keeping them here
   // lets keyboard taps survive a render frame exactly like jump/pause edges.
@@ -438,6 +439,7 @@ export class Input {
     this.restartPressed = false;
     this.warpForwardPressed = this.warpBackPressed = false;
     this.enemyLabRole = 0;
+    this.practiceStart = 0;
     this.pausePressed = false;
     this.confirmPressed = false;
     this.mapLevelSelectPressed = false;

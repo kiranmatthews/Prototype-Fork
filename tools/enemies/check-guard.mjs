@@ -9,11 +9,12 @@ const headings=[[0,1],[1,0],[0,-1],[-1,0]];
 const levelEntry={id:'guard-test',name:'Guard',data:{
   v:1,name:'Guard',spawn:[0,.1,7],killY:-6,components:[
     {t:'platform',p:[2,-.5,-48],s:[20,1,124]},
+    ...[12,0,-106].map(z=>({t:'camnode',p:[0,0,z],radius:0})),
     ...[0,90,180,-90].map((yaw,i)=>({t:'enemy',foe:'guard',p:[i>1?-6:0,0,-30*i],yaw,wake:16})),
     {t:'pendulum',p:[3.1,3,-30],len:2,amp:.2,speed:1},
     {t:'gate',p:[0,0,-106]},
   ]}};
-const vitePlugins=[{name:'headless',config:()=>({publicDir:false,server:{hmr:false,ws:false},optimizeDeps:{noDiscovery:true}})}];
+const vitePlugins=[{name:'headless',config:()=>({json:{stringify:true},publicDir:false,server:{hmr:false,ws:false},optimizeDeps:{noDiscovery:true}})}];
 await withSkateRuntime(async ({THREE:T,level,player:p,CONST,TUNING,step,server})=>{
   const {enemyAttackHits}=await server.ssrLoadModule('/src/enemies/combat.ts');
   const {createEnemyVisual}=await server.ssrLoadModule('/src/enemies/runtime.ts');
@@ -84,7 +85,7 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,TUNING,step,server})
     return {side,indices,ankle:v.joints[side+'Ankle'],foot:new T.Vector3(),down:false};
   });
   const shape=new T.Box3(),local=new T.Box3(),toLocal=new T.Matrix4(),tip=new T.Vector3(),origin=new T.Vector3();
-  const stats={poses:0,slip:0,plateError:0,crownError:0};
+  const stats={poses:0,slip:0,plateError:0,crownError:0,drive:0};
   function sample(){
     blocking();
     group.updateMatrixWorld(true);
@@ -132,11 +133,19 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,TUNING,step,server})
     }
   }
   reset(1.04);sample();corners();
+  const rest=e.attackBox.max.z;
   step(idle);
   assert.ok(e.mind.recoil>0);
   for(const [x,z] of [[0,2],[-1,-4],[e.x1+4,4]]){
     level.playerPos.set(x,0,z);
-    for(let i=0;i<64;i++){tick();sample();}
+    for(let i=0;i<64;i++){
+      tick();sample();
+      if(!x){
+        assert.ok(e.attackBox.max.z>=rest-1e-6,'shield withdrew behind its guard line');
+        stats.drive=Math.max(stats.drive,e.attackBox.max.z-rest);
+      }
+    }
+    if(!x){assert.ok(stats.drive>0);near(e.attackBox.max.z,rest);}
   }
   near(group.position.x,e.x1);
   near(group.getWorldDirection(at).x,Math.SQRT1_2);corners();
@@ -145,13 +154,28 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,TUNING,step,server})
   // The outside foot must stop at the edge, a low wall or a live crate.
   reset(-56,-10);tick(60);
   assert.ok(edge.box.min.x>=-8&&edge.box.min.x<-7.85);
-  for(const crate of [false,true]){
+  const boots=Array.from({length:skin.count},(_,i)=>i)
+    .filter(i=>/(Ankle|Toe)$/.test(mesh.skeleton.bones[skin.getX(i)].name));
+  assert.ok(boots.length);
+  for(const crate of [false,true])for(const height of [.5,2]){
     reset(6,2);
-    const box=new T.Box3(new T.Vector3(1.45,0,-.4),new T.Vector3(1.7,.5,.4));
+    const box=new T.Box3(new T.Vector3(1.45,0,-.4),new T.Vector3(1.7,height,.4));
     if(crate)level.crates.push({alive:true,box});else level.walls.push(box);
-    tick(40);
-    assert.ok(e.box.max.x>1.3&&e.box.max.x<=box.min.x);
-    level.playerPos.x=-1;tick(36);
+    // The far corner can swing into even the low wall as the guard
+    // pivots on the planted boot. Include the full shuffle and turn.
+    for(let i=0;i<52;i++){
+      if(i===40)level.playerPos.z=1.1;
+      tick();
+      blocking();
+      group.updateMatrixWorld(true);
+      for(const index of boots){
+        mesh.getVertexPosition(index,at).applyMatrix4(mesh.matrixWorld);
+        assert.ok(!box.containsPoint(at),'boot penetrated the corner');
+      }
+      assert.ok(Math.max(e.attackBox.max.x,e.mind.otherHand.max.x)<=box.min.x,'shield penetrated the corner');
+    }
+    assert.ok(group.position.x>0&&group.rotation.y>.6);
+    level.playerPos.set(-1,0,6);tick(36);
     near(group.position.x,-1);
     if(crate)level.crates.pop();else level.walls.pop();
   }
@@ -194,6 +218,36 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,TUNING,step,server})
     if(x)assert.ok(p.grounded&&p.pos.z-start>2&&p.pos.z-start<4&&p.bumps===before+1);
     else assert.ok(p.bumps>=before+3);
   }
+  // Coast diagonally through the defended strip, graze either end of
+  // the shield, or pass outside. The board and the camera lane have
+  // opposite lateral axes. The hop must follow the actual world push.
+  for(const sign of [-1,1])for(const path of ['cross','graze','pass']){
+    const angle=path==='cross'?sign*Math.PI/6:0;
+    const x=path==='cross'?e.x1*.66:e.x1+(path==='graze'?.65:1.8);
+    const before=reset(12,sign*x-12*Math.tan(angle));
+    p.freeSkate=true;
+    p.speed=path==='graze'?TUNING.cruiseSpeed:TUNING.maxSpeed;
+    p.axisF.set(Math.sin(angle),0,-Math.cos(angle));
+    p.axisL.set(p.axisF.z,0,-p.axisF.x);
+    until(()=>p.bumps>before||p.pos.z<-1.5,idle);
+    blocking();
+    if(path==='pass'){
+      assert.ok(p.bumps===before&&p.freeSkate);
+      continue;
+    }
+    const start=p.pos.clone(),launch=p.walkVelocity.clone().normalize();
+    assert.ok(start.z>0&&p.state==='air'&&!p.freeSkate&&!p.isBailing);
+    if(path==='graze')assert.ok(sign*launch.x>.3);
+    until(()=>p.grounded,idle);
+    assert.ok(at.subVectors(p.pos,start).setY(0).normalize().dot(launch)>.99);
+    assert.ok(p.bumps===before+1&&e.alive&&!p.freeSkate);
+  }
+  // A fast wheel clip from behind crosses the post within a tick.
+  // It still knocks the rider back to the side they came from.
+  const crossed=reset(-.75,.91);
+  p.freeSkate=true;p.pos.z=.04;
+  p.collide(level);
+  assert.ok(p.bumps===crossed+1&&p.walkVelocity.z<0&&!p.freeSkate);
   // Re-enter before the first recoil animation finishes.
   const first=reset(1.04);
   step(idle);
@@ -202,6 +256,16 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,TUNING,step,server})
   p.pos.z=1.04;p.prevPos.copy(p.pos);
   p.collide(level);
   assert.equal(p.bumps,first+2);
+  // A step away from the back clears the actual contact even while
+  // the player is still close enough to attack. Re-entry must push.
+  const behind=reset(-.95);
+  p.collide(level);
+  p.pos.z=(e.mind.contactBox.min.z+e.mind.targetBox.min.z)/2-p.hitboxHalf.z;
+  p.collide(level);
+  assert.ok(p.feetBox.intersectsBox(e.mind.targetBox)&&!e.mind.guardContact);
+  p.pos.z=-.95;
+  p.collide(level);
+  assert.equal(p.bumps,behind+2);
 
   // Continuous contact against a wall is one impact. A new spin still
   // meets the shield immediately, even before the player separates.

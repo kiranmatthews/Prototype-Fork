@@ -1,5 +1,6 @@
 import { type Form, type XYZ as Pos, frame, shell, pad, tool, metal as seam } from './proxy';
 import * as T from 'three';
+import { PosedBody, needsBodyFit } from './body';
 import { ENEMY_ROSTER } from './catalog';
 import { carrierBindGeometry } from './carrierVisual';
 import { addSpringPad } from './spring';
@@ -47,6 +48,7 @@ const sides=['Left','Right'] as const;
 /** One mesh in bind space. Each rigid proxy part is weighted to its joint.
  * A replacement skin can blend the same indices without changing the driver. */
 export function createRig(kind:RigKind) {
+  const contact=needsBodyFit(kind)?new PosedBody():undefined;
   const group=new T.Group(), body=new T.Group();
   group.name=kind; body.name='Bearing'; group.add(body);
   const spec=kind==='grindosaurus'?{size:[SHELL_BODY.width,SHELL_BODY.height],rig:'quadruped'}:ENEMY_ROSTER[kind];
@@ -60,6 +62,7 @@ export function createRig(kind:RigKind) {
     return b;
   }
   function part(b:T.Bone,form:Form,colour:number,scale:Pos,offset:Pos=[0,0,0],pitch=0) {
+    contact?.add(b,form,scale,offset,pitch);
     const geo=form==='round'?new T.SphereGeometry(.5,12,8):
       form==='box'?new T.BoxGeometry():form==='tip'?new T.ConeGeometry(.5,1,8):new T.CylinderGeometry(.5,.5,1,12);
     b.updateWorldMatrix(true,false);
@@ -86,15 +89,17 @@ export function createRig(kind:RigKind) {
     const chest=joint('Chest',spine,0,.105*h);
     const neck=joint('Neck',chest,0,(quad?.025:.115)*h,quad?length*.38:0);
     const head=joint('Head',neck,0,(quad?.015:.085)*h,quad?length*.058:0);
-    part(pelvis,'round',frame,[w*.62,h*.21,length*.4]);
+    // The back of the pelvis remains inside the readable width of the
+    // stance when one foot is forward and the other is leaving the floor.
+    part(pelvis,'round',frame,[w*(kind==='duelist'?.72:.62),h*.21,length*(kind==='duelist'?.56:small?.55:.4)]);
     part(spine,'pin',seam,[w*.43,h*.2,w*.37]);
-    part(chest,'round',shell,[w*(quad?.91:.73),h*(quad?.43:.34),length*(quad?.82:small?.65:.5)]);
+    part(chest,'round',shell,[w*(quad?.91:.73),h*(quad?.43:.34),length*(quad?.82:small?.77:kind==='duelist'?.57:.5)]);
     part(head,'round',frame,[w*(small?.61:.45),h*.23,w*(small?.51:.39)]);
     if(!rail)part(head,'box',pad,[w*.28,h*.05,w*.045],[0,.01*h,w*(small?.247:.185)]);
     if(small){
       const cap=joint('Crown',root,0,h);
-      part(cap,'pin',frame,[.69*w,.072*h,.63*w],[0,-.062*h,0]);
-      part(cap,'pin',pad,[.65*w,.034*h,.59*w],[0,-.017*h,0]);
+      part(cap,'pin',frame,[.74*w,.072*h,.74*w],[0,-.062*h,0]);
+      part(cap,'pin',pad,[.70*w,.034*h,.70*w],[0,-.017*h,0]);
     }
     for(const side of sides){
       const sign=side==='Left'?1:-1;
@@ -215,5 +220,5 @@ export function createRig(kind:RigKind) {
   mesh.bind(skeleton);
   // Rotating hands and blades can move outside the initial rest bounds.
   mesh.boundingSphere=new T.Sphere(new T.Vector3(0,h/2,0),Math.max(kind==='cable'||kind==='jet'?6.5:kind==='nest'?21:3,h*2));
-  return {group,body,mesh,skeleton,joints,legs,rig,w,h,hipY,ankleY,boneLength,armLength};
+  return {group,body,mesh,skeleton,joints,contact,legs,rig,w,h,hipY,ankleY,boneLength,armLength};
 }

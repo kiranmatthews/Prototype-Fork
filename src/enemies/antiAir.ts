@@ -7,15 +7,17 @@ import { frame, light, metal, pad, shell, tool, type Joint, type Joints, type Pa
 import { enter } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
-type World=Pick<Level,'playerPos'|'enemyTargetLive'|'enemyTargetGrounded'|'walls'|'crates'|'projectilePathBlocked'>;
+type World=Pick<Level,'playerPos'|'enemyTargetLive'|'enemyTargetGrounded'|'enemyTargetBoard'|
+  'enemyBoardVelocity'|'walls'|'crates'|'projectilePathBlocked'>;
 const {size:[width,height]}=ENEMY_ROSTER.antiAir;
 const HIGH=3.1, TELL=19/60, STOP=.2, TURN=.57, REST=.85, EPS=1e-6;
-export const SKY_SIGHT=6;
+export const SKY_SIGHT=6, SKY_BOARD_SIGHT=14;
 export const perchLimit=(span:number)=>span*2>width+.1?span-width/2:0;
 const from=new Vector3(),to=new Vector3(),next=new Vector3(),sweep=new Box3();
 const high=(e:Enemy)=>e.baseY+(e.aloft?0:HIGH);
 const heading=(e:Enemy)=>e.axis==='z'?(e.dir>0?0:Math.PI):e.dir*Math.PI/2;
 const end=(e:Enemy,dir:number)=>dir>0?e.x1-width/2:e.x0+width/2;
+const cutSpeed=(e:Enemy,length:number)=>Math.min(e.speed,length/(TELL+STOP));
 
 // Account for the unfolded outriggers, including the half-turn on the
 // opposite perch. Check moving cover again before each step of the cut.
@@ -33,12 +35,19 @@ function acquire(e:Enemy,world:World,dt:number){
   const altitude=player.y-p.y+HIGH,rise=player.y-m.velocity.y;
   const depth=player[c]-p[c], distance=Math.abs(depth);
   if(m.spent||m.cooldown||e.speed<=0||!perchLimit((e.x1-e.x0)/2)||world.enemyTargetLive===false||
-      altitude<.62||altitude>4.7||player[k]<e.x0||player[k]>e.x1||distance>SKY_SIGHT)return;
+      altitude<.62||altitude>4.7||player[k]<e.x0||player[k]>e.x1||distance>SKY_BOARD_SIGHT)return;
   // A rise through the low band, or an already airborne player entering
   // the lane. Standing on a crate and a first sample after a warp do neither.
-  const closing=-Math.sign(depth)*m.playerVelocity[c];
+  const v=world.enemyTargetBoard?world.enemyBoardVelocity:m.playerVelocity;
+  const closing=-Math.sign(depth)*v[c];
   if(distance>1.6&&closing<1)return;
   if(!(rise>dt*1.6&&rise<dt*28)&&!(altitude>=1.65&&closing>1))return;
+  // Six metres at charge is shorter than the harmless draw. Look out
+  // to the time the cutter would reach mid-lane, only on a closing board.
+  const length=Math.abs(end(e,e.dir)-p[k]),speed=cutSpeed(e,length);
+  if(!speed)return;
+  const sight=world.enemyTargetBoard?Math.max(SKY_SIGHT,closing*(TELL+length/speed)/2):SKY_SIGHT;
+  if(distance>sight)return;
   m.cooldown=.1;
   from.copy(p).y+=.29;
   to.copy(player).y+=.68;
@@ -47,6 +56,11 @@ function acquire(e:Enemy,world:World,dt:number){
   if(blocked(world,p,next)||world.projectilePathBlocked(from,to.copy(next).setY(from.y)))return;
   m.origin.copy(p);
   m.target.copy(next);
+  // A full running jump on the far side used to land before the cutter
+  // arrived. Reach cruise earlier in the tell for that line. This choice
+  // freezes with the route, so cutting back after lock is a real dodge.
+  const far=Math.max(0,e.dir*(player[k]-(p[k]+next[k])/2));
+  m.hoverFrom=Math.max(TELL/4,TELL-2*far/speed);
   m.spent=true;
   enter(e,'lock');
 }
@@ -57,11 +71,12 @@ function acquire(e:Enemy,world:World,dt:number){
 function cross(e:Enemy,world:World){
   const m=e.mind,p=e.group.position,k=e.axis??'x',lock=e.state==='lock';
   const duration=Math.max(TELL,e.windup??0),length=Math.abs(m.target[k]-m.origin[k]);
-  const speed=Math.min(e.speed,length/(TELL+STOP));
-  const draw=.5*speed*TELL,cut=(length-draw)/speed+STOP/2;
+  const speed=cutSpeed(e,length),ramp=m.hoverFrom;
+  const draw=speed*(TELL-ramp/2),cut=(length-draw)/speed+STOP/2;
   const u=Math.min(1,e.stateT/duration);
   const t=Math.min(cut,e.stateT);
-  const distance=lock?draw*Math.min(1,Math.max(0,1-(duration-e.stateT)/TELL))**2:
+  const pull=Math.max(0,TELL-duration+Math.min(e.stateT,duration));
+  const distance=lock?speed*(pull<ramp?pull*pull/(2*ramp):pull-ramp/2):
     draw+speed*(t-.5*Math.max(0,t-cut+STOP)**2/STOP);
   next.lerpVectors(m.origin,m.target,Math.min(1,distance/length));
   if(world.enemyTargetLive===false||blocked(world,p,next)){

@@ -11,20 +11,29 @@ import { BEATS, canReachEnemy, faceYaw, sees } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
 const {size:[w,h]}=ENEMY_ROSTER.guard;
-const width=.45*w,height=.52*h,depth=.24;
-type World=Pick<Level,'playerPos'|'enemyTargetLive'|'walls'|'crates'|'projectilePathBlocked'|'nearbyFloorY'>;
+const width=.45*w,height=.52*h,depth=.24,reach=.65,drive=.10;
+type World=Pick<Level,'playerPos'|'enemyTargetLive'|'enemyTargetBoard'|'enemyBoardVelocity'|
+  'walls'|'crates'|'projectilePathBlocked'|'nearbyFloorY'>;
 const clamp=(v:number,limit:number)=>Math.max(-limit,Math.min(limit,v));
 export const GUARD_SIGHT=18;
 const ACCEL=60,EDGE=w/2;
+// Clearance for a pivot at full extension. The lower corner swings
+// over the outside boot and dips below knee height during compression.
+const TURN_RADIUS=Math.hypot(width,reach+depth/2+drive);
 
 /** A shuffle stops at a solid or the edge under the outside foot. Test the
  * leading face only, so the guard can always move away from an obstruction. */
 function canStep(e:Enemy,world:World,delta:number){
   const p=e.group.position,{side:k,forward:c}=enemyFacing(e);
-  const next=p[k]+delta,lead=next+Math.sign(delta)*EDGE;
-  const blocked=(b:Box3)=>b.max.y>p.y+.05&&b.min.y<p.y+h&&
-    b.max[c]>p[c]-EDGE&&b.min[c]<p[c]+EDGE&&
-    (delta>0?b.max[k]>p[k]&&b.min[k]<lead:b.min[k]<p[k]&&b.max[k]>lead);
+  const next=p[k]+delta,lead=next+Math.sign(delta)*EDGE,distance=Math.abs(delta);
+  const blocked=(b:Box3)=>{
+    if(b.max.y<=p.y+.05||b.min.y>=p.y+h)return false;
+    const ahead=delta>0?b.min[k]-p[k]:p[k]-b.max[k];
+    if(ahead<0||ahead>TURN_RADIUS+distance)return false;
+    const across=Math.max(0,b.min[c]-p[c],p[c]-b.max[c]);
+    const along=Math.max(0,ahead-distance);
+    return along*along+across*across<TURN_RADIUS*TURN_RADIUS;
+  };
   for(const wall of world.walls)if(blocked(wall))return false;
   for(const crate of world.crates)if(crate.alive&&!crate.pending&&blocked(crate.box))return false;
   if(e.aloft)return true;
@@ -41,11 +50,22 @@ function canStep(e:Enemy,world:World,delta:number){
 export function stepGuard(e:Enemy,world:World,dt:number){
   e.touchHurt=false;
   e.spinRecoil=true;
-  const {side:k,yaw}=enemyFacing(e),p=e.group.position,m=e.mind,player=world.playerPos;
+  const {side:k,forward,yaw}=enemyFacing(e),p=e.group.position,m=e.mind,player=world.playerPos;
   if(!dt){if(!m.seen)e.group.rotation.y=yaw;return;}
   e.stateT+=dt;
   const visible=sees(e,world,GUARD_SIGHT,4);
-  const goal=visible?player[k]:(e.x0+e.x1)/2;
+  let goal=visible?player[k]:(e.x0+e.x1)/2;
+  // A charged board can cross the whole strip before the guard can
+  // shuffle back from the wrong edge. Re-read its line at the shield
+  // each tick, looking ahead at most one centre-to-edge shuffle.
+  if(visible&&world.enemyTargetBoard&&e.speed>0){
+    const v=world.enemyBoardVelocity,d=player[forward]-p[forward];
+    const closing=-Math.sign(d)*v[forward],gap=Math.abs(d)-reach-depth/2;
+    if(closing>0&&gap>0){
+      const shuffle=(e.x1-e.x0)/(2*e.speed)+e.speed/ACCEL;
+      goal+=v[k]*Math.min(gap/closing,shuffle);
+    }
+  }
   const offset=Math.min(e.x1,Math.max(e.x0,goal))-p[k];
   const speed=Math.min(e.speed,Math.sqrt(2*ACCEL*Math.abs(offset)));
   const delta=clamp(speed*Math.sign(offset)-m.velocity[k],ACCEL*dt);
@@ -69,9 +89,15 @@ export const GUARD_LIFT=3.5;
 
 /** Drive the player back to their side of the shield even if a side hit
  * arrives before the feet can finish turning. The shield stays live. */
-export function guardShove(e:Enemy,world:Pick<Level,'walls'|'crates'>,body:Box3,out:Vector3){
+export function guardShove(e:Enemy,world:Pick<Level,'walls'|'crates'>,body:Box3,out:Vector3,before?:Vector3){
   e.mind.recoil=BEATS.parry;
-  body.getCenter(out).sub(e.group.position).setY(0);
+  body.getCenter(out);
+  // A fast glancing contact can straddle the post in a single tick.
+  // Keep the incoming side of the lane, ignoring discontinuous warps.
+  const {forward}=enemyFacing(e),plane=e.group.position[forward];
+  if(before&&(before[forward]-plane)*(out[forward]-plane)<0&&before.distanceToSquared(out)<4)
+    out[forward]=before[forward];
+  out.sub(e.group.position).setY(0);
   if(out.lengthSq()<.0001)out.set(Math.sin(e.group.rotation.y),0,Math.cos(e.group.rotation.y));
   // Reverse a full run. Exceeding foot speed on touchdown would auto-mount
   // the board and turn a short shove into a long, uncontrolled ride.
@@ -118,7 +144,10 @@ export function createGuard(group:Group,j:Joints,arm:number,solve:Solve){
     Crown.position.copy(group.worldToLocal(Head.getWorldPosition(goal)));
     Crown.position.y+=.13*h;
     toChest.copy(Chest.matrixWorld).invert().multiply(group.matrixWorld);
-    const y=h*(.5+.006*idle-.01*load+.014*impact)-drop,z=.65+.039*impact;
+    // Send the plates forward as the legs compress. The elbows catch
+    // the return without withdrawing either half behind its guard line.
+    const compression=Math.max(0,-impact);
+    const y=h*(.5+.006*idle-.01*load+.014*impact)-drop,z=reach+drive*compression*compression;
     for(const side of sides){
       const sign=side==='Left'?1:-1,wrist=j[side+'Wrist'];
       goal.set(sign*width*.5,y,z);

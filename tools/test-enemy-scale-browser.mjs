@@ -76,6 +76,7 @@ try{
   assert.equal(new Set(kinds).size,kinds.length);
   const sizes={};
   for(const kind of kinds)sizes[kind]=await measure(kind);
+  if(process.env.PRINT_SIZES)console.log('Sizes',JSON.stringify(sizes));
   for(const value of Object.values(sizes))assert.equal(value.hero,sizes.grunt.hero);
   assert.ok(sizes.grunt.pct<sizes.striker.pct&&sizes.turtle.pct<sizes.guard.pct);
   console.log('PASS both measurements and screen clearance on every standing pose');
@@ -131,14 +132,38 @@ try{
   assert.equal(await page.locator('#pass').textContent(),'Replay');
   const dodge=await page.evaluate(()=>{
     const el=id=>document.getElementById(id);
-    el('pass').click();
-    for(let i=0;i<300&&el('lock').textContent==='—';i++)el('step').click();
+    el('freeze-lock').checked=true;
+    el('pass').click();el('finish-pass').click();
+    const lock=el('lock').textContent,at=el('to-post').textContent,paused=el('play').textContent;
+    el('step').click();
+    const elapsed=el('observation').textContent;
     el('dodge').click();el('finish-pass').click();
-    return [el('lock').textContent,el('touch').textContent];
+    el('freeze-lock').checked=false;
+    return {lock,at,paused,elapsed,touch:el('touch').textContent};
   });
-  assert.deepEqual(dodge,[flat.striker.lock,'—']);
-  await page.setViewportSize({width:390,height:844});
+  assert.equal(dodge.at,flat.striker.lock);
+  assert.equal(dodge.lock,dodge.at);
+  assert.equal(dodge.paused,'Play');
+  assert.match(dodge.elapsed,/1 tick/);
+  assert.equal(dodge.touch,'—');
   await page.click('#scale');
+  const changeStance=async key=>{
+    await page.selectOption('#reference-pose',key);
+    await page.waitForFunction(()=>document.querySelector('#hero-size')?.textContent.includes(' m'));
+    assert.equal(await page.inputValue('#reference-pose'),key);
+    assert.equal(new URL(page.url()).searchParams.get('reference'),key==='idle'?null:key);
+    return measure('roadblock');
+  };
+  const riding=await changeStance('ride'),charging=await changeStance('charge'),standing=await changeStance('idle');
+  console.log('Stances',JSON.stringify({riding,charging,standing}));
+  assert.ok(charging.hero<riding.hero&&charging.pct>riding.pct);
+  assert.equal(standing.hero,sizes.grunt.hero);
+  await page.setViewportSize({width:390,height:844});
+  await changeStance('charge');
+  await page.selectOption('#reference-pose','ride');
+  const after=await changeStance('idle');
+  assert.equal(after.hero,standing.hero);
+  assert.equal(new URL(page.url()).searchParams.has('reference'),false);
   for(const k of ['grunt','turtle','striker','grindosaurus','cable','dropper','swoop','airlane'])await measure(k);
   await open('?kind=burst&view=range&pace=ride&setup=omni');
   assert.equal(await page.inputValue('#pace'),'ride');
@@ -161,14 +186,15 @@ try{
   // Visit the live list. The team can move an encounter between courses
   // without having to update track names or positions in the test.
   await page.click('#browse-courses');
+  await page.waitForFunction(()=>!document.querySelector('#course').disabled);
   const placements=await page.evaluate(async()=>{
     const el=id=>document.getElementById(id),roleByName=new Map(Array.from(el('role').options,o=>[o.textContent,o.value]));
     const choose=(node,value)=>{node.value=value;node.dispatchEvent(new Event('change'));};
     const course=el('course'),post=el('placement'),card=el('post-card'),test=el('test-placement');
-    const found=[],empty=[];
+    const found=[],empty=[],practise=el('practise-placement');
     for(const {value:id} of course.options){
       choose(course,id);
-      if(!test.disabled)throw Error('A stale encounter was selectable during a course change');
+      if(!test.disabled||!practise.hidden||practise.hasAttribute('href'))throw Error('A stale encounter was selectable during a course change');
       const until=performance.now()+20000;
       while(el('course-status').textContent.includes('Reading')&&performance.now()<until)
         await new Promise(resolve=>setTimeout(resolve,30));
@@ -183,6 +209,13 @@ try{
       if(test.disabled||post.disabled||card.hidden)throw Error('Missing encounter '+id);
       for(const {value:index} of post.options){
         choose(post,index);
+        const href=new URL(practise.href),target=new URL(el('play-course').href),key=href.searchParams.get('encounter');
+        if(practise.hidden||!key?.startsWith(index+'-')||!el('post-run').textContent)
+          throw Error('Invalid practice entry '+id+' '+index);
+        href.searchParams.delete('encounter');
+        if(href.origin!==target.origin||href.pathname!==target.pathname||
+           href.searchParams.toString()!==target.searchParams.toString()||!href.searchParams.has('playtest'))
+          throw Error('Wrong practice course '+id);
         const name=el('post-heading').textContent,reach=el('post-reach').textContent;
         const timing=el('post-timing').textContent,kind=roleByName.get(name);
         if(!kind||!reach||/NaN|undefined|Infinity/.test(card.textContent)||el('courses').scrollWidth>el('courses').clientWidth+1)

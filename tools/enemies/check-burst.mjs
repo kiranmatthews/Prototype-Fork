@@ -6,12 +6,13 @@ const data={v:1,name:'Laser beam',spawn:[0,.1,10],killY:-12,components:[
   {t:'platform',p:[0,-.5,0],s:[160,1,96]},
   {t:'enemy',foe:'burst',p:[0,0,0]},
   {t:'enemy',foe:'burst',p:[50,0,0],yaw:180,omni:true},
-  {t:'platform',p:[-50,1,0],s:[2,2,2]},
-  {t:'enemy',foe:'burst',p:[-50,2,0],yaw:90},
+  {t:'platform',p:[-50,1.9,0],s:[2,3.8,2]},
+  {t:'enemy',foe:'burst',p:[-50,3.8,0],yaw:90},
   {t:'gate',p:[0,0,-42]},
 ]};
-await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
+await withSkateRuntime(async({level,player:p,step,CONST,TUNING,THREE:T,server})=>{
   const {enemyAttackHits}=await server.ssrLoadModule('/src/enemies/combat.ts');
+  const {GUN}=await server.ssrLoadModule('/src/enemies/ranges.ts');
   const [post,omni,high]=level.enemies, j=post.visual.joints, dt=CONST.fixedStep;
   const mesh=post.group.getObjectByName('Proxy'), triangles=mesh.geometry.index.count/3;
   const at=new T.Vector3(), forward=new T.Vector3(), right=new T.Vector3(), size=new T.Vector3();
@@ -132,6 +133,15 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
     assert.ok(probe(e,7)&&origin.distanceTo(at)<.001,'contact location');
     if(e===high)assert.ok(m.target.y>0&&m.target.y<.15,'deck clips downward shot');
   }
+  reset(0,8,.1);tick(150);
+  assert.ok(post.state==='track'&&!post.signal.visible,'no shot through the roof of the post');
+  reset(-44,0,0);tick(150);
+  assert.ok(high.state==='track'&&!high.signal.visible,'plinth blocks steep decline');
+  reset(0,11.2,6);tick(98);
+  assert.ok(post.mind.locked&&j.Pad.scale.z<1,'clear the lens at a steep pitch');
+  near(j.Pad.getWorldPosition(at).y,post.box.max.y,'stomp height');
+  tick(36);assert.equal(post.state,'fire');checkLine(post);
+  tick(90);near(j.Pad.scale.z,1,'lid restored after the shot');
 
   // Cover tests the entire profile. Walls can appear before lock, during
   // the hold, at ignition, inside the muzzle or mid-beam. A broken wall
@@ -141,6 +151,14 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
   sfx.play=name=>{if(name==='enemySentryFire')sounds++;};
   try{
     reset();tick(170);assert.equal(sounds,1);
+    // The centre can miss by a hand's breadth and the outer rim still
+    // touch. Neither an invisible charge nor a last-tick reacquisition.
+    const edge=wall(4);edge.min.x=.1;
+    reset();sounds=0;level.walls.push(edge);tick(145);level.walls.pop();
+    assert.ok(post.state==='track'&&!post.signal.visible&&!sounds);
+    reset();tick(85);assert.ok(post.signal.visible);
+    level.walls.push(edge);tick();level.walls.pop();tick(50);
+    assert.ok(!post.signal.visible&&!post.mind.locked&&!sounds);
     for(const z of [.4,4]){
       reset();sounds=0;level.walls.push(wall(z));tick(150);
       assert.equal(post.state,'track');level.walls.pop();
@@ -206,6 +224,33 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
       if(p.state==='dead'){death=n;break;}
     }
     assert.equal(death,action==='left'||action==='right'?0:135,'controller '+action);
+  }
+  // A cold start, a board and an already running approach to a sleeping
+  // lens all get a full warning, even when the post must turn around.
+  for(const e of [post,omni])for(const mode of ['run','ride','wake'])for(const dodge of [false,true]){
+    const mounted=mode==='ride',late=mode==='wake';
+    if(late)e.wake=GUN.inner+TUNING.walkSpeed*(GUN.laserCharge+4*dt);
+    const position=e.homePosition.clone().add(new T.Vector3(0,.1,GUN.beam+(late?GUN.inner:0)));
+    const heading=new T.Vector3(0,0,-1);
+    p.respawn(level,true,false,{position,heading});
+    if(mounted){p.resetPosition(level,p.pos,heading);p.invulnTimer=0;}
+    const input=makeInput({moveY:1});
+    let start,lock,fire,hit;
+    for(let n=1;n<=240&&p.pos.z>0;n++){
+      input.moveX=dodge&&lock&&(n-lock)*dt>=.2&&p.pos.x>position.x-2?-1:0;
+      step(input);
+      if(n===1)assert.equal(p.boardCombat,mounted);
+      if(e.state==='charge')start??=n;
+      if(e.mind.locked)lock??=n;
+      if(e.state==='fire')fire??=n;
+      if(p.state==='dead'){hit=n;break;}
+    }
+    assert.ok(start&&lock&&fire,'cold approach should draw a beam');
+    near((lock-start)*dt,GUN.lock,'closing track');
+    near((fire-start)*dt,GUN.laserCharge,'closing charge');
+    if(dodge)assert.ok(!hit&&p.pos.z<=0,'sidestep after lock');
+    else assert.equal(hit,fire+1,'first contact on ignition');
+    if(late)e.wake=undefined;
   }
   for(const n of [154,169,170]){
     reset();tick(120);level.playerPos.x=2;tick(n-120);

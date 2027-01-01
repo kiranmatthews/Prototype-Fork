@@ -70,7 +70,7 @@ function solve(a:T.Bone,b:T.Bone,end:T.Bone,goal:T.Vector3,length:number,pole:nu
 
 export function createEnemyVisual(kind:RigKind):EnemyVisual {
   if(kind==='carrier')return createCarrierVisual();
-  const {group,body,mesh,skeleton,joints:j,legs,rig,w,h,hipY,ankleY,boneLength,armLength}=createRig(kind);
+  const {group,body,mesh,skeleton,joints:j,contact,legs,rig,w,h,hipY,ankleY,boneLength,armLength}=createRig(kind);
   const guard=kind==='guard'?createGuard(group,j,armLength,solve):undefined;
   const shover=kind==='shover'?createShover(group,j,armLength,solve):undefined;
   const duelist=kind==='duelist'?createDuelist(group,j,armLength,solve):undefined;
@@ -197,6 +197,7 @@ export function createEnemyVisual(kind:RigKind):EnemyVisual {
     return true;
   }
   return {group,body,joints:j,skeleton,planted,reset,update,ready:Promise.resolve(),
+    overlapsBody:contact?hurt=>contact.overlaps(j.Root,hurt):undefined,
     getMuzzlePosition:at=>sample('Muzzle',at),
     getAttackPosition:(at,side='Right')=>sample(side+'Hand',at),
     dispose(){
