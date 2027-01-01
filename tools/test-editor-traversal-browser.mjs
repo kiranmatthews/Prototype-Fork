@@ -173,6 +173,11 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   const loop = await add('wallLoop',68,{width:5,radius:14,offset:-6});
   assert.equal(loop.fields.loopKind,'wall');
   assert.equal(loop.fields.loopRadius,14);
+  await change(loop.index,{outline:true});
+  const bakedLoop = await api('inspect',loop.index);
+  assert.ok(bakedLoop.fields.outline && bakedLoop.fields.loopRadius === undefined);
+  await api('undo');
+  assert.equal((await api('inspect',loop.index,true)).preset,'wallLoop');
   await button('Show loop settings').click();
   await choose('loop profile').selectOption('side');
   assert.equal((await api('context')).fields.yaw,-90);

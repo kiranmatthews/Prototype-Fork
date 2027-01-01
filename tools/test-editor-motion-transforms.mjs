@@ -943,6 +943,18 @@ try {
     assert.deepEqual(c.wallHeights,[2,6]);
     assert.ok(normalizeCustomLevelData(editor.data));
   });
+  check("loop conversions keep the visible track and release every automatic ride field", () => {
+    for (const type of ["loop","sideLoop","wallLoop"]) for (const outline of [true,false]) {
+      const editor = traversalEditor(type), before = clone(editor.data.components[0]);
+      editor.editSelection(outline ? {outline:true} : {solidCollision:false});
+      const c = editor.data.components[0];
+      for (const k of ["loopRadius","loopKind","loopOffset","loopSide"]) assert.equal(c[k],undefined,type+' '+k);
+      for (const k of ["p","vertices","indices","yaw"]) assert.deepEqual(c[k],before[k],type+' '+k);
+      assert.equal(!!c.outline,outline);
+      assert.equal(c.solid,outline);
+      assert.ok(normalizeCustomLevelData(editor.data));
+    }
+  });
   check("a switch deck can become scenery and regain its contact in one edit", () => {
     const editor = traversalEditor("switchPlatform");
     editor.editSelection({outline:false,solidCollision:false});

@@ -59,6 +59,12 @@ function setFloor(c: CustomComponent, mode: 'normal' | 'slow' | 'sticky' | 'ice'
   }
 }
 
+// A loop's analytical contact is always active. Preserve the authored
+// triangles when converting to an outline or scenery, releasing the ride.
+function clearLoopProfile(c: CustomComponent) {
+  delete c.loopRadius; delete c.loopOffset; delete c.loopSide; delete c.loopKind;
+}
+
 /** A material change and a collision edit must clear the same contact rules. */
 export function makeMeshScenery(c: CustomComponent) {
   c.solid = false;
@@ -67,7 +73,7 @@ export function makeMeshScenery(c: CustomComponent) {
   delete c.gravityTrack; delete c.skateCamera; delete c.outOfBounds; delete c.lethal;
   delete c.burns; delete c.to; delete c.exitYaw;
   if (c.materialStyle !== 'water' && c.materialStyle !== 'jungle-stream') delete c.swimDepth;
-  delete c.loopRadius; delete c.loopOffset; delete c.loopSide; delete c.loopKind;
+  clearLoopProfile(c);
 }
 
 function makeMeshSolid(c: CustomComponent) {
@@ -252,14 +258,14 @@ export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLe
   }
   const painted = data?.toonPark !== undefined && c.t === 'mesh' && c.paint !== undefined;
   const loop = c.loopRadius !== undefined;
-  if (c.t === 'mesh' && !c.tide && !c.breakable && !c.cue && !loop && !c.bridgeSpan) {
+  if (c.t === 'mesh' && !c.tide && !c.breakable && !c.cue && !c.bridgeSpan) {
     flags.solidCollision = { value: meshScenerySolid(c), set(on) {
       if (on) makeMeshSolid(c);
       else { c.scenerySolid = false; makeMeshScenery(c); }
     } };
-    if (!painted && !c.turning && !c.seen && !c.wreck && !c.materialStyle && c.solid !== false)
+    if (!painted && !c.turning && !c.seen && !c.wreck && c.solid !== false)
       flags.outline = { value: !!c.outline, set(on) {
-        if (on) { makeMeshSolid(c); c.outline = true; }
+        if (on) { makeMeshSolid(c); clearLoopProfile(c); c.outline = true; }
         else delete c.outline;
       } };
   }

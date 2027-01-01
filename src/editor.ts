@@ -9878,7 +9878,9 @@ export class Editor {
       this.propsEl.appendChild(note);
     } else if (c.t === "mesh") {
       if (this.data.toonPark) this.propsEl.appendChild(this.paintRow([c]));
-      if (!painted && !c.tide && !c.breakable && !c.cue && !c.outline && c.loopRadius === undefined)
+      if (c.loopRadius !== undefined && elements.flags.solidCollision)
+        help("An outline or scenery conversion keeps the mesh and removes the automatic loop ride. Undo restores the ride.");
+      if (!painted && !c.tide && !c.breakable && !c.cue)
         this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["lime-water", "Toxic green water"], ["crown-quartz", "Faceted quartz"]],
         () => c.materialStyle ?? "", value => {
           if (value === "unity-sand") { c.materialStyle = value; c.tex = "sand"; delete c.swimDepth; }

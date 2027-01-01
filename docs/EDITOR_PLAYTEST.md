@@ -500,7 +500,9 @@ to drag any of its six faces. The opposite face stays put. Double-click a
 doorway finish to change its width around the pad centre.
 An eligible solid mesh or crate can also start as an
 `outline`. Turning off `solidCollision` on a mesh removes its physical
-contact and outline.
+contact and outline. **Converting a loop into an outline or scenery
+keeps the triangles and removes its automatic ride profile.** Use Undo
+to restore the loop.
 
 A loose yellow switch controls all ungrouped outlines. To build two
 independent bridges, select each switch with its own pieces and use
