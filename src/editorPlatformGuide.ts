@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { kineticPose } from './kineticPlatforms';
-import { rebuildLoop, resizeWater, waterRectangle } from './editorElements';
+import { rebuildLoop, resizeSheet, sheetSize } from './editorElements';
 import { LADDER, RIGGING } from './ladder';
 import { LOOP_TURN, sampleLoop } from './loopRide';
 import { SHELL_BODY, SPINE_RAIL } from './enemies/grindosaurus';
@@ -91,6 +91,13 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
     path(t => local(0,(t-.5)*(c.len ?? 12)).setY(base.y - (c.amp ?? 1.2)*4*t*(1-t)));
   } else if (c.t === 'vertramp' && c.sideOn && c.axis === 'y' && c.amp) {
     for (const stop of stops(c.amp)) outline(stop, 2*(c.w ?? 3), c.len ?? 30);
+  } else if ((c.outOfBounds || c.t === 'returnportal' || c.t === 'bonusplatform') && c.to) {
+    const exit = new THREE.Vector3(...c.to);
+    line(base,exit);
+    const angle = THREE.MathUtils.degToRad(c.exitYaw ?? 0);
+    const end = local(0,-1.5,exit,angle);
+    line(exit,end);
+    for (const sign of [-1,1]) line(end,local(.45*sign,-.8,exit,angle));
   } else if (c.t === 'zone') {
     const dir = c.dir ?? 'E', alongX = dir === 'E' || dir === 'W';
     const v = alongX ? new THREE.Vector3(dir === 'E' ? 1 : -1,0,0) : new THREE.Vector3(0,0,dir === 'S' ? 1 : -1);
@@ -170,14 +177,22 @@ export function traversalHandles(c: CustomComponent) {
         rebuildLoop(target);
       } });
   }
-  const rectangle = waterRectangle(c);
+  const rectangle = sheetSize(c);
+  if (rectangle?.[1]) {
+    const dir = new THREE.Vector3(0,1,0);
+    handles.push({ pos: origin.clone().addScaledVector(dir, rectangle[1]*(c.s?.[1] ?? 1)), dir,
+      apply(orig: CustomComponent, target: CustomComponent, delta: number) {
+        resizeSheet(target, 1, rectangle[1]*(orig.s?.[1] ?? 1)+delta, rectangle[1]);
+      } });
+  }
   if (rectangle) for (const axis of [0,2] as const) for (const sign of [-1,1]) {
+    if (!rectangle[axis]) continue;
     const dir = axis === 0 ? local(sign,0,0) : local(0,0,sign);
     const size = rectangle[axis]*(c.s?.[axis] ?? 1);
-    handles.push({ pos: origin.clone().addScaledVector(dir,size/2), dir,
+    handles.push({ pos: origin.clone().addScaledVector(dir,size/2).addScaledVector(THREE.Object3D.DEFAULT_UP,rectangle[1]*(c.s?.[1] ?? 1)/2), dir,
       apply(orig: CustomComponent, target: CustomComponent, delta: number) {
         const start = rectangle[axis]*(orig.s?.[axis] ?? 1);
-        resizeWater(target, axis, start+delta, rectangle[axis]);
+        resizeSheet(target, axis, start+delta, rectangle[axis]);
         const shift = (target.s![axis]*rectangle[axis]-start)/2;
         target.p = [orig.p[0]+dir.x*shift,orig.p[1],orig.p[2]+dir.z*shift];
       } });

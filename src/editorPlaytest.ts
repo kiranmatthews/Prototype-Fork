@@ -107,7 +107,7 @@ export function platformAliases(c: CustomComponent): Record<string, string> {
     case 'vertramp': return { radius: 'wallRadius', shape: 'vkind', copingRails: 'rails', boardOnly: 'fatalOnFoot' };
     case 'mesh':
       if (c.loopRadius !== undefined) return { radius: 'loopRadius', width: 'loopWidth', offset: 'loopExitOffset', loopOffset: 'loopExitOffset', profile: 'loopKind' };
-      if (c.swimDepth !== undefined) return { depth: 'waterDepth', tideRise: 'tideRiseM', wake: 'wakeRangeM',
+      if (c.swimDepth !== undefined || c.materialStyle === 'water' || c.materialStyle === 'jungle-stream') return { depth: 'waterDepth', tideRise: 'tideRiseM', wake: 'wakeRangeM',
         low: 'lowHoldS', high: 'highHoldS', travel: editorField('rise / fall s'),
         flowX: editorField('flow x m/s'), flowZ: editorField('flow z m/s') };
       return { groundSpeedLimit: editorField('soft ground pace (m/s)'), pace: editorField('soft ground pace (m/s)') };
@@ -115,7 +115,7 @@ export function platformAliases(c: CustomComponent): Record<string, string> {
     case 'conveyor': return { travelAxis: 'axis', speed: 'speedM/s', crateChutes: 'chutes' };
     case 'mover': return { travelAxis: 'axis', pickupPanels: 'pickupLift', burning: 'lit', bounce: 'bounceM/s' };
     case 'slotstep': return { depth: 'depthOutOfTheWall' };
-    case 'wallpath': return { solidCollision: 'solid' };
+    case 'wallpath': return { solidCollision: 'solid', heightStart: 'startHeight', heightEnd: 'endHeight' };
     case 'spinbridge': return { openingTime: editorField('opening time (s)'), openDuration: editorField('open duration (s; 0 = latched)') };
     case 'trampoline': return { bounce: 'bounceM/s', heldJump: 'heldJump ×' };
     default: return {};
@@ -171,6 +171,8 @@ export function planPlatformEdit(c: CustomComponent, values: EditorValues, data?
     return { inputs };
   if (['surface','slippery','sticky'].filter(key => inputs.has(key)).length > 1)
     throw new Error('Choose one floor behavior');
+  if (inputs.get('lethal') === true && inputs.get('outOfBounds') === true)
+    throw new Error('Choose either lethal contact or a safe return');
   if (inputs.has('loopKind') && inputs.has('loopSide')) throw new Error('Choose one loop profile');
   if (inputs.get('autoSlide') === true && inputs.has('slide'))
     throw new Error('Choose automatic slide or a slide duration');
@@ -605,9 +607,9 @@ export class PlaytestTargets {
     mesh.position.fromArray(c.p);
     mesh.rotation.set(0,0,0);
     const preset = c.t !== 'platform' && elementType(c);
-    const shape = c.t === 'wallpath' ? 'wallpath' : preset || undefined;
+    const shape = preset || (c.t === 'wallpath' ? 'wallpath' : undefined);
     if (mesh.userData.previewShape !== shape) {
-      const geometry = shape === 'wallpath' ? buildBendyWallGeometry({ ...c, p: [0, 0, 0] }).geometry :
+      const geometry = c.t === 'wallpath' ? buildBendyWallGeometry({ ...c, p: [0, 0, 0] }).geometry :
         shape ? elementPreview(c) : new THREE.BoxGeometry();
       mesh.geometry.dispose();
       mesh.geometry = geometry;

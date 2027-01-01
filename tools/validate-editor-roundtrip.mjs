@@ -340,6 +340,9 @@ function contractValue(value, seen = new WeakSet()) {
   const out = {};
   for (const key of Object.keys(value).sort()) {
     if (OMIT_OBJECT_KEYS.has(key)) continue;
+    // Enemy rigs build a fresh Three.js skeleton on every load. Keep all
+    // bones, inverse bind matrices and poses, excluding its random handle.
+    if (key === "uuid" && value instanceof THREE.Skeleton) continue;
     out[key] = contractValue(value[key], seen);
   }
   seen.delete(value);

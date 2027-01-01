@@ -238,6 +238,86 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
   }
   console.log('PASS thick and thin crawl roofs, standing collision, safe button release and landing on top');
 
+  // A fall onto the authored sheet must resolve through the normal rider,
+  // including the distinction between burns, drowning and a safe return.
+  for (const type of ['deathFloor','deepWater','lava','returnFloor']) {
+    const hazard = place(type,0,0,0);
+    if (type === 'returnFloor') Object.assign(hazard,{to:[9,0,0],exitYaw:90});
+    const room = load({...base,spawn:[9,.05,0],components:[hazard,base.components[1],
+      {t:'platform',p:[9,-.5,0],s:[4,1,8]}]});
+    const original = player.die;
+    let cause;
+    try {
+      player.respawn(room,true,false,{position:new THREE.Vector3(0,2,0),heading:new THREE.Vector3(0,0,-1)});
+      player.die = function(kind = 'contact', ...args) {
+        cause ??= kind;
+        return original.call(this,kind,...args);
+      };
+      const deaths = player.totalDeaths;
+      for (let i=0; i<120 && !cause && player.pos.x<8; i++) step(room);
+      if (type === 'returnFloor') {
+        assert.equal(cause,undefined);
+        assert.equal(player.totalDeaths,deaths);
+        assert.ok(Math.abs(player.pos.x-9)<.1 && player.axisF.x>.99,'named recovery position and heading');
+      } else {
+        assert.equal(cause,type === 'deepWater' ? 'water' : 'contact',type);
+        if (type !== 'deathFloor') {
+          assert.equal(room.lethalWaterSurfaceAt(0,0),0);
+          assert.equal(room.lethalWaterBurns,type === 'lava');
+          assert.equal(room.lethalWaterSurfaceAt(7,0),null);
+        }
+      }
+    } finally { player.die = original; room.dispose(); }
+  }
+  console.log('PASS deadly ground, lava, drowning and return to the chosen safe landing');
+
+  const pane = {...place('glass',0,0,0),yaw:45};
+  const sign = place('breakableSign',0,0,-5);
+  const panels = load(fixture(pane,sign)), freshPanels = load(fixture(shifted,pane,sign));
+  try {
+    const scene = panels.breakableScenery;
+    const v = (x,z) => new THREE.Vector3(x,1,z);
+    const touch = (from,to) => scene.touch(new THREE.Box3().setFromCenterAndSize(to,v(.25,.25)),from,to);
+    touch(v(1.8,4),v(1.8,.75));
+    assert.equal(scene.brokenCount,0,'an empty corner of a rotated pane must stay clear');
+    touch(v(1.8,.75),v(1.8,-4));
+    assert.equal(scene.brokenCount,1);
+    assert.ok(scene.fragmentCount>0);
+    touch(v(0,-8),v(0,-4));
+    assert.equal(scene.brokenCount,2,'the sign also breaks from behind');
+    freshPanels.inheritPlaytestProgress(panels);
+    assert.equal(freshPanels.breakableScenery.brokenCount,2);
+    for (const item of freshPanels.breakableScenery.objects)
+      assert.ok(item.members.every(m => !m.mesh.visible));
+    freshPanels.breakableScenery.reset(true);
+    assert.equal(freshPanels.breakableScenery.brokenCount,0);
+    player.respawn(freshPanels,true,false,{position:new THREE.Vector3(0,.05,4),heading:new THREE.Vector3(0,0,-1)});
+    for(let i=0; i<200 && player.pos.z>-7; i++) step(freshPanels,{moveY:1});
+    assert.ok(player.pos.z<-5 && freshPanels.breakableScenery.brokenCount===2,'run straight through both obstacles');
+    console.log('PASS swept glass and sign contacts, rotated near-miss, reindexing and fresh start');
+  } finally { panels.dispose(); freshPanels.dispose(); }
+
+  const slope = place('slopedWall',0,0,5);
+  slope.wallHeights = [0,4];
+  const wedge = load(fixture(slope));
+  try {
+    const box = wedge.walls.find(b => wedge.wallSupport(b)?.t === 'wallpath');
+    const path = wedge.wallPathForBox(box);
+    const ray = new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
+    for (let i=1;i<20;i++) {
+      const sample = wedge.wallPathSample(path,path.length*i/20);
+      ray.ray.origin.set(sample.x,7,sample.z);
+      const hit = ray.intersectObjects(wedge.groundMeshes,false)[0];
+      assert.ok(Math.abs(hit.point.y-4*i/20)<.002 && Math.abs(hit.point.y-sample.height)<.002,'native cap follows the visible taper');
+    }
+    for (const sign of [-1,1]) {
+      player.respawn(wedge,true,false,{position:new THREE.Vector3(sign*3,.03,-3),heading:new THREE.Vector3(0,0,-1)});
+      for(let i=0;i<45;i++) step(wedge,{moveX:-sign});
+      assert.ok(player.pos.x*sign>=1+player.hitboxHalf.x-.03 && player.pos.x*sign<2,'both sides of the wedge block');
+    }
+    console.log('PASS triangular wall ramp, tapered walkable cap and both side contacts');
+  } finally { wedge.dispose(); }
+
   const pool = load({...base,spawn:[0,.5,0],components:[place('water',0,0,0),base.components[1]]});
   try {
     player.respawn(pool,true);

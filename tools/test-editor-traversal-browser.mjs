@@ -150,6 +150,28 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.equal(barrier.fields.height,7);
   console.log('PASS travel, profile rebuilding, validation, moving pipes, grind tuning and water');
 
+  const wedge = await add('slopedWall',280,{startHeight:0,endHeight:5,length:13,thickness:2.5});
+  assert.equal(wedge.fields.slopedTop,true);
+  await setNumber('endHeight',6);
+  assert.equal((await api('context')).fields.endHeight,6);
+  const glass = await add('glass',300,{height:4.5,width:9,yaw:45});
+  await choose('shatters as').selectOption('sign');
+  await frame();
+  assert.equal((await api('context')).preset,'breakableSign');
+  const red = await add('deathFloor',320);
+  const safe = await change(red.index,{fixedReturn:true,outOfBounds:true,returnX:2,returnY:0,returnZ:4,returnYaw:90});
+  assert.equal(safe.preset,'returnFloor');
+  await assert.rejects(change(red.index,{lethal:true,outOfBounds:true}));
+  const lava = await add('lava',340,{width:8,length:5});
+  assert.equal(lava.fields.width,8);
+  const lake = await add('deepWater',360);
+  assert.equal(lake.fields.waterUse,'deadly');
+  await choose('water contact').selectOption('swim');
+  await frame();
+  assert.equal((await api('context')).fields.waterDepth,4);
+  await change(lake.index,{waterUse:'deadly'});
+  console.log('PASS sloping wall and breakable controls, return destination and deadly water');
+
   await api('inspect',0,true);
   await choose('floor type').selectOption('sticky');
   await frame();
@@ -192,6 +214,11 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.equal(components[gem.index].gemColour,'green');
   assert.equal(components[enemy.index].carry,'multihit');
   assert.equal(components[spine.index].coverage,.5);
+  assert.deepEqual(components[wedge.index].wallHeights,[0,6]);
+  assert.deepEqual(components[red.index].to,[2,0,4]);
+  assert.equal(components[glass.index].breakable,'sign');
+  assert.equal(components[lake.index].lethal,true);
+  assert.equal(components[lava.index].burns,true);
   assert.equal(JSON.parse(buffer.toString()).wallPlants,false);
   assert.deepEqual(components[span.index].bridgeSpan.map(p=>p[0]),[181,199]);
   await panel.locator('input[type=file][accept=".json,application/json"]').setInputFiles({
@@ -213,6 +240,10 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.equal((await api('inspect',span.index)).fields.suspended,true);
   assert.equal((await api('inspect',gem.index)).fields.gemColour,'green');
   assert.equal((await api('inspect',enemy.index)).fields.foe,'carrier');
+  assert.equal((await api('inspect',wedge.index)).fields.endHeight,6);
+  assert.equal((await api('inspect',glass.index)).fields.breakable,'sign');
+  assert.equal((await api('inspect',red.index)).fields.returnYaw,90);
+  assert.equal((await api('inspect',lake.index)).fields.waterUse,'deadly');
   assert.deepEqual(await ground(),[true,1.8]);
   const counts = await page.evaluate(()=>{
     const l=__game.getLevel();

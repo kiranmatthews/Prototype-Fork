@@ -7,7 +7,7 @@ import {
 import { editorField, editorNumber, liveCrateKind, pieceLabel, planPlatformEdit, platformAliases, PlaytestTargets, type EditorTarget, type EditorValues,
   type EditorSnapshot, type EditorView, type Placement, type PointerSample } from "./editorPlaytest";
 import { elementControls, type ElementFlag, type ElementChoice } from "./editorElementControls";
-import { elementPresets, elementType, isElementPreset, makeEnemy, rebuildLoop, loopYaw, resizeWater, waterRectangle, deckPins, selfPinned, type ElementPreset } from "./editorElements";
+import { elementPresets, elementType, isElementPreset, makeEnemy, rebuildLoop, loopYaw, resizeSheet, sheetSize, deckPins, selfPinned, type ElementPreset } from "./editorElements";
 import { PlacementControls } from "./editorPlacement";
 import type { Player } from "./player";
 import {meshScenerySolid,decorScenerySolid} from './worldSurfaceBinding';
@@ -770,6 +770,13 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         make: (at) => makePlatform("wall", at.toArray()),
       },
       {
+        label: "sloped wall", ...elementItem("slopedWall", "wedge triangle angled height taper"),
+        icon: x => {
+          x.fillStyle = "#99846b"; x.beginPath(); x.moveTo(1,15); x.lineTo(17,2); x.lineTo(17,15); x.fill();
+          x.strokeStyle = "#f9e6bf"; x.beginPath(); x.moveTo(1,15); x.lineTo(17,2); x.stroke();
+        },
+      },
+      {
         label: "bendy wall",
         preview: "wallpath",
         keywords: "curved spline wall path",
@@ -835,6 +842,30 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.stroke();
         },
         make: at => makePlatform("crumble", [at.x, at.y + 1, at.z]),
+      },
+      {
+        label: "safe return floor", ...elementItem("returnFloor", "out of bounds reset recovery"),
+        icon: x => { box(x,"#7155b8","#b8a6ff"); glyph(x,"↩","#ffffff"); },
+      },
+      {
+        label: "lethal floor", ...elementItem("deathFloor", "danger death kill touch"),
+        icon: x => { box(x,"#ce365a","#861635"); glyph(x,"×","#ffffff"); },
+      },
+      {
+        label: "deadly water", ...elementItem("deepWater", "death lethal drown deep pool"),
+        icon: x => { box(x,"#245080","#5286cd"); glyph(x,"×","#ffffff"); },
+      },
+      {
+        label: "lava pool", ...elementItem("lava", "death lethal burn hot molten"),
+        icon: x => { box(x,"#dd3614","#ff8224"); glyph(x,"≈","#ffeea0"); },
+      },
+      {
+        label: "breakable glass", ...elementItem("glass", "shatter smash pane window"),
+        icon: x => { box(x,"#54acc9","#a6e4f7"); glyph(x,"ϟ","#ffffff"); },
+      },
+      {
+        label: "breakable sign", ...elementItem("breakableSign", "shatter smash boards"),
+        icon: x => { box(x,"#cc8941","#ffcc7a"); glyph(x,"ϟ","#fff3cc"); },
       },
       {
         label: "death pit",
@@ -4761,6 +4792,11 @@ export class Editor {
         if (c.w != null) c.w = Math.max(0.1, c.w * normalMean);
         if (!c.pts && c.len != null) c.len = Math.max(1, c.len * sLocZ);
         if (c.rise != null) c.rise = Math.max(0.2, c.rise * sy);
+        if (c.wallHeights) {
+          const scale = Math.max(sy, .2 / Math.max(...c.wallHeights));
+          c.wallHeights = [c.wallHeights[0] * scale, c.wallHeights[1] * scale];
+          c.rise = Math.max(...c.wallHeights);
+        }
         if (c.collisionHeight != null)
           c.collisionHeight = Math.max(0.2, c.collisionHeight * sy);
         break;
@@ -5651,7 +5687,7 @@ export class Editor {
         const pos = this.nodeWorldPosition(c, pt);
         pos.y = isPath
           ? c.t === "coastwall" ? c.p[1] + (c.rise ?? 12)
-            : pos.y + (c.t === "wallpath" ? c.rise ?? 5 : 0.1)
+            : pos.y + (c.t === "wallpath" ? c.wallHeights?.[i] ?? c.rise ?? 5 : 0.1)
           : y;
         return { pos, dir: new THREE.Vector3(0, 1, 0), vtx: i };
       }));
@@ -6098,7 +6134,7 @@ export class Editor {
     }
     const hit = this.pick(e as PointerEvent);
     const c = this.data.components[hit];
-    if (hit >= 0 && (RESIZABLE.has(c.t) || c.loopRadius !== undefined || waterRectangle(c))) {
+    if (hit >= 0 && (RESIZABLE.has(c.t) || c.loopRadius !== undefined || sheetSize(c))) {
       this.select(hit);
       this.setResize(hit);
       if (!this.resizeHintShown) {
@@ -9146,16 +9182,19 @@ export class Editor {
           "The exit is offset across the track. A speed pad can launch the board into the loop.");
         num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), c.loopSide ? 180 : 15);
       }
-      if (c.swimDepth !== undefined) {
-        const rectangle = waterRectangle(c);
-        if (rectangle) {
-          settings("Water");
-          for (const [axis, label] of [[0, "width"], [2, "length"]] as const)
-            num(label, () => rectangle[axis] * (c.s?.[axis] ?? 1), value => resizeWater(c, axis, value, rectangle[axis]));
-          help("Width and length are in metres. The swimming volume extends down from the waterline.");
-          num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
-        }
+      const rectangle = sheetSize(c);
+      if (rectangle) {
+        const panel = !!c.breakable;
+        settings(panel ? "Breakable obstacle" : c.burns ? "Lava" : c.solid === false ? "Water" : "Landing");
+        const other = panel ? 1 : 2;
+        num("width", () => rectangle[0] * (c.s?.[0] ?? 1), v => resizeSheet(c, 0, v, rectangle[0]));
+        num(panel ? "height" : "length", () => rectangle[other] * (c.s?.[other] ?? 1),
+          v => resizeSheet(c, other, v, rectangle[other]));
+        num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
+        const key = elementType(c);
+        if (key) help(elementPresets[key].hint);
       }
+      choiceRow("breakable", "shatters as", { glass: "Glass", sign: "Wooden sign" });
     }
     if (elements.choices.surface) {
       choiceRow("surface", "floor type", { normal: "Normal", sticky: "Sticky goo", slow: "Slow ground", ice: "Ice" });
@@ -9186,36 +9225,17 @@ export class Editor {
     if (c.crawlUnder) help("The underside blocks anyone too tall to pass. Leave 1.7 m below for crawling, 1.9 m for sliding. Keep yaw in 90° steps.");
     switchRow("gravityTrack", "retain gravity speed");
     switchRow("skateCamera", "skate surface camera");
-    if ((c.t === "mesh" || c.t === "vertramp") && c.solid !== false) {
-      if (c.t === "mesh" && !c.copies) {
-        boolRow("lethal surface", () => c.lethal === true, value => {
-          if (value) { c.lethal = true; delete c.outOfBounds; delete c.to; delete c.exitYaw; }
-          else delete c.lethal;
-          this.renderProps();
-        });
-        boolRow("return to safe ground", () => c.outOfBounds === true, value => {
-          if (value) { c.outOfBounds = true; delete c.lethal; }
-          else { delete c.outOfBounds; delete c.to; delete c.exitYaw; }
-          this.renderProps();
-        });
-        if (c.outOfBounds) {
-          boolRow("choose the return spot", () => c.to !== undefined, value => {
-            if (value) c.to = [...c.p]; else { delete c.to; delete c.exitYaw; }
-            this.renderProps();
-          });
-          if (c.to) {
-            for (const [axis, name] of ["x", "y", "z"].entries())
-              num(`return ${name}`, () => c.to![axis], value => { c.to = c.to!.map((v, i) => i === axis ? value : v) as [number, number, number]; }, 0.5);
-            num("return yaw °", () => c.exitYaw ?? 0, value => (c.exitYaw = value), 15);
-          }
-        }
-      }
+    switchRow("lethal", "lethal surface");
+    switchRow("outOfBounds", "return to safe ground");
+    switchRow("fixedReturn", "choose the return spot");
+    if (c.outOfBounds && c.to) {
+      for (const [axis, name] of ["x", "y", "z"].entries())
+        num(`return ${name}`, () => c.to![axis], value => { c.to![axis] = value; }, 0.5);
+      num("return yaw °", () => c.exitYaw ?? 0, value => (c.exitYaw = value), 15);
     }
     if(c.t==='mesh'&&c.solid===false&&['water','jungle-stream'].includes(c.materialStyle??'')){
+      choiceRow("waterUse", "water contact", { swim: "Swim", deadly: "Deadly", scenery: "Scenery only" });
       choiceRow("waterMotion", "water cycle", { still: "Still", low: "Tide · low", crest: "Tide · high", drain: "Tide · draining" });
-      if (!c.tide) boolRow('swimmable water',()=>c.swimDepth!==undefined,value=>{
-        if(value){c.swimDepth=4;delete c.lethal;delete c.burns;}else delete c.swimDepth;this.renderProps();
-      });
       if(c.swimDepth!==undefined)num('water depth',()=>c.swimDepth!,value=>{c.swimDepth=Math.min(100,Math.max(2,value));},.25);
       const t = c.tide;
       if (t) {
@@ -9326,7 +9346,7 @@ export class Editor {
             for (const vi of picked) setWorldAxis(vi, "z", v);
           },
         );
-        if (c.t !== "woodpath" && c.t !== "terrain" && c.t !== "worldmap")
+        if (c.t !== "woodpath" && c.t !== "terrain" && c.t !== "worldmap" && !c.wallHeights)
           num(
             `${tag} · radius`,
             () => points()[picked[0]][2] ?? 0,
@@ -9371,7 +9391,7 @@ export class Editor {
             : "double-click, then grab a node (shift adds · drag empty space = box-select nodes): edit its position + corner radius here";
         this.propsEl.appendChild(tip);
       }
-      if (c.t === "worldmap") return; // destinations have a fixed campaign order
+      if (c.t === "worldmap" || c.wallHeights) return; // fixed campaign order or two endpoints
       const insert = document.createElement("button");
       insert.className = "ed-btn";
       insert.textContent = "+ insert node";
@@ -9482,7 +9502,7 @@ export class Editor {
         clearLoop();
       };
       if (this.data.toonPark) this.propsEl.appendChild(this.paintRow([c]));
-      if (!painted && !c.tide) this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["lime-water", "Toxic green water"], ["crown-quartz", "Faceted quartz"]],
+      if (!painted && !c.tide && !c.breakable) this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["lime-water", "Toxic green water"], ["crown-quartz", "Faceted quartz"]],
         () => c.materialStyle ?? "", value => {
           if (value === "unity-sand") { c.materialStyle = value; c.tex = "sand"; delete c.swimDepth; }
           else if (value === "crown-quartz") {c.materialStyle=value;c.tex="solid";delete c.swimDepth;}
@@ -9493,7 +9513,7 @@ export class Editor {
           }
           else {delete c.materialStyle;delete c.swimDepth;}
         }, "Surface texture"));
-      if (!c.tide) boolRow("solid collision", () => meshScenerySolid(c), value => {
+      if (!c.tide && !c.breakable) boolRow("solid collision", () => meshScenerySolid(c), value => {
         c.scenerySolid=value;
         if (value) { c.solid = true; delete c.burns; delete c.swimDepth; if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
         else makeScenery();
@@ -9504,7 +9524,7 @@ export class Editor {
           if (value) c.solidSides = true; else delete c.solidSides;
         });
       }
-      if (!painted) boolRow("starts as !-switch outline", () => c.outline === true, value => {
+      if (!painted && !c.tide && !c.breakable) boolRow("starts as !-switch outline", () => c.outline === true, value => {
         c.outline = value;
         if (value) { c.solid = true; delete c.burns; delete c.swimDepth; clearLoop(); if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
         this.renderProps();
@@ -9533,7 +9553,7 @@ export class Editor {
         // (what gives way or moves is one thing in each place: its parts and rails would have to be taken apart together)
         this.propsEl.append(where, ...(c.wreck ? [] : [apart]));
       }
-      if (c.loopRadius === undefined && !waterRectangle(c)) {
+      if (c.loopRadius === undefined && !sheetSize(c)) {
         for (const [axis, label] of [[0, "scale x"], [1, "scale y"], [2, "scale z"]] as const)
           num(label, () => c.s?.[axis] ?? 1, value => {
             const scale: [number, number, number] = [...(c.s ?? [1, 1, 1])];
@@ -9543,7 +9563,7 @@ export class Editor {
       }
       if (!painted) boolRow("beach sand friction", () => c.beachSand === true, value => { c.beachSand = value; });
       if (!painted) boolRow("double-sided surface", () => c.doubleSided ?? (String(c.materialStyle) === "jungle-stream" || c.materialStyle === "water"), value => { c.doubleSided = value; });
-      if (!c.tide) boolRow("invisible in play", () => c.invisible === true, value => { c.invisible = value; });
+      if (!c.tide && !c.breakable) boolRow("invisible in play", () => c.invisible === true, value => { c.invisible = value; });
       if (!painted) colorRow();
       if (count > 0 && c.loopRadius === undefined && !c.tide) {
         this.meshVertexIndex = Math.min(count - 1, Math.max(0, this.meshVertexIndex || 0));
@@ -9595,13 +9615,29 @@ export class Editor {
       num("thickness", () => c.w ?? 1.2, (v) => (c.w = Math.max(0.1, v)), 0.1);
       if (!c.pts)
         num("length", () => c.len ?? 30, (v) => (c.len = Math.max(1, v)), 1);
-      num("height", () => c.rise ?? 5, (v) => (c.rise = Math.max(0.2, v)), 0.25);
-      num(
-        "collision height",
-        () => c.collisionHeight ?? c.rise ?? 5,
-        (v) => (c.collisionHeight = Math.max(0.2, v)),
-        0.25,
-      );
+      switchRow("slopedTop", "independent end heights");
+      if (c.wallHeights && c.pts) {
+        for (const [i, label] of ["start height", "end height"].entries()) {
+          num(label, () => c.wallHeights![i], v => {
+            c.wallHeights![i] = Math.max(0, v);
+            c.rise = Math.max(...c.wallHeights!);
+          }, .25);
+        }
+        const [a, b] = c.pts;
+        const length = () => Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const angle = () => Math.atan2(a[0] - b[0], a[1] - b[1]);
+        const align = (distance: number, yaw: number) => {
+          b[0] = a[0] - distance * Math.sin(yaw);
+          b[1] = a[1] - distance * Math.cos(yaw);
+        };
+        num("length", length, v => align(Math.max(.1, v), angle()), .25);
+        num("yaw °", () => THREE.MathUtils.radToDeg(angle()), v => align(length(), THREE.MathUtils.degToRad(v)), 15);
+        help("The cap and side collision follow both heights. Set one height to zero for a wedge. Turn off independent heights to add corners.");
+      } else {
+        num("height", () => c.rise ?? 5, (v) => (c.rise = Math.max(0.2, v)), 0.25);
+        num("collision height", () => c.collisionHeight ?? c.rise ?? 5,
+          v => c.collisionHeight = Math.max(0.2, v), 0.25);
+      }
       togglePlatform("solid", "solid collision");
       boolRow("contain player", () => c.containment === true, (value) => {
         if (value) c.containment = true;
@@ -9623,11 +9659,11 @@ export class Editor {
         });
         this.propsEl.appendChild(button);
       };
-      toggle(
+      if (!c.wallHeights) toggle(
         () => `bends: ${c.curve === "spline" ? "smooth spline" : "filleted corners"}`,
         () => (c.curve = c.curve === "spline" ? "corner" : "spline"),
       );
-      toggle(
+      if (!c.wallHeights) toggle(
         () => `path: ${c.closed ? "closed loop" : "open"}`,
         () => {
           const path = c.pts;
@@ -9661,7 +9697,7 @@ export class Editor {
         }
         return c.pts;
       };
-      pathAction("+ add end knot", () => {
+      if (!c.wallHeights) pathAction("+ add end knot", () => {
         const path = points();
         const last = path[path.length - 1];
         const before = path[path.length - 2] ?? [last[0], last[1] + 8];
@@ -9672,23 +9708,23 @@ export class Editor {
           (last[3] ?? 0) + ((last[3] ?? 0) - (before[3] ?? 0)),
         ]);
       });
-      pathAction("− remove end knot", () => {
+      if (!c.wallHeights) pathAction("− remove end knot", () => {
         const path = points();
         if (path.length > (c.closed ? 3 : 2)) path.pop();
       });
-      pathAction("reverse route", () => points().reverse());
-      pathAction("preset: straight", () => {
+      pathAction("reverse route", () => { points().reverse(); c.wallHeights?.reverse(); });
+      if (!c.wallHeights) pathAction("preset: straight", () => {
         c.pts = [[0, 10], [0, -10]];
         delete c.yaw;
         c.closed = false;
       });
-      pathAction("preset: curved", () => {
+      if (!c.wallHeights) pathAction("preset: curved", () => {
         c.pts = [[0, 10], [4, 4], [-3, -3], [0, -10]];
         delete c.yaw;
         c.curve = "spline";
         c.closed = false;
       });
-      pathAction("preset: enclosure", () => {
+      if (!c.wallHeights) pathAction("preset: enclosure", () => {
         c.pts = [[-8, -6, 2], [8, -6, 2], [8, 6, 2], [-8, 6, 2]];
         delete c.yaw;
         c.curve = "corner";

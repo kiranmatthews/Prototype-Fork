@@ -49,22 +49,26 @@ export function setLoopProfile(c: CustomComponent, profile: LoopProfile): void {
   rebuildLoop(c);
 }
 
-// Recognize a centred, flat rectangle by its actual vertices. An irregular
-// shoreline keeps the general mesh tools, including non-uniform scaling.
-export function waterRectangle(c: CustomComponent) {
+// Keep metre dimensions for rectangular pools, landing zones and shatter
+// panels. Irregular coastlines and compound meshes keep the vertex tools.
+export function sheetSize(c: CustomComponent) {
   const v = c.vertices;
-  if (c.swimDepth === undefined || v?.length !== 12 || c.copies || c.tide?.channels) return;
-  const x = Math.abs(v[0]), z = Math.abs(v[2]);
-  if (!x || !z) return;
+  if (c.t !== 'mesh' || v?.length !== 12 || c.copies || c.tide?.channels || c.paint ||
+      !(c.breakable || c.burns || c.lethal || c.outOfBounds ||
+        c.materialStyle === 'water' || c.materialStyle === 'jungle-stream')) return;
+  const panel = !!c.breakable;
+  const x = Math.abs(v[0]), z = panel ? 0 : Math.abs(v[2]);
+  const y = panel ? Math.max(v[1],v[4],v[7],v[10]) : 0;
+  if (!x || (panel ? y <= 0 : !z)) return;
   const corners = new Set<number>();
   for (let i = 0; i < v.length; i += 3) {
-    if (Math.abs(v[i]) !== x || v[i + 1] !== 0 || Math.abs(v[i + 2]) !== z) return;
-    corners.add((v[i] > 0 ? 2 : 0) + (v[i + 2] > 0 ? 1 : 0));
+    if (Math.abs(v[i]) !== x || Math.abs(v[i+2]) !== z || (v[i+1] !== 0 && v[i+1] !== y)) return;
+    corners.add((v[i] > 0 ? 2 : 0) + (v[i+(panel ? 1 : 2)] > 0 ? 1 : 0));
   }
-  return corners.size === 4 ? [2*x, 0, 2*z] as const : undefined;
+  return corners.size === 4 ? [2*x, y, 2*z] as const : undefined;
 }
 
-export function resizeWater(c: CustomComponent, axis: 0 | 2, dimension: number, unit: number): void {
+export function resizeSheet(c: CustomComponent, axis: 0 | 1 | 2, dimension: number, unit: number): void {
   c.s ??= [1, 1, 1];
   c.s[axis] = Math.max(.001, Math.max(.5, dimension) / unit);
 }
@@ -115,9 +119,14 @@ export function poolCycle(id: number): NonNullable<CustomComponent['tide']> {
   return { id, rise: 2, low: 3, travel: 2, high: 3, current: [1,0], wake: 18 };
 }
 
-const pool: Shape = {
-  t: 'mesh', solid: false, materialStyle: 'water', swimDepth: 4, doubleSided: true, color: '#58b9df',
+const sheet: Shape = {
+  t: 'mesh', doubleSided: true,
   vertices: [-6,0,6, 6,0,6, -6,0,-6, 6,0,-6], indices: [0,1,2, 1,3,2], uvs: [0,0, 1,0, 0,1, 1,1],
+};
+const water: Shape = { ...sheet, solid: false, materialStyle: 'water', color: '#58b9df' };
+const pool: Shape = { ...water, swimDepth: 4 };
+const panel: Shape = {
+  ...sheet, solid: false, vertices: [-3,0,0, 3,0,0, -3,3,0, 3,3,0],
 };
 
 export const elementPresets = {
@@ -153,6 +162,9 @@ export const elementPresets = {
   coastwall: preset('Walls', 'Continuous safety wall', 0,
     'XYZ marks the first foot. Double-click in a work view to bend the invisible boundary along the edge of the course.',
     { t: 'coastwall', pts: [[0,0],[0,-12]], w: .5, rise: 12 }),
+  slopedWall: preset('Walls', 'Sloped wall', 0,
+    'XYZ marks the first foot. Change the height at each end. Set one end to zero for a triangular wall.',
+    { t: 'wallpath', pts: [[0,0],[0,-10]], w: 2, rise: 4, wallHeights: [.5,4], walkableTop: true }),
   water: preset(surface, 'Swimmable water', 0,
     'XYZ marks the waterline. Place over open space and set the swimming depth. Add banks for the way out.', pool),
   tidalPool: preset(surface, 'Tidal pool', 0,
@@ -202,6 +214,24 @@ export const elementPresets = {
   bolt: preset(danger, 'Lightning strike', 0,
     'XYZ marks the impact. The runner entering the trigger zone starts the strike. Tune the warning ring, light and timing.',
     p => ({ t: 'bolt', cue: { by: 'runner', zone: [p[0],p[1]+10,p[2],40,40,1] }, bolt: { mark: 2.5 } })),
+  deepWater: preset(danger, 'Deadly water', 0,
+    'XYZ marks the waterline. Falling in costs a life. Choose Swim to turn this into a pool.',
+    { ...water, lethal: true, color: '#245080' }),
+  lava: preset(danger, 'Lava pool', 0,
+    'XYZ marks the surface. Place over open space. Falling through the surface burns the player.',
+    { ...sheet, solid: false, lethal: true, burns: true, tex: 'solid', color: '#ff6621', emissive: '#d83100' }),
+  deathFloor: preset(danger, 'Lethal floor', 0,
+    'XYZ marks the landing. Touching the surface costs a life. Place slightly above any other ground.',
+    { ...sheet, solid: true, lethal: true, color: '#ce365a', edgeGrinding: false }),
+  returnFloor: preset(danger, 'Safe return floor', 0,
+    'XYZ marks the landing. Breaks the combo and returns the player to safety without a death. Optionally choose a destination.',
+    { ...sheet, solid: true, outOfBounds: true, color: '#7155b8', edgeGrinding: false }),
+  glass: preset(danger, 'Breakable glass', 0,
+    'XYZ marks the base. Run through the pane from either side to shatter it.',
+    { ...panel, breakable: 'glass', color: '#71d6f5', opacity: .55 }),
+  breakableSign: preset(danger, 'Breakable sign', 0,
+    'XYZ marks the base. The boards splinter on contact without stopping the player.',
+    { ...panel, breakable: 'sign', tex: 'plank', color: '#ffc46f' }),
   pit: preset(danger, 'Death pit', 0, 'XYZ marks the lethal pool. Leave the floor open above it.', { t: 'pit', s: [6,1,6] }),
   crusher: preset(danger, 'Crusher', 0, 'XYZ marks the floor under the press. Cycle and phase are in seconds.', { t: 'crusher', s: [4,3,3], cycle: 3.2, phase: 0 }),
   stone: preset(danger, 'Rolling boulder', 0, 'XYZ marks the patrol centre on the floor. Range is the distance to either end.', { t: 'stone', range: 20, speed: 6, radius: .9 }),
@@ -247,6 +277,8 @@ export const elementAliases = {
   verticalLoop: 'loop', halfPipe: 'halfpipe', quarterPipe: 'quarterpipe',
   movingRope: 'ferryRope', rotatingRail: 'turningRail', sideOnZone: 'sideZone',
   bonusPlatform: 'bonusplatform', colouredGem: 'colouredgem', coloredGem: 'colouredgem',
+  lethalWater: 'deepWater', lavaPool: 'lava', lethalFloor: 'deathFloor', safeReturn: 'returnFloor',
+  breakableGlass: 'glass', wedgeWall: 'slopedWall',
   safetyWall: 'coastwall', lightning: 'bolt', thorns: 'thorn',
 } as const satisfies Record<string, ElementPreset>;
 
@@ -258,6 +290,13 @@ export function elementKey(value: unknown): ElementPreset | undefined {
 
 export function elementType(c: CustomComponent): ElementPreset | undefined {
   if (c.t === 'metal') return 'metalBlock';
+  if (c.t === 'wallpath' && c.wallHeights) return 'slopedWall';
+  if (c.t === 'mesh') {
+    if (c.breakable) return c.breakable === 'glass' ? 'glass' : 'breakableSign';
+    if (c.burns) return 'lava';
+    if (c.lethal) return c.solid === false ? 'deepWater' : 'deathFloor';
+    if (c.outOfBounds) return 'returnFloor';
+  }
   if (c.t === 'platform' || c.t === 'mesh') {
     if (c.bridgeSpan) return 'suspensionBridge';
     if (c.loopRadius !== undefined) return c.loopSide ? 'sideLoop' : c.loopKind === 'wall' ? 'wallLoop' : 'loop';

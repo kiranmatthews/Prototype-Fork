@@ -7121,6 +7121,16 @@ export class Level {
     match(roots(previous.ropeSwings.map(r => r.pivot)), roots(this.ropeSwings.map(r => r.pivot)));
     match(roots(previous.pendulums.map(r => r.pivot)), roots(this.pendulums.map(r => r.pivot)));
     match(roots(previous.loopMeshes), roots(this.loopMeshes));
+    if (previous.breakableScenery.brokenCount) {
+      const old = previous.breakableScenery.objects, current = this.breakableScenery.objects;
+      match(old.flatMap(o => o.members), current.flatMap(o => o.members));
+      const broken = new Set(old.filter(o => o.broken).flatMap(o => o.members.map(m => decks.get(m.mesh))));
+      for (const object of current) {
+        if (!object.members.every(m => broken.has(m.mesh))) continue;
+        object.broken = true;
+        for (const member of object.members) member.mesh.visible = false;
+      }
+    }
     const pipes = match(roots(previous.halfpipes.map(p => p.object)), roots(this.halfpipes.map(p => p.object)));
     this.halfpipes.forEach((pipe, i) => {
       const old = previous.halfpipes[pipes[i]];

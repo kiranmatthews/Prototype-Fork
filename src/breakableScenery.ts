@@ -13,17 +13,37 @@ type Batch = { mesh: THREE.Mesh; shards: Shard[]; age: number; opacity: number }
 
 // Swept AABB against a static box. Testing the segment, rather than its enclosing
 // box, prevents diagonal near-misses from breaking a neighbouring sign.
-function sweptContact(body: THREE.Box3, from: THREE.Vector3, to: THREE.Vector3, target: THREE.Box3): boolean {
+function sweptContact(body: THREE.Box3, from: THREE.Vector3, to: THREE.Vector3, target: THREE.Box3, mesh?: THREE.Mesh): boolean {
   let enter = 0, leave = 1;
+  const overlap = (start: number, delta: number, radius: number) => {
+    if (Math.abs(delta) < 1e-10) return Math.abs(start) <= radius;
+    const a = (-radius - start) / delta, b = (radius - start) / delta;
+    enter = Math.max(enter, Math.min(a, b));
+    leave = Math.min(leave, Math.max(a, b));
+    return enter <= leave;
+  };
   for (const axis of ['x', 'y', 'z'] as const) {
-    const delta = to[axis] - from[axis], half = (body.max[axis] - body.min[axis]) * .5;
-    const start = (body.max[axis] + body.min[axis]) * .5 - delta;
-    const low = target.min[axis] - half, high = target.max[axis] + half;
-    if (Math.abs(delta) < 1e-10) { if (start < low || start > high) return false; }
-    else {
-      const a = (low - start) / delta, b = (high - start) / delta;
-      enter = Math.max(enter, Math.min(a, b)); leave = Math.min(leave, Math.max(a, b));
-      if (enter > leave) return false;
+    const delta = to[axis] - from[axis];
+    const start = (body.max[axis] + body.min[axis] - target.min[axis] - target.max[axis]) * .5 - delta;
+    const radius = (body.max[axis] - body.min[axis] + target.max[axis] - target.min[axis]) * .5;
+    if (!overlap(start, delta, radius)) return false;
+  }
+  // A pane rotated about Y has two more separating axes. Test them over
+  // the same time interval so passing its empty AABB corners is safe.
+  if (mesh) {
+    const e = mesh.matrixWorld.elements, box = mesh.geometry.boundingBox!;
+    if (Math.abs(e[2]) > 1e-8 && Math.abs(e[0]) > 1e-8 && !e[1] && !e[9]) {
+      const dx = to.x - from.x, dz = to.z - from.z;
+      const x = (body.max.x + body.min.x - target.min.x - target.max.x) * .5 - dx;
+      const z = (body.max.z + body.min.z - target.min.z - target.max.z) * .5 - dz;
+      for (const axis of ['x','z'] as const) {
+        const col = axis === 'x' ? 0 : 8;
+        const scale = Math.hypot(e[col], e[col+2]);
+        const nx = e[col]/scale, nz = e[col+2]/scale;
+        const radius = ((box.max[axis] - box.min[axis])*scale +
+          (body.max.x - body.min.x)*Math.abs(nx) + (body.max.z - body.min.z)*Math.abs(nz)) * .5;
+        if (!overlap(x*nx + z*nz, dx*nx + dz*nz, radius)) return false;
+      }
     }
   }
   return true;
@@ -61,7 +81,7 @@ export class BreakableScenery {
     if (body.isEmpty()) return;
     for (const object of this.objects) {
       if (object.broken || !sweptContact(body, from, to, object.bounds) ||
-          !object.members.some(member => sweptContact(body, from, to, member.bounds))) continue;
+          !object.members.some(member => sweptContact(body, from, to, member.bounds, member.mesh))) continue;
       object.broken = true;
       const travel = new THREE.Vector3().subVectors(to, from).normalize();
       for (const member of object.members) {

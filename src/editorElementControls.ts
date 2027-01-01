@@ -8,9 +8,10 @@ import { DECK_TRICKS } from './skateTricks';
 
 // Keep the order explicit. A selector can reveal a flag, and a flag can
 // reveal numeric rows. The inspector and the page API share these setters.
-export const elementChoices = ['surface','waterMotion','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry'] as const;
+export const elementChoices = ['surface','waterUse','waterMotion','breakable','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry'] as const;
 export const elementFlags = [
   'sticky','slippery','customIceGrip','gravitySlide','ledgeGrab','feetOnly','crawlUnder','edgeGrinding',
+  'lethal','outOfBounds','fixedReturn','slopedTop',
   'gravityTrack','skateCamera','loopSide','suspended','floating','carvedLog','trip',
   'vert','sideOn','pipeLift','separateWalls','fatalOnFoot','hangLock',
   'scaffold','supports','rails','berms','boards','airOnly','omni','aloft','terrainSupports',
@@ -91,10 +92,44 @@ export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLe
   }
   const painted = data?.toonPark !== undefined && c.t === 'mesh' && c.paint !== undefined;
   const loop = c.loopRadius !== undefined;
+  if (c.t === 'wallpath' && c.pts?.length === 2 && !c.closed && c.curve !== 'spline' &&
+      !c.pts.some(p => p[2]) && c.collisionHeight === undefined)
+    flags.slopedTop = { value: !!c.wallHeights, set(on) {
+      if (on) c.wallHeights = [c.rise ?? 5, c.rise ?? 5];
+      else delete c.wallHeights;
+    } };
+  if (c.t === 'mesh' && c.solid !== false && !c.copies && !c.wreck && !loop) {
+    const clearReturn = () => { delete c.to; delete c.exitYaw; };
+    flags.lethal = { value: !!c.lethal, set(on) {
+      if (on) { c.lethal = true; delete c.outOfBounds; clearReturn(); }
+      else delete c.lethal;
+    } };
+    flags.outOfBounds = { value: !!c.outOfBounds, set(on) {
+      if (on) { c.outOfBounds = true; delete c.lethal; }
+      else { delete c.outOfBounds; clearReturn(); }
+    } };
+    if (c.outOfBounds) flags.fixedReturn = { value: !!c.to, set(on) {
+      if (on) c.to = [...c.p]; else clearReturn();
+    } };
+  }
+  if (c.breakable && c.breakGroup === undefined)
+    choices.breakable = selector(c.breakable, ['glass','sign'], kind => {
+      c.breakable = kind;
+      if (kind === 'glass') { c.opacity = .55; c.color = '#71d6f5'; delete c.tex; }
+      else { delete c.opacity; c.color = '#ffc46f'; c.tex = 'plank'; }
+    });
+  const linked = c.tide && (c.tide.channels || data?.components?.some(item => item.drift?.pool === c.tide!.id));
+  if (c.t === 'mesh' && c.solid === false && !c.burns && !linked &&
+      (c.materialStyle === 'water' || c.materialStyle === 'jungle-stream'))
+    choices.waterUse = selector(c.lethal ? 'deadly' : c.swimDepth !== undefined ? 'swim' : 'scenery',
+      ['swim','deadly','scenery'], mode => {
+        if (mode === 'swim') c.swimDepth ??= 4;
+        else { delete c.swimDepth; delete c.tide; }
+        if (mode === 'deadly') c.lethal = true; else delete c.lethal;
+      });
   if (c.t === 'mesh' && c.swimDepth !== undefined && c.materialStyle === 'water' && !c.turning &&
       !c.bridgeSpan && !c.invisible && !c.outline && (c.tex ?? 'solid') === 'solid' &&
       c.vertices?.every((v,i,a) => i % 3 !== 1 || v === a[1])) {
-    const linked = c.tide && (c.tide.channels || data?.components?.some(item => item.drift?.pool === c.tide!.id));
     choices.waterMotion = selector(c.tide ? c.tide.start ?? 'low' : 'still',
       linked ? ['low','crest','drain'] : ['still','low','crest','drain'], mode => {
         if (mode === 'still') { delete c.tide; return; }

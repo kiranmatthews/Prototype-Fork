@@ -553,6 +553,17 @@ try {
       {tide:{id:1,start:"crest",rise:3,current:[2,0],wake:24,travel:1,low:5,high:4}}],
     ["tidalPool",{waterMotion:"still"},{tide:undefined}],
     ["water",{depth:7,width:18,length:24},{swimDepth:7,s:[1.5,1,2]}],
+    ["water",{waterUse:"deadly",width:9},{swimDepth:undefined,lethal:true,s:[.75,1,1]}],
+    ["deepWater",{waterUse:"swim",waterMotion:"crest",depth:8},{lethal:undefined,swimDepth:8}],
+    ["tidalPool",{waterUse:"scenery"},{tide:undefined,swimDepth:undefined,lethal:undefined}],
+    ["lava",{width:6,length:18,yaw:90},{s:[.5,1,1.5],yaw:90,burns:true}],
+    ["deathFloor",{outOfBounds:true,fixedReturn:true,returnX:7,returnY:3,returnZ:9,returnYaw:90},
+      {lethal:undefined,outOfBounds:true,to:[7,3,9],exitYaw:90}],
+    ["returnFloor",{lethal:true},{lethal:true,outOfBounds:undefined}],
+    ["slopedWall",{startHeight:0,endHeight:6,length:20,thickness:3},{wallHeights:[0,6],rise:6,w:3,pts:[[0,0],[0,-20]]}],
+    ["slopedWall",{slopedTop:false,collisionHeight:3,height:4},{wallHeights:undefined,rise:4,collisionHeight:3}],
+    ["glass",{width:12,height:4.5,breakable:"sign"},{breakable:"sign",s:[2,1.5,1]}],
+    ["breakableSign",{width:6,height:9,breakable:"glass"},{breakable:"glass",s:[1,3,1],opacity:.55}],
     ["wallLoop",{profile:"side",offset:4,width:3,radius:7},{loopSide:true,loopOffset:4,w:3,loopRadius:7,yaw:-90}],
     ["sideLoop",{loopKind:"wall",offset:-6,radius:12},{loopKind:"wall",loopSide:undefined,loopOffset:-6,loopRadius:12}],
     ["zone",{sideOn:true,direction:"W"},{sideOn:true,dir:"W"}],
@@ -589,6 +600,8 @@ try {
   });
   check("switch errors leave the selection, controls and history unchanged", () => {
     for (const [type,patch] of [
+      ["returnFloor",{width:11,lethal:true,outOfBounds:true}],["deepWater",{waterUse:"deadly",depth:5}],
+      ["glass",{breakable:"concrete"}],["slopedWall",{collisionHeight:5}],
       ["sticky",{surface:"ice",pace:2}],["sticky",{surface:"normal",sticky:false}],
       ["ladder",{x:-10,swing:1}],["rope",{length:4,len:6}],["ropeswing",{travelAxis:"q"}],
       ["loop",{loopKind:"diagonal",radius:4}],["sideLoop",{loopKind:"wall",loopSide:true}],
@@ -600,6 +613,18 @@ try {
       assert.deepEqual(editor.data,before);
       assert.equal(editor.commits,0);
     }
+  });
+  check("sloped wall endpoints rotate and scale with their cap", () => {
+    const editor=traversalEditor("slopedWall");
+    editor.editSelection({yaw:90,length:8,startHeight:1,endHeight:3});
+    const c=editor.data.components[0];
+    vectorNear(new THREE.Vector3(c.pts[1][0],0,c.pts[1][1]),new THREE.Vector3(-8,0,0),"sloped end");
+    assert.deepEqual(c.wallHeights,[1,3]);
+    editor.applyScaleNoCommit(1,2,1,new THREE.Vector3(...c.p));
+    assert.deepEqual(c.wallHeights,[2,6]);
+    editor.rotateSelection(90);
+    assert.deepEqual(c.wallHeights,[2,6]);
+    assert.ok(normalizeCustomLevelData(editor.data));
   });
   check("native traversal guides and resize handles use metres and preserve shape", () => {
     for (const type of ["ladder","rigging","ferryRope","pendulum","movingRail","rope","suspensionBridge","loop","sideLoop","wallLoop","sideZone","liftPipe"]) {
