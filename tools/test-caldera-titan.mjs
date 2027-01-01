@@ -103,7 +103,7 @@ await withBlockworksRuntime(async r => {
   // Exercise the drawn pose between simulation steps, including the checkpoint
   // retry. The limbs used for contact are measured before the acting pass.
   let wiped = false, hurtFrame = -100, glares = 0, laughs = 0, snorts = 0;
-  const waves = [0, 0], smacks = new Set(), calls = new Set();
+  const waves = [0, 0], smacks = new Map(), calls = new Set();
   let popped = null;
   // A strike can be harmless to the rider and still pass visibly
   // through him. Check the articulated fingers from board to skull.
@@ -187,7 +187,7 @@ await withBlockworksRuntime(async r => {
   // same mark, including the long reach to the opposite deck. Track the
   // shoulder too, as a folded elbow can flip while the wrist stays put.
   const arm = new r.THREE.Quaternion(), lastArm = arm.clone();
-  const fingerMark = new r.THREE.Vector2();
+  const fingerMark = new r.THREE.Vector2(), lastFinger = arm.clone();
   let shots = 0;
   function checkFlick(before, d) {
     const { rig } = boss;
@@ -196,6 +196,10 @@ await withBlockworksRuntime(async r => {
     if (before.move === 'flick') assert.ok(arm.angleTo(lastArm) < .5,
       `shoulder flips while lining up the flick at ${time()} s`);
     lastArm.copy(arm);
+    rig.bone('middle_03_l').getWorldQuaternion(arm);
+    if (d.moveT > d.windup+.46 && d.moveT < d.windup+.85) assert.ok(arm.angleTo(lastFinger) < .37,
+      `middle finger snaps back after flick at ${time()} s`);
+    lastFinger.copy(arm);
     if (before.moveT < d.windup+.18 && d.moveT >= d.windup+.18) {
       boss.flickPoint(d.target,fingerMark);
       intoPipe.copy(rig.object.parent.matrixWorld).invert().premultiply(boss.frameInverse);
@@ -213,7 +217,7 @@ await withBlockworksRuntime(async r => {
     const { pitch, yaw, roll, face, recoil } = boss.acting.reaction;
     const hands = ['hand_l','hand_r'].flatMap(name => boss.rig.bone(name).getWorldPosition(point).toArray());
     return [pitch,yaw,roll,...face,...recoil.lids,...recoil.brows,...recoil.tissue,...recoil.neck,...recoil.chest,
-      recoil.jawWeight,recoil.bite,recoil.chin,...hands];
+      recoil.jawWeight,recoil.bite,recoil.chin,recoil.heel,...hands];
   }
 
   function shotAt(alpha) {
@@ -300,8 +304,8 @@ await withBlockworksRuntime(async r => {
     const lead = sign*(recoil.lids.x-recoil.lids.y);
     if (age === 25 || age === 38) assert.ok(lead > .1, 'the struck eye closes first and opens last');
     if (age === 31) {
-      assert.ok(Math.min(recoil.lids.x,recoil.lids.y) > .93, 'eyes clenched on contact');
-      assert.ok(recoil.chin*sign < 0 && recoil.bite < .16, 'clench before the chin follows the skull');
+      assert.ok(Math.min(recoil.lids.x,recoil.lids.y) > .93, `eyes clenched on contact (${pose.hp} HP, ${pose.slap} s, ${recoil.lids.x}, ${recoil.lids.y})`);
+      assert.ok(recoil.chin*sign < 0 && recoil.bite < .16, `clench before the chin follows the skull (${pose.hp} HP, ${pose.slap} s, ${recoil.bite})`);
     }
     if (age !== 43) return;
     assert.ok(sign*(recoil.brows.y-recoil.brows.x) > .25, 'raise the far eyebrow as he reels');
@@ -310,14 +314,24 @@ await withBlockworksRuntime(async r => {
     const support = rig.bone(hand === 'l' ? 'hand_r' : 'hand_l');
     // Flush the interpolated stage transform that the renderer would apply.
     rig.object.updateWorldMatrix(true,true);
-    const planted = support.matrixWorld.clone();
+    const held = support.matrixWorld.clone();
     const face = rig.bone('head').matrixWorld.clone();
+    // The idle hand rolls in sympathy during a hammer slap. Check the
+    // roll about the wrist centre, then isolate the clavicle solve.
+    const { counter } = pose.gesture, bank = counter.x;
+    counter.x = 0;
+    rig.present(.5,undefined,0,undefined,pose);
+    counter.x = bank;
+    const planted = support.matrixWorld.clone();
+    const travel = point.setFromMatrixPosition(planted).distanceTo(support.position.clone().setFromMatrixPosition(held));
+    assert.ok(travel < 1e-5, 'the counter-rotation stays centred on the wrist');
     rig.present(.5);
     const delta = (a,b) => Math.max(...a.elements.map((v,i) => Math.abs(v-b.elements[i])));
     const movement = delta(planted,support.matrixWorld);
     assert.ok(movement < 1e-5, `the other hand moved ${movement} during the body turn`);
     boss.present(.5);
     rig.object.updateWorldMatrix(true,true);
+    assert.ok(delta(held,support.matrixWorld) < 1e-5, 'a held pose does not accumulate hand roll');
     assert.ok(delta(face,rig.bone('head').matrixWorld) < 1e-5, 'a held pose does not accumulate recoil');
   }
 
@@ -372,7 +386,7 @@ await withBlockworksRuntime(async r => {
       const knuckle = rig.bone('middle_01_'+popped).getWorldPosition(point);
       rig.bone('head').worldToLocal(knuckle).multiplyScalar(1/rig.size);
       assert.ok(Math.abs(knuckle.x) < 3.81 && knuckle.y > -.4 && knuckle.z > 2, 'hand reached the front of the cheek');
-      smacks.add(d.health);
+      smacks.set(d.health,knuckle.y);
     }
     if (dizzy) assert.ok(pose.dizzy.x > .94, 'stunned for a beat before the glare');
     if (reaction) {
@@ -463,6 +477,15 @@ await withBlockworksRuntime(async r => {
     }
     checkActing(before,d);
     if (d.move === 'flick') checkFlick(before,d);
+    if (d.move === 'punch' && d.moveT > d.windup+.05 && d.moveT < d.windup+.47) {
+      // His wrist stops against the pipe. The elbow should keep
+      // travelling through contact and then straighten continuously.
+      boss.present(1);
+      boss.rig.bone('upperarm_'+boss.move.side).getWorldQuaternion(arm);
+      if (before.moveT > d.windup+.05) assert.ok(arm.angleTo(lastArm) < .205,
+        `elbow jumps at the bottom of the punch at ${time()} s`);
+      lastArm.copy(arm);
+    }
     checkHeldFrames();
     if (d.move === 'hammer' && before.beat === 0 && d.beat === 0 && d.moveT < .25) {
       const warning = boss.marks.find(mark => mark.group.visible);
@@ -741,6 +764,9 @@ await withBlockworksRuntime(async r => {
   // a round's points back and they are struck again, so count the blows that took him to a new low.)
   const hits = events.filter(e => 'hit' in e), stomps = hits.filter(e => !e.rock), rocks = hits.filter(e => e.rock);
   assert.equal(smacks.size, 8, 'every hand hit resulted in a slap');
+  assert.ok(smacks.get(7) > smacks.get(8)+.25 && smacks.get(7) > smacks.get(6)+.55,
+    'a grazing hit across the brow and a lower blow at the end of the round');
+  assert.ok(smacks.get(1) < smacks.get(2)-.33, 'finish the last throw with the heel of the hand under the cheek');
   assert.ok(glares >= 11, 'all eight stomps and three rock hits drew angry reactions');
   assert.ok(snorts >= 3, 'each volley starts with a sneeze');
   assert.ok(waves.every(count => count >= 2), 'both waves in both rounds were wiped and dropped');
@@ -929,5 +955,72 @@ await withBlockworksRuntime(async r => {
   }
   assert.ok(perched > 90, 'waited out the fist on the coping');
   console.log('PASS A rider can wait on the left lip through the centre punch.');
+  // The free hand also has a sideways attack if the rider lingers on
+  // the outer deck. Reach across the red strip without sweeping the
+  // safe lip or folding the fingers through the end stop.
+  for (const escape of [false,true]) {
+    p.respawn(l,true);
+    p.warpCheckpoint(l,1);
+    boss.debugRound(2);
+    boss.broodDone[2] = true;
+    boss.loiter = 1.83;
+    p.pos.set(END-1.825,DECK+.01,0);
+    let swept = false, down = false, spark = false, gap = Infinity;
+    let slide = 0, scuff = false;
+    for (let i=0;i<60*6;i++) {
+      p.beginFixedStep();
+      r.tick({ moveX: escape && i>=112 && i<161 ? -1 : 0 });
+      const { kind, t, windup } = boss.move;
+      if (kind !== 'swat') {
+        if (swept) break;
+        continue;
+      }
+      for (const alpha of [.5,1]) {
+        boss.present(alpha);
+        const { rig } = boss;
+        rig.bone('middle_03_l').getWorldQuaternion(wrist);
+        if (swept) assert.ok(previous.angleTo(wrist) < .42, 'unfurl the pad continuously on the side swipe');
+        previous.copy(wrist);
+        swept = true;
+        spark ||= boss.snap.visible;
+        down ||= p.state === 'dead';
+        scuff ||= boss.gust.visible;
+        if (p.state === 'dead') {
+          // Only the drawing is thrown off balance. A second draw at
+          // the same time must see the same boots and shoulder.
+          fixedTurn.copy(p.group.quaternion);
+          fixedPosition.copy(p.group.position);
+          p.applyRenderInterpolation(alpha);
+          p.headM.getWorldPosition(head);
+          slide = Math.max(slide,p.pos.x-head.x);
+          p.restoreRenderPose();
+          p.applyRenderInterpolation(alpha);
+          assert.ok(head.distanceTo(p.headM.getWorldPosition(point)) < 1e-5, 'repeated swipe pose drift');
+          p.restoreRenderPose();
+          assert.ok(fixedPosition.equals(p.group.position) && fixedTurn.equals(p.group.quaternion),
+            'drawing the skid must restore the body');
+        }
+        if (t-windup >= .079 && t-windup <= .12) {
+          const middle = rig.palmShadows.fingers[8];
+          assert.ok(middle.y > DECK+3.56, 'the middle finger springs clear to reveal the rider');
+        }
+        for (const pad of rig.palmShadows.fingers.slice(0,15)) {
+          const top = DECK+(pad.x > END-.5 ? 1 : 0);
+          assert.ok(pad.x > END || pad.y > top || Math.abs(pad.z) > 3,
+            'roll over the end stop without clipping it');
+          if (t >= windup && t-windup < .14) {
+            const x = escape ? LIP : END-4;
+            gap = Math.min(gap, point.set(x,DECK+2,0).distanceTo(pad));
+          }
+        }
+      }
+    }
+    assert.ok(swept && (escape ? gap > 2 : gap < 1.72), 'the swipe reaches the outside of the deck and spares the coping');
+    assert.equal(down,!escape);
+    assert.equal(spark,!escape, 'only a hit earns a glint');
+    assert.equal(scuff,!escape, 'kick up wet moss on landing');
+    if (!escape) assert.ok(slide > 1.7, 'the shoulder leads a fall along the deck');
+  }
+  console.log('PASS The side swipe catches a camper and clears a rider on the lip.');
   console.log('PASS Monkey Luke in the boss slot and its side-on stage, a blow for an idle rider, the round and finale stops, and an input-only win on foot and on the board over all three rounds, both broods and the finale.');
 }, { modulePath: '/src/levels/caldera-vert.ts', source: m => m.CALDERA_VERT_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 40000 });

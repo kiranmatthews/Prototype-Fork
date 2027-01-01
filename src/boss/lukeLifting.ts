@@ -48,6 +48,7 @@ export class LukeLifting {
   clap = 0;
   spread = 0;
   clapTime = -1;
+  scoop = -1;
   airborne = -1;
   homeWeight = 0;
   readonly home = new THREE.Vector3();
@@ -57,10 +58,17 @@ export class LukeLifting {
     const grip = this.grip;
     grip.l = grip.r = -1;
     this.clap = this.spread = this.peel = this.homeWeight = 0;
-    this.airborne = this.clapTime = -1;
+    this.airborne = this.clapTime = this.scoop = -1;
     switch (m.kind) {
       case 'tear':
       case 'shift':
+        if (m.kind === 'tear') {
+          // Pick up the slab from outside in. The thumb circles the
+          // far side first, the knuckles closing around the near edge.
+          this.scoop = time;
+          grip.r = ease(time,.338,1.059);
+          this.peel = 1;
+        }
         this.wrest(p,time,m.kind === 'tear',weight);
         break;
       case 'toss': {

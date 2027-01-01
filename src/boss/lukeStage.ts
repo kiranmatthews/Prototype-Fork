@@ -164,6 +164,7 @@ export class LukeStage {
   private moss?: THREE.Texture;
   private readonly foot = { value: new THREE.Vector3(0,-100,0) };
   private readonly slime = { value: Array.from({length: 4}, () => new THREE.Vector3(0,-100,0)) };
+  private readonly rim = new THREE.DirectionalLight(0xc9f5ff, 10.76);
   private readonly bounce = new THREE.SpotLight(0x73deff, 0, 7.12, .436, .74);
   private dead = false;
 
@@ -172,9 +173,8 @@ export class LukeStage {
     if (typeof WebGL2RenderingContext === 'undefined') { this.ready = Promise.resolve(); return; }
     // A narrow, cool rim on the rider's right shoulder opposite the warm
     // sun. Set almost level to keep the pale limestone out of the light.
-    const rim = new THREE.DirectionalLight(0xc9f5ff, 10.76);
-    rim.position.set(3.91,.52,-9);
-    stage.add(rim, rim.target, this.bounce, this.bounce.target);
+    this.rim.position.set(3.91,.52,-9);
+    stage.add(this.rim, this.rim.target, this.bounce, this.bounce.target);
     this.ready = Promise.all(['masonry','reliefs','moss'].map(islandTexture)).then(([tiles, reliefs, moss]) => {
       if (this.dead) { tiles.dispose(); reliefs.dispose(); moss.dispose(); return; }
       this.maps.push(tiles,reliefs,moss);
@@ -201,21 +201,34 @@ export class LukeStage {
     this.moisture.value.set(slick ? 1 : 0, time, Math.abs(this.hands.press));
   }
 
-  contact(rider?: THREE.Vector3, head?: THREE.Vector3, feet?: readonly THREE.Vector3[]): void {
+  contact(rider?: THREE.Vector3, head?: THREE.Vector3, feet?: readonly THREE.Vector3[], closeUp = 0): void {
+    // As the rider flies out of the stage light the hard rim breaks
+    // up across individual facets of the skull. Let it fall away
+    // smoothly and restore it behind the sliding gloves.
+    this.rim.intensity = 10.76-9.43*closeUp;
     for (let i=0; i<this.slime.value.length; i++) {
       const foot = this.slime.value[i];
       if (feet?.[i]) foot.copy(feet[i]);
       else foot.y = -100;
     }
-    // Keep a sliver of lagoon blue along the skater's unlit edge,
-    // especially when the dark red shirt crosses the auburn chest.
-    this.bounce.intensity = rider ? 637 : 0;
     if (rider) {
       this.foot.value.copy(rider);
-      const centre = this.bounce.target.position.set(0,1.65,0).add(rider);
-      if (head) centre.lerp(head,.884);
-      this.bounce.position.set(-3,1.05,-1.81).add(centre);
-    } else this.foot.value.set(0,-100,0);
+      this.lightRider(head);
+    } else {
+      this.bounce.intensity = 0;
+      this.foot.value.set(0,-100,0);
+    }
+  }
+
+  /** Move a little lagoon light onto the jersey as the shot widens.
+   * Start at the same point on every draw, even during a held frame. */
+  lightRider(head?: THREE.Vector3, small = 0): void {
+    const rider = this.foot.value;
+    const centre = this.bounce.target.position.set(0,1.65,0).add(rider);
+    if (head) centre.lerp(head,.884);
+    centre.lerp(rider,.298*small);
+    this.bounce.intensity = 637-286*small;
+    this.bounce.position.set(-3-.328*small,1.05-.826*small,-1.81+2.958*small).add(centre);
   }
 
   private add(root: THREE.Group, batch: Masonry, map: THREE.Texture, name: string, surface?: 'ride' | 'dock' | 'base'): void {

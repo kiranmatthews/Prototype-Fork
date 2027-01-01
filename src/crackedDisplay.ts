@@ -50,7 +50,10 @@ export class CrackedDisplay {
  }
  private readonly paint:NonNullable<GameHudFrameState['drawBeforeFade']>=(ctx,size)=>{
   const image=this.images[this.variant];if(!this.shown||!image?.complete||!image.naturalWidth)return;
+  const alpha=ctx.globalAlpha;
+  ctx.globalAlpha*=this.run?.glassOpacity??1;
   ctx.drawImage(image,0,0,size.width,size.height);
+  ctx.globalAlpha=alpha;
   const flash=.17*Math.max(0,1-(this.run?.hitAge??1)/.085);
   if(flash>0){ctx.fillStyle=`rgba(232,245,255,${flash})`;ctx.fillRect(0,0,size.width,size.height);}
  };

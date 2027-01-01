@@ -68,6 +68,90 @@ function braceForLanding(root: THREE.Object3D) {
   };
 }
 
+// The swipe catches him across the shoulders. Let the skull lead
+// and carry the boots up behind it. Keep the fall clip underneath,
+// including its independent length tracks, foot release and settle.
+const sweepBend = stroke([0,0],[.029,1],[.053,.676],[.106,0]);
+const sweepLow = stroke([0,0],[.031,.27],[.063,.25],[.151,.368],[.233,.343],[.365,.137],[.46,0]);
+const sweepRoll = stroke([0,0],[.028,.174],[.111,.668],[.198,1.099],[.333,1.39],
+  [.406,1.224],[.494,.624],[.553,.133],[.61,-.046],[.735,.037],[.829,0]);
+const sweepKick = stroke([0,0],[.046,.12],[.153,1],[.227,.816],[.327,.21],
+  [.396,-.295],[.524,.44],[.625,.032],[.72,-.114],[.845,0]);
+const sweepFlail = stroke([0,0],[.072,.671],[.173,.94],[.274,.328],[.426,-.517],
+  [.526,-.414],[.599,.232],[.694,-.143],[.854,0]);
+
+/** Nominal landing on the east platform. Leave room for his skull above the lip. */
+export function swatTravel(x: number): number {
+  return Math.min(2.763,Math.max(.567,x-LIP-.923));
+}
+
+function sweptFromFeet(root: THREE.Object3D) {
+  const rider = root.getObjectByName('procedural-rider');
+  const hips = rider?.getObjectByName('hips');
+  if (!hips || !rider) return;
+  const joints = [root, ...['neck','torso-root','hip-left','knee-left','hip-right','knee-right',
+    'shoulder-left','elbow-left','shoulder-right','elbow-right'].map(id => hips.getObjectByName(id))];
+  const turns = joints.map(() => new THREE.Quaternion());
+  const pivot = new THREE.Vector3(), next = pivot.clone(), at = pivot.clone();
+  const roll = new THREE.Quaternion(), axis = new THREE.Vector3(0,0,1);
+  const up = new THREE.Vector3(0,1,0), deck = new THREE.Vector3(0,DECK,0);
+  let applied = false;
+  const [,neck,waist,legL,kneeL,legR,kneeR,armL,elbowL,armR,elbowR] = joints;
+  return {
+    root,
+    apply(t: number, skin: CharacterInteractionBounds) {
+      at.copy(root.position);
+      applied = true;
+      for (let i=0;i<joints.length;i++) {
+        const bone = joints[i];
+        if (bone) turns[i].copy(bone.quaternion);
+      }
+      const drive = 1-Math.pow(1-Math.min(t/.793,1),2.7);
+      const travel = swatTravel(at.x);
+      const spin = -.808*THREE.MathUtils.smoothstep(t,.311,.644);
+      if (t < .96) {
+        const kick = sweepKick(t);
+        const flail = sweepFlail(t);
+        const bend = sweepBend(t);
+        waist?.rotateX(.288*kick+.196*bend);
+        neck?.rotateX(-.42*sweepKick(t-.033));
+        armL?.rotateZ(.933*flail);
+        armR?.rotateZ(-.71*sweepFlail(t-.054));
+        elbowL?.rotateX(-.512*sweepFlail(t-.041));
+        elbowR?.rotateX(-.74*sweepFlail(t-.087));
+        legL?.rotateX(-1.13*sweepKick(t-.057)-.48*bend);
+        legR?.rotateX(.69*kick-.554*bend);
+        kneeL?.rotateX(.88*sweepKick(t-.098)+.97*bend);
+        kneeR?.rotateX(.464*sweepKick(t-.035)+1.013*bend);
+      }
+      // Steer the arc through the pelvis. Banking around the origin
+      // at his soles instead would throw his body through the deck.
+      hips.getWorldPosition(pivot);
+      root.quaternion.premultiply(roll.setFromAxisAngle(axis,sweepRoll(t)));
+      root.quaternion.premultiply(roll.setFromAxisAngle(up,spin));
+      hips.getWorldPosition(next);
+      root.position.x += pivot.x-next.x-travel*drive;
+      root.position.z += pivot.z-next.z+(.392+.321*(2.763-travel))*drive;
+      root.position.y += pivot.y-next.y;
+      if (t < .96) {
+        const arc = .93+t*(5.83-13.06*t)-sweepLow(t);
+        const weight = THREE.MathUtils.smoothstep(t,0,.023)*(1-THREE.MathUtils.smoothstep(t,.46,.573));
+        root.position.y += (at.y+arc-pivot.y)*weight;
+        if (t < .136 || t > .34) {
+          root.updateMatrixWorld(true);
+          root.position.y -= skin.sampledPlaneDistance(rider,up,deck,undefined,undefined,false,0);
+        }
+      }
+    },
+    restore() {
+      if (!applied) return;
+      root.position.copy(at);
+      for (let i=0;i<joints.length;i++) joints[i]?.quaternion.copy(turns[i]);
+      applied = false;
+    },
+  };
+}
+
 /**
  * A low hop can leave the pipe following its last slope while the board is
  * already lining up with the opposite wall. Accumulating that difference
@@ -99,11 +183,14 @@ export class TitanPipePose {
   readonly wheelOffset = new THREE.Vector3();
   onBoard = false;
 
-  constructor(private readonly slapTime: (alpha: number) => number) {}
+  private swept?: ReturnType<typeof sweptFromFeet>;
+  constructor(private readonly slapTime: (alpha: number) => number,
+    private readonly swatTime: (alpha: number) => number) {}
 
   /** The fixed-step interpolator only restores moving tracks. A planted
    * pelvis can be entirely still in both samples, so restore it here. */
   restore(): void {
+    this.swept?.restore();
     this.load?.restore();
     this.wheelOffset.set(0,0,0);
   }
@@ -200,6 +287,11 @@ export class TitanPipePose {
         if (this.load?.root !== root) this.load = braceForLanding(root);
         this.load?.bend(knees(age),side);
       }
+    }
+    const flight = this.swatTime(t);
+    if (flight > 0) {
+      if (this.swept?.root !== root) this.swept = sweptFromFeet(root);
+      this.swept?.apply(flight,this.skin);
     }
     if (head) head.getWorldPosition(this.head);
     else this.head.set(0,1.65,0).add(root.position);

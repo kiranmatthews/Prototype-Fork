@@ -4,7 +4,7 @@ import { colossusVoice } from './calderaVoice';
 import { LukeGestures } from './lukeGestures';
 import type { LukeMove } from './titanEncounter';
 import { topple } from './lukeKnockout';
-import { LukeRecoil, stroke } from './lukeRecoil';
+import { LukeRecoil, pulse, stroke } from './lukeRecoil';
 import { SLAP_DELAY } from './lukeSlap';
 import type { Side } from './titanRig';
 
@@ -47,9 +47,6 @@ const burst = stroke([-.04,-.016],[0,0],[.04,.017],[.081,.036],[.12,.066],[.15,.
 // accelerate the falling jaw into the uncontrolled stagger.
 const stagger = stroke([-.04,-.016],[0,0],[.055,.027],[.103,.056],[.164,.071],[.25,.074],
   [.287,.078],[.306,.085],[.32,.096],[.352,.125],[.38,.147]);
-function pulse(t: number, a: number, b: number, c: number, d: number): number {
-  return ease(t, a, b) * (1 - ease(t, c, d));
-}
 function vowel(call: Call, t: number): number {
   const beat = (at: number, length: number) => pulse(t, at-.067, at+.03, at+length*.58, at+length+.064);
   switch (call) {
@@ -59,8 +56,8 @@ function vowel(call: Call, t: number): number {
       (.956+.044*Math.sin(18*t)-.268*pulse(t,.651,.81,.832,1.013));
     case 'growl': return Math.max(.24*pulse(t,0,.22,.75,.95),pulse(t,.47,.94,1.225,1.891));
     case 'chuckle': return Math.max(.66*beat(.16,.52),beat(.882,.176),.9*beat(1.21,.174),.44*beat(1.563,.185),.31*beat(1.94,.083));
-    case 'cackle': return Math.max(.89*beat(.127,.313),beat(.586,.126),beat(.812,.127),
-      .94*beat(1.115,.134),.92*beat(1.413,.14),.76*beat(1.742,.205),.851*pulse(t,1.923,2.111,2.294,2.622));
+    case 'cackle': return Math.max(.89*beat(.127,.313),.675*beat(.586,.121),beat(.812,.139),
+      .808*beat(1.115,.134),.646*beat(1.413,.139),.884*beat(1.742,.205),.851*pulse(t,1.923,2.111,2.294,2.622));
   }
 }
 
@@ -244,7 +241,7 @@ export class LukeActing {
     else colossusVoice.kick();
   }
 
-  private get laughing(): boolean { return this.call === 'cackle' || this.call === 'chuckle'; }
+  private get laughing(): boolean { return this.laughAt !== -Infinity && (this.call === 'cackle' || this.call === 'chuckle'); }
 
   /** A call can be interrupted with the jaw wide open. Sample the outgoing
    * effort on the simulation clock, even if no frame was drawn that step. */
@@ -341,7 +338,7 @@ export class LukeActing {
     const open = live ? vowel(this.call, t) : 0;
     const gloat = Math.min(LUKE_LAUGH_TIME,time-this.laughAt);
     pose.peek = this.laughing ? pulse(time-this.breathAt,-.234,-.041,.103,.296) : 0;
-    const laugh = this.laughing ? Math.max(.724*pulse(gloat,0,.192,4.78,5.24),
+    const laugh = this.laughing ? Math.max(.809*ease(gloat,0,.198),
       pulse(t,0,.163,clips[this.call][1]-.42,clips[this.call][1])) : 0;
     const vowelIn = this.laughing ? 0 : open;
     const voice = vowelIn+(1-vowelIn)*this.effort(time);
@@ -411,7 +408,7 @@ export class LukeActing {
     if (this.laughing) {
       const chest = vowel(this.call,Math.max(0,t-.057));
       if (this.lens) pose.gesture.flickFollow = gloat;
-      pose.gesture.gloat(pose, gloat, time-this.breathAt, this.call === 'cackle', open, chest, lag);
+      pose.gesture.gloat(pose, gloat, time-this.breathAt, this.call === 'cackle', t, open, chest, lag);
     }
     const flickTime = move.kind === 'flick' ? shown-move.windup : time-this.flickAt;
     if (flickTime < 1.279) pose.gesture.flick(pose,flickTime,shown,move.kind === 'flick');

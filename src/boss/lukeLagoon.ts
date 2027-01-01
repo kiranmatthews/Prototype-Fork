@@ -146,6 +146,7 @@ export class LukeLagoon {
   private readonly normal = new THREE.Vector3();
   private readonly aim = new THREE.Vector3();
   private readonly surface: THREE.Mesh<THREE.PlaneGeometry,THREE.ShaderMaterial>;
+  private readonly wash: THREE.InstancedMesh<THREE.PlaneGeometry,THREE.ShaderMaterial>;
   private readonly water: THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>[] = [];
   private readonly ripples = lagoonRipples();
   private readonly shore: THREE.DataTexture;
@@ -209,6 +210,20 @@ export class LukeLagoon {
       this.reflect(renderer,camera);
     };
     world.add(sea);
+    const wash = this.wash = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1,128,10),
+      new THREE.ShaderMaterial({
+        uniforms: { clock, noiseMap:{ value:this.noise }, stance:this.stance, stride:{ value:waterline.rig.stride } },
+        vertexShader: shoreBreakVertex, fragmentShader: shoreBreakFragment,
+        transparent:true, depthWrite:false, side:THREE.DoubleSide,
+      }),2);
+    wash.name = 'Luke · bow waves';
+    wash.userData.noShadow = true;
+    wash.position.set(0,SEA,-17);
+    wash.material.forceSinglePass = true;
+    wash.boundingSphere = new THREE.Sphere(new THREE.Vector3(0,0,-5),24);
+    wash.renderOrder = 2;
+    this.water.push(wash);
+    world.add(wash);
   }
 
   private contacts(): void {
@@ -304,10 +319,10 @@ export class LukeLagoon {
       renderer.setRenderTarget(this.reflection);
       renderer.state.buffers.depth.setMask(true);
       if (!renderer.autoClear) renderer.clear();
-      this.surface.visible = false;
+      this.surface.visible = this.wash.visible = false;
       renderer.render(nearShore ? this.waterline.root : this.islands,mirror);
     } finally {
-      this.surface.visible = true;
+      this.surface.visible = this.wash.visible = true;
       renderer.setRenderTarget(original);
       renderer.xr.enabled=xr;
       renderer.shadowMap.autoUpdate=shadows;
@@ -417,14 +432,97 @@ export const washShader = /* glsl */`
   }
 `;
 
+
+// Surface contact follows the same bent, tapering leg as the fur shader.
+// Invert the longitudinal stretch, then follow the haunch below the hem.
+const wade = /* glsl */`
+  uniform vec3 stance;
+  ${legShader}
+  float submerged() {
+    return clamp((stance.y+25.565+.16*stride.y)/(25.85+stride.y),0.,1.);
+  }
+  vec2 ankle(float t, float side) {
+    float bend = exp(-pow(abs(t-.471)/.194,2.));
+    vec2 pad = vec2((1.591+1.277*t+.297*bend)*side,.819*bend-.539*t)*2.5;
+    return stance.xz+legOffset(t,side).xz+pad;
+  }
+  float girth(float t) {
+    return 3.994-1.181*smoothstep(.32,.656,t)+.071*smoothstep(.676,.78,t)
+      -.671*smoothstep(.795,.934,t);
+  }
+`;
+
+// The surface is planar, but a wave banking up the leading edge of
+// the calf has a silhouette. Curl a narrow sheet around each shin.
+// Pass the crest height to the fragment so spray breaks at its peak.
+const shoreBreakVertex = /* glsl */`
+  uniform float clock;
+  ${wade}
+  ${washShader}
+  varying vec2 inlet;
+  varying vec4 wave;
+  void main() {
+    float t = submerged(), side = gl_InstanceID == 0 ? 1. : -1.;
+    float angle = uv.x*6.28318531;
+    vec2 n = vec2(cos(angle),sin(angle));
+    vec2 centre = ankle(t,side);
+    float r = girth(t);
+    vec2 foot = centre+n*r;
+    float crest = washHeight(foot,clock);
+    float wind = dot(n,vec2(.818,.575));
+    float breakers = .5+.5*sin(.793*foot.x-1.197*foot.y+2.36*clock);
+    float run = clamp(.125+.717*crest+.19*wind-.118*breakers,.036,.92);
+    float lift = smoothstep(.335,.529,t);
+    float d = -.61+uv.y*(2.391+.658*run+.264*wind);
+    float fall = 1.-smoothstep(-.189,1.32+.883*run,d);
+    float peak = .5+.5*cos(4.24*d-clock*3.72+.58*sin(angle*4.)+.73*crest);
+    float ridge = smoothstep(.052,.686,d)*peak*peak;
+    float height = (.012+fall*(.068+run*fall+.246*ridge))*lift;
+    // The lower shins rake outward, so follow their slope as the water rises.
+    float along = t-height/(25.85+stride.y);
+    inlet = ankle(along,side)+n*(girth(along)+d);
+    wave = vec4(d,run,ridge,lift);
+    gl_Position = projectionMatrix*modelViewMatrix*vec4(inlet.x,height,inlet.y+17.,1.);
+  }
+`;
+
+const shoreBreakFragment = /* glsl */`
+  uniform sampler2D noiseMap;
+  uniform float clock;
+  varying vec2 inlet;
+  varying vec4 wave;
+  void main() {
+    float travel = clock*.71-wave.x;
+    vec2 drift = vec2(.31,.052)*travel;
+    vec4 whorl = texture2D(noiseMap,.043*(inlet-drift));
+    vec4 bubble = texture2D(noiseMap,.142*(inlet+drift*.764)+whorl.gr*.038);
+    float crest = wave.x+.453*(whorl.g-.5)+.316*(bubble.r-.5);
+    float swell = smoothstep(.051,.688,wave.y);
+    float over = 1.-smoothstep(.18,.598+.41*swell,crest);
+    float streak = smoothstep(.286,.747,whorl.b+.275*(bubble.g-.5));
+    float spit = smoothstep(.427,.798,bubble.g+.269*whorl.b);
+    float fleck = .329*wave.z+.52*whorl.g+.259*streak+.173*spit;
+    float lace = smoothstep(.49,.87,fleck+.153*over+.261*swell-.134*wave.x);
+    float spray = smoothstep(.668,.83,bubble.b+.23*(whorl.a-.5));
+    float weight = 1.-smoothstep(.45,1.74+.586*wave.y,crest);
+    vec3 pool = mix(vec3(.018,.185,.249),vec3(.119,.729,.697),.426*whorl.g+.39*wave.z+.18*spit);
+    vec3 froth = mix(vec3(.276,.724,.762),vec3(.854,1.,.985),.278+.53*streak+.18*spit);
+    vec3 colour = mix(pool,froth,lace);
+    colour += vec3(.33,.453,.421)*(spray+.28*wave.z);
+    float alpha = wave.w*weight*clamp((.073+.276*swell+.259*over+.479*lace+.325*spray)*(.74+.33*swell),.0,.975);
+    gl_FragColor = vec4(colour,alpha);
+    #include <colorspace_fragment>
+  }
+`;
+
 const seaFragment = /* glsl */`
   varying vec4 reflected;
   varying vec3 lakePos, toEye;
   ${sunlight}
   uniform sampler2D noiseMap, lake, shore, ripples;
   uniform float clock, impact;
-  uniform vec3 mouths[FALL_COUNT], stance;
-  ${legShader}
+  uniform vec3 mouths[FALL_COUNT];
+  ${wade}
   ${washShader}
   uniform vec4 foundation;
 
@@ -468,20 +566,14 @@ const seaFragment = /* glsl */`
     distort += vec2(.73*(windrows.g-runnels.r),1.79*through)*(.57+.43*fetch);
     float depth = texture2D(shore, (p+vec2(192.,352.))/384.).r * 18.;
     float still = 0., contact = 0., shade = 0.;
-    float stepRing = 0.;
+    float stepRing = 0., eddy = 0.;
     if (p.y > -76.) {
       vec2 footing = max(vec2(0.),abs(p-foundation.xy)-foundation.zw);
       float pier = foundation.z > 0. ? length(footing) : 50.;
-      // The centreline follows each curved haunch down to the water.
-      // Invert the extension below the hem to find the waterline
-      // on the authored curve, then add the planted knee motion.
-      float leg = clamp((stance.y+25.565+.16*stride.y)/(25.85+stride.y),0.,1.);
-      float bend = exp(-pow(abs(leg-.471)/.194,2.));
-      vec2 pad = vec2(1.591+1.277*leg+.297*bend,.819*bend-.539*leg)*2.5;
+      float leg = submerged();
       vec2 at = p-stance.xz;
-      vec2 nearL = at-legOffset(leg,1.).xz-pad;
-      vec2 nearR = at-legOffset(leg,-1.).xz-vec2(-pad.x,pad.y);
-      float radius = mix(3.67,2.65,smoothstep(.31,.73,leg));
+      vec2 nearL = p-ankle(leg,1.), nearR = p-ankle(leg,-1.);
+      float radius = girth(leg);
       float calf = min(length(nearL),length(nearR)) - radius;
       float body = length(at*vec2(.77,1.)) - mix(5.7,8.61,smoothstep(0.,12.,-stance.y-28.));
       float rising = smoothstep(.09,.33,leg);
@@ -490,6 +582,7 @@ const seaFragment = /* glsl */`
       float lee = max(wetShade(nearL+wash,radius,21.),wetShade(nearR+wash,radius,21.));
       shade = mix(wetShade(at+wash,7.42,13.),lee,rising);
       contact = 1.-smoothstep(.0,12.48,feet+.79*wave);
+      eddy = smoothstep(.29,.516,leg)*(1.-smoothstep(.16,5.268,feet));
       float lap = min(pier,feet);
       float swash = washHeight(p,t);
       float fold = .52*swash + .28*(roll.g-.5);
@@ -555,7 +648,8 @@ const seaFragment = /* glsl */`
     float edge = (1.-smoothstep(-.21,.73,run))*(.33+.67*smoothstep(.19,.74,b.r));
     float foam = smoothstep(.373,.817,c0.g)*exp(-.51*max(0.,run));
     float lace = .218*stepRing + .52*edge + .751*foam;
-    c = mix(c,vec3(.742,1.,.938),clamp(lace,0.,1.));
+    // Keep the darker reflection visible behind the rising crest.
+    c = mix(c,vec3(.742,1.,.938),clamp(lace*(1.-.74*eddy),0.,1.));
     float farLight = sun*(1.-.938*focus);
     float glint = smoothstep(.62,.793,.397*a.b+.214*b.g+.389*c0.g);
     float cap = smoothstep(.167,.32,wave) * smoothstep(.463,.724,a.r);

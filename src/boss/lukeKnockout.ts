@@ -47,6 +47,11 @@ export function reel(hand: HandIntent, side: Side, head: THREE.Vector3, time: nu
   const drop = lead ? wheel(time) : 0;
   const fist = lead ? 0 : miss(time);
   const up = lift(t) + (lead ? -7.16*drop : wilt(time)-7.21*pulse(time,2.292,2.689,2.827,3.089));
+  // Tuck his wrists as he passes the overhang. One palm stays high.
+  // The other opens back out just before he goes under so the tongue
+  // and the airborne skater read between the two hands.
+  const tuck = pulse(time,3.457,3.932,4.492,5.092);
+  const fold = tuck*(lead ? .313 : 1-.724*ease(time,4.067,4.594));
   const trail = lead ? 0 : pulse(t,.571,.862,1.103,1.505);
   hand.stage = false;
   hand.pin = false;
@@ -56,14 +61,19 @@ export function reel(hand: HandIntent, side: Side, head: THREE.Vector3, time: nu
   // Lead with his left elbow. By the time the other thumb pulls
   // away from the falling stone, the first hand is over his eye.
   hand.at.set(
-    head.x+k*(15.4-9.9*clamp+5.49*fan-1.642*sink-5.714*grab+1.89*drop+1.372*trail),
-    head.y-4.8+3.3*clamp+up+.8*Math.sin(time*5+k)*(1-release)-7.21*sink-5.657*trail+1.781*k*hurry,
-    head.z+6+5.17*reach(t)-1.91*fan-4.31*sink+8.76*grab-4.22*drop+2.636*trail,
+    head.x+k*(15.4-9.9*clamp+5.49*fan-1.642*sink-5.714*grab+1.89*drop+1.372*trail-4.946*fold),
+    head.y-4.8+3.3*clamp+up+.8*Math.sin(time*5+k)*(1-release)-7.21*sink-5.657*trail+1.781*k*hurry-1.941*fold,
+    head.z+6+5.17*reach(t)-1.91*fan-4.31*sink+8.76*grab-4.22*drop+2.636*trail+3.21*fold,
   );
-  hand.aim.set(k*(-.16-.54*clamp+.532*fan-.582*grab+.524*drop-.218*trail),
-    .85-.35*clamp-.732*turn-.938*sink-.305*drop+.19*grab,
+  hand.aim.set(k*(-.16-.54*clamp+.532*fan-.582*grab+.524*drop-.218*trail-.496*fold),
+    .85-.35*clamp-.732*turn-.938*sink-.305*drop+.19*grab+.136*fold,
     -.4+1.37*turn+.193*trail-.362*drop).normalize();
   hand.dorsal.set(k*(.3+.544*turn+.65*grab),-.919*turn+.61*grab-.686*drop,1-1.084*turn-.37*sink-.514*grab+.293*drop).normalize();
+  // Get one palm round early while the other still shows its
+  // knuckles. As the tongue drops, avoid two edge-on silhouettes.
+  const twist = lead ? .389*pulse(time,2.396,2.759,3.469,3.981) :
+    .927*pulse(time,2.384,2.747,3.056,3.47);
+  hand.dorsal.applyAxisAngle(hand.aim,twist);
   const open = uncoil(t)+.481*(lead ? hurry : -trail);
   const shape = blendHandShape(hand.shape,HAND_SHAPES.claw,HAND_SHAPES.open,open);
   if (fist) blendHandShape(shape,shape,HAND_SHAPES.fist,.835*fist);
@@ -75,7 +85,9 @@ export function reel(hand: HandIntent, side: Side, head: THREE.Vector3, time: nu
   shape.curl.pinky[0] += hook+.096*fist;
   shape.curl.pinky[1] += hook+.123*fist;
   shape.curl.ring[1] += hook*.736;
-  shape.spread += .08*hurry-.197*trail;
+  shape.spread += .08*hurry-.197*trail-.087*fold;
+  shape.curl.pinky[0] += .281*fold;
+  shape.curl.ring[0] += .135*fold;
 }
 
 // Stagger towards the hand that comes loose first. The hips miss
@@ -91,6 +103,13 @@ const howl = stroke([.453,.518],[.587,.466],[.989,.812],[1.287,.761],
   [1.442,.632],[1.7,.879],[1.86,.793],[2.219,.216],[2.552,.853],[2.744,.712],[3.146,.574],
   [3.694,.731],[4.214,.664],[4.383,.276],[4.675,.603],[4.981,.499],[5.468,.57],
   [5.98,.523],[6.617,.541],[7.714,.522]);
+
+// He nearly gulps the howl back down when the heat passes. The jaw
+// catches, springs wide again, then rattles twice under the hands.
+const gulp = stroke([.71,0],[.861,.051],[.969,-.039],[1.119,-.277],[1.27,.071],
+  [1.391,-.092],[1.489,.036],[1.583,-.079],[1.704,.016],[1.933,0]);
+const shudder = stroke([.682,0],[.859,-.175],[.97,.166],[1.076,.427],[1.232,-.136],
+  [1.371,.228],[1.529,-.201],[1.683,.071],[1.814,0]);
 
 // He tries to focus while the final shot is still lighting his mouth.
 // The exertion closes his eyes a beat before his hands cover them.
@@ -150,7 +169,12 @@ export function topple(p: LukePose, t: number): void {
   p.flare += .177*squeeze;
   r.chin += .655*(behind-side)+.412*side;
   const voice = ease(t,.437,.753);
-  r.bite = mix(r.bite,howl(t),voice);
+  const swallow = gulp(t);
+  r.bite = mix(r.bite,howl(t)+swallow,voice);
+  r.chin += shudder(t);
+  r.neck.x -= .19*swallow;
+  p.pitch += .276*gulp(t-.056);
+  g.pressure -= .671*swallow;
   r.jawWeight = mix(r.jawWeight,1,voice);
   r.brows.x += .313*slack+.317*drag;
   r.brows.y += .202*slack-.291*behind;
@@ -159,5 +183,8 @@ export function topple(p: LukePose, t: number): void {
   const delayed = slump(t-.243), swing = sway(t-.301);
   r.tissue.z += .636*(behind-side);
   g.hair.set(.791*(behind-side),.901*(drag-bow),-.561*drag+.375*bow);
-  g.tip.set(.487*(delayed-drag)-.258*delayed-.197*bob+tongueDrop(t),.783*(swing-behind)-.176*side);
+  // The free end trails the splash, hangs low over the chin,
+  // then slowly takes the sideways cant of his floating head.
+  g.tip.set(.487*(delayed-drag)-.258*delayed-.754*bob+tongueDrop(t),
+    .783*(swing-behind)-.176*side+.287*bob);
 }

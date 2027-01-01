@@ -164,11 +164,11 @@ export class ClothWind {
   reset(): void { this.wind = 0; this.placed = false; this.send(this.clock); }
 
   /** One step of the simulation: where he is now, and whether he rolls switch. */
-  step(position: THREE.Vector3, switchStance: boolean, dt: number): void {
+  step(position: THREE.Vector3, switchStance: boolean, dt: number, exposure = 1): void {
     let travel = this.placed ? Math.hypot(position.x - this.origin.x, position.z - this.origin.z) : 0;
     if (travel > PLACED) { travel = 0; this.wind = 0; }
     this.origin.copy(position); this.placed = true;
-    this.wind = THREE.MathUtils.damp(this.wind, (switchStance ? -1 : 1) * travel / dt / WIND_SPEED, WIND_EASE, dt);
+    this.wind = THREE.MathUtils.damp(this.wind, (switchStance ? -1 : 1) * travel * exposure / dt / WIND_SPEED, WIND_EASE, dt);
     this.clockBefore = this.clock; this.clock += dt;
     this.send(this.clock);
   }

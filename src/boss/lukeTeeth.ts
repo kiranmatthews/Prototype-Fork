@@ -5,9 +5,10 @@ import type { LukePose } from './lukeActing';
 // Evaluate it in head space on both sides of the handoff. In flight the
 // same functions run with the pose frozen at the instant the root lifts.
 export const biteShader = /* glsl */`
+  uniform float heel;
   float cheekLoad(vec3 q) {
     return abs(tissue.x)*smoothstep(.25,1.99,sign(tissue.x)*q.x)
-         * (1.-smoothstep(.47,1.76,abs(q.y-.593)))*smoothstep(.21,1.78,q.z);
+         * (1.-smoothstep(.47,1.76,abs(q.y-.593+.628*heel)))*smoothstep(.21,1.78,q.z);
   }
   vec3 squashBite(vec3 q, float press, float soft) {
     float muzzle = smoothstep(1.36,2.96,q.z)*(1.-smoothstep(.72,1.62,abs(q.y-.34)));
@@ -65,6 +66,7 @@ interface Chip extends LooseTooth {
   release: number;
   launch: THREE.Matrix4;
   velocity: THREE.Vector3;
+  jet: THREE.Vector3;
   piece: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   since: number;
 }
@@ -72,6 +74,7 @@ interface Chip extends LooseTooth {
 const rotation = new THREE.Euler();
 const spin = new THREE.Matrix4();
 const flight = new THREE.Vector3();
+const directions = new THREE.Matrix3();
 const deckToRig = new THREE.Matrix4();
 const toHead = new THREE.Matrix4();
 
@@ -83,7 +86,7 @@ function enamel(centre: THREE.Vector3): THREE.ShaderMaterial {
       rest: { value: centre }, tumble: { value: new THREE.Matrix3() },
       socket: { value: new THREE.Matrix4() }, escape: { value: 0 }, heat: { value: new THREE.Vector4() },
       rigScale: { value: 1 }, lower: { value: 0 }, jawShape: { value: new THREE.Vector2() },
-      tissue: { value: new THREE.Vector4() }, wince: { value: new THREE.Vector3() },
+      heel: { value: 0 }, tissue: { value: new THREE.Vector4() }, wince: { value: new THREE.Vector3() },
       mood: { value: new THREE.Vector4() }, damage: { value: new THREE.Vector4() },
     },
     vertexShader: `
@@ -127,9 +130,12 @@ function enamel(centre: THREE.Vector3): THREE.ShaderMaterial {
         vec3 spill = heat.y*backlight(n,v)
           + heat.x*(pigment*vec3(.343,.153,.042)+(.04+.287*rim)*vec3(.372,.741,.034));
         spill += heat.z*.138*(vec3(1.,.397,.106)*(.083+rim*1.32)+(base+spill)*.621);
+        // Catch a sliver of the burst on the edge facing the mouth.
+        // Preserve the warm colour of the enamel while it turns over.
+        spill += vec3(.422,.716,.112)*rim*heat.y*1.213;
         float shine = pow(halfway,28.);
-        vec3 sky = vec3(.207,.249,.36)*rim+vec3(.387,.298,.214)*shine;
-        sky += vec3(.127,.098,.079)*(1.-light);
+        vec3 sky = vec3(.341,.286,.318)*rim+vec3(.674,.486,.304)*shine;
+        sky += vec3(.217,.177,.126)*(1.-light);
         gl_FragColor = vec4(base+mix(spill,sky,escape),1.);
         #include <colorspace_fragment>
       }
@@ -165,7 +171,7 @@ export class LukeTeeth {
       piece.matrixAutoUpdate = piece.frustumCulled = piece.visible = false;
       host.add(piece);
       this.chips.push({ ...tag, start, piece, order: order++, joint: attr.skinIndex.getX(index.getX(start)),
-        velocity: new THREE.Vector3(), launch: new THREE.Matrix4(), since: -Infinity, release: -Infinity });
+        velocity: new THREE.Vector3(), jet: new THREE.Vector3(), launch: new THREE.Matrix4(), since: -Infinity, release: -Infinity });
     }
   }
 
@@ -178,6 +184,7 @@ export class LukeTeeth {
     u.socket.value.multiplyMatrices(toHead,bones[i].matrixWorld).multiply(boneInverses[i]);
     u.lower.value = bones[i].name === 'jaw' ? 1 : 0;
     u.rigScale.value = skin.rigScale.value;
+    u.heel.value = skin.heel.value;
     for (const key of ['mood','wince','tissue','damage','jawShape']) u[key].value.copy(skin[key].value);
 
     // Give the first incisors the sideways momentum of his hand.
@@ -192,7 +199,32 @@ export class LukeTeeth {
       else if (n === 1) chip.velocity.set(hit*26.64,21.2,13.9);
       else chip.velocity.set(-hit*1.5,-13.9,21);
     } else {
-      chip.velocity.set(side*(11.8+4.5*n), 16.9-4.5*n, 18.7+1.66*n);
+      // The upper molar clears his brow. The lower fang drops towards
+      // the skater and the last tooth spins out to the opposite side.
+      const top = chip.loss === 5 && n === 0;
+      if (chip.loss === 3) {
+        // On the first return the two on his bruised side nearly
+        // trade places. Drop the lower one clear of the incisor
+        // and send its partner under the eye as his head turns.
+        if (!n) chip.velocity.set(side*20.32,9.27,18.7);
+        else if (n === 1) chip.velocity.set(side*15.43,4.84,20.36);
+        else chip.velocity.set(side*22.57,13.34,22.02);
+      } else {
+        const lift = chip.loss === 5 ? (n === 0 ? 27.63 : n === 1 ? -3.16 : 12.86) : 16.9-4.5*n;
+        chip.velocity.set(side*(top ? 34.47 : 11.8+4.5*n),lift,top ? 31.06 : 18.7+1.66*n);
+      }
+      // Blow the back teeth out through the bite first. A deck-space
+      // launch alone sends the near molars through his cheek when
+      // the blast turns his head. Keep the kick in the muzzle's own
+      // frame on release. Let gravity and the sideways fan take over.
+      const jet = chip.jet;
+      const turn = THREE.MathUtils.smoothstep(-side*chip.launch.elements[8],-.21,.51);
+      const rear = chip.loss === 4 || (chip.loss === 3 ? n === 1 : n < 2);
+      const depth = top ? 2.446 : rear ? 1.263+1.061*turn : .754;
+      const sweep = top ? 1.88 : rear ? .352+1.283*turn : .18*turn;
+      const rise = u.lower.value ? .27+.271*turn : -.067+.918*turn;
+      jet.set(-side*sweep,rise,depth+.283*n).multiplyScalar(u.rigScale.value);
+      jet.applyMatrix3(directions.setFromMatrix4(chip.launch));
     }
   }
 
@@ -225,9 +257,15 @@ export class LukeTeeth {
       if (!chip.piece.visible) continue;
       const s = chip.side, n = chip.order;
       flight.setFromMatrixPosition(chip.launch).addScaledVector(chip.velocity,t);
+      // Finite impulse with a smooth handoff to free flight.
+      const vent = Math.min(1,t/.148);
+      flight.addScaledVector(chip.jet,1-(1-vent)**3);
       flight.y -= 26*t*t;
       if (chip.loss <= 2) rotation.set(t*(9.3-4.17*n),t*s*(6.17+3.7*n),t*s*(n === 0 ? 6.62 : -11.81));
-      else rotation.set(t*(7.5+2.3*n), t*s*(5+1.72*n), -s*t*(7.43-n));
+      else {
+        const pitch = n === 1 ? -12.38 : 8.51+2.86*n;
+        rotation.set(t*pitch, t*s*(6.51+1.87*n), -s*t*(9.77-2.2*n));
+      }
       const scale = 1-THREE.MathUtils.smoothstep(t,1.02,1.33);
       const u = chip.piece.material.uniforms;
       u.tumble.value.setFromMatrix4(spin.makeRotationFromEuler(rotation)).multiplyScalar(scale);

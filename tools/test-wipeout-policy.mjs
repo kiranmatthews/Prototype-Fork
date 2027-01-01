@@ -45,6 +45,8 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     reset();
     const joints = new Map(); p.bodyGroup.traverse(o => { if (o.name && !joints.has(o.name)) joints.set(o.name, o); });
     const mount = joints.get('head-presentation'), rest = mount.scale.clone(), skullMeshes = [];
+    const skull = joints.get('meshy-head-surface'), ordinaryFace = skull.material;
+    let face, disposed = false;
     mount.traverseVisible(o => { if (o.isMesh && !o.userData.characterRenderProxy) skullMeshes.push(o); });
     assert.ok(skullMeshes.length, 'no skull drawn on the head mount');
     p.die('flick'); tick();
@@ -98,6 +100,17 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
       });
       return near;
     };
+    // Catch an arm floating clear of its rib cage in the close-up.
+    const shirt = joints.get('meshy-torso-surface');
+    function shoulderGap(side) {
+      const centre = joints.get(`shoulder-${side}`).getWorldPosition(new THREE.Vector3());
+      let nearest = Infinity;
+      for (let i = 0; i < shirt.geometry.attributes.position.count; i++) {
+        shirt.getVertexPosition(i, v).applyMatrix4(shirt.matrixWorld);
+        nearest = Math.min(nearest, centre.distanceTo(v));
+      }
+      return nearest;
+    }
     const seen = { near: Infinity, wander: [], gloves: [], caught: false, peeled: false };
     const wristHeight = side => screen(joints.get(`wrist-${side}`)).y;
     const centre = joints.get('socket-head-visual-center');
@@ -106,13 +119,29 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
       tick(); p.commitRenderStep(level); shoot(); crack.frame(camera); p.holdLensRunToShot(camera, 1); p.group.updateMatrixWorld(true);
       seen.near = Math.min(seen.near, nearest());
       const age = run.hitAge;
+      if (p.state === 'dead') {
+        assert.notEqual(skull.material, ordinaryFace, 'facial acting must leave the shared head alone');
+        if (!face) {
+          const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' };
+          skull.material.onBeforeCompile(shader);
+          face = shader.uniforms.lensFace.value;
+          skull.material.addEventListener('dispose', () => { disposed = true; });
+        }
+        if (!run.hit && run.duration - run.elapsed < .15 && face.x > .5 && face.w > .8) seen.gasp = true;
+        if (run.hit && age < .04 && face.x < .05 && Math.min(face.y, face.z) > .95) seen.clenched = true;
+        if (run.hit && age > .7 && face.x > .2 && Math.abs(face.y - face.z) > .2) seen.slack = true;
+      }
       if (run.hit && !seen.hit) {
         seen.hit = { elapsed: run.elapsed, duration: run.duration, depth: depth(centre), stop: run.stop, fill: fill(),
           centre: screen(centre).toArray().slice(0, 2) };
         seen.hands = ['left', 'right'].map(side => screen(joints.get(`wrist-${side}`)).toArray().slice(0, 2));
         seen.hips = screen(joints.get('hips')).y;
       }
-      if (run.hit && age >= .05 && !seen.flat) seen.flat = { x: mount.scale.x / rest.x, y: mount.scale.y / rest.y, z: mount.scale.z / rest.z };
+      if (run.hit && age >= .05 && !seen.flat) {
+        seen.flat = { x: mount.scale.x / rest.x, y: mount.scale.y / rest.y, z: mount.scale.z / rest.z };
+        const gaps = ['left', 'right'].map(shoulderGap);
+        assert.ok(Math.max(...gaps) < .056, `a shoulder came loose on the glass: ${gaps}`);
+      }
       if (run.hit && age >= .45 && !seen.held) seen.held = { fill: fill(), centre: screen(centre).toArray().slice(0, 2),
         x: mount.scale.x / rest.x, z: mount.scale.z / rest.z };
       if (run.hit && age <= .2) seen.wander.push(screen(centre).toArray().slice(0, 2));
@@ -127,6 +156,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
       }
       if (run.hit && age >= 2 && !seen.slid) seen.slid = screen(centre).y;
       p.restoreRenderPose();
+      assert.equal(skull.material, ordinaryFace, 'lens material outlived the draw');
       // A pause draws the last step's pose without the frame's interpolation: the face still on the glass.
       if (run.hit && age >= .3 && !seen.paused) {
         p.collapseRenderInterpolation(); p.group.updateMatrixWorld(true);
@@ -156,6 +186,8 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     assert.ok(seen.near > camera.near * 10, `the body came within the lens's near plane: ${seen.near}`);
     assert.notEqual(p.state, 'dead', 'the flicked rider never came back');
     assert.equal(p.lensRun, null, 'the lens run outlived the respawn');
+    assert.ok(seen.gasp && seen.clenched && seen.slack, 'gasp, squeeze on impact and lose focus on the slide');
+    assert.ok(disposed && !p.lensExpression, 'lens expression outlived the respawn');
     tick();
     assert.ok(mount.scale.distanceTo(rest) < 1e-6, `the flattened face outlived the respawn: ${mount.scale.toArray()}`);
     // A boss's held shot moves every frame: his stage sways under it and his blows shake it. Each step places
@@ -211,15 +243,17 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     p.holdDeathPresentation(warped.watchSeconds); crack.begin(warped, camera);
     for (let i = 0; i < 120 && !(warped.hit && warped.hitAge > .3); i++) { step(); shoot(); crack.frame(camera); }
     assert.ok(warped.hit && p.state === 'dead', 'the warped run never reached the glass');
+    p.holdLensRunToShot(camera, .3); p.restoreRenderPose();
     assert.equal(p.warpCheckpoint(stops, 1), true, 'the debug stop did not warp');
+    assert.ok(!p.lensExpression && skull.material === ordinaryFace, 'the warp left an expression on the skull');
     for (let i = 0; i < 3; i++) step();
     p.group.updateMatrixWorld(true);
     const after = { state: p.state, run: p.lensRun, drawn: p.group.position.distanceTo(p.pos), face: mount.scale.distanceTo(rest) };
     // (his shoulders a second on, where an animation runtime has drawn him back out of the death; the splat's
-    // shrug is 0.2 rad, which a bare native controller would have kept)
+    // shrug would otherwise persist under a bare native controller)
     for (let i = 0; i < 60; i++) step();
     after.shrug = Math.max(...shrugged.map((joint, i) => joint.quaternion.angleTo(built[i])));
-    assert.ok(after.state !== 'dead' && after.run === null && after.drawn < .5 && after.face < 1e-6 && after.shrug < .1,
+    assert.ok(after.state !== 'dead' && after.run === null && after.drawn < .5 && after.face < 1e-6 && after.shrug < .05,
       `the lens run outlived the warp: ${JSON.stringify({ ...after, run: !!after.run })}`);
     reset();
     // A run that sets no knock of its own (a chase boulder's) still throws the camera back the boulder's way.

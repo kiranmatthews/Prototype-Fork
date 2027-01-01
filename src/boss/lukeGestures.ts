@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { pulse, stroke } from './lukeRecoil';
 import { LukeLifting } from './lukeLifting';
+import { SLAP_DELAY } from './lukeSlap';
 import type { LukePose } from './lukeActing';
 import type { Side } from './titanRig';
 import type { LukeMove } from './titanEncounter';
@@ -34,6 +35,22 @@ const nod = stroke([-.693,0],[-.243,-.524],[-.083,-.304],[.079,1],[.228,-.42],
 const crest = stroke([-.359,0],[-.14,.19],[-.042,.551],[.061,.744],[.176,-1],
   [.307,.409],[.467,-.173],[.613,0]);
 
+// Measured from vertical in the plane through the two arm segments.
+// The knuckles stop first. The elbow continues down, kicks up once,
+// then settles over the wrist as the deck stops rocking.
+const elbow = stroke([-.17,.412],[-.124,.433],[-.078,.528],[-.04,.687],
+  [-.014,.801],[.011,.911],[.034,1.019],[.064,1.107],[.085,1.119],
+  [.139,1.051],[.231,1.118],[.328,1.08],[.494,1.127],[.828,1.088],
+  [1.109,1.125],[1.22,1.074],[1.33,.896],[1.477,.572]);
+
+// The forearm is still travelling outwards when the middle knuckle
+// catches the floor. The heel rolls over it, checks, then bears down.
+const bank = stroke([-.18,0],[-.115,-.112],[-.041,-.05],[.004,.023],
+  [.071,.24],[.12,.186],[.196,.129],[.324,.183],[.509,.148],[.751,.156],
+  [1.09,.137],[1.208,.168],[1.301,.101],[1.486,0]);
+const cushion = stroke([-.143,0],[-.038,-.173],[-.006,0],[.041,1],[.118,-.215],
+  [.237,.493],[.382,.136],[.521,.237],[.988,.13],[1.198,.26],[1.349,0]);
+
 const tug = stroke([1.669,0],[1.958,-.237],[2.198,.8],[2.265,.914],[2.441,-.252],[2.684,.112],[3.012,0]);
 
 // Chin and wrist pull in opposite directions through the wipe. A little
@@ -43,6 +60,7 @@ const sniff = stroke([-1.465,0],[-1.242,.61],[-1.144,1],[-1.032,.214],[-.936,.69
 const drag = stroke([-1.29,0],[-.952,.282],[-.749,.339],[-.563,.17],[-.39,-.722],
   [-.278,-.961],[-.171,-.657],[-.009,.346],[.089,.077],[.34,0]);
 const follow = stroke([-.318,0],[-.198,-.247],[-.037,1],[.191,.761],[.419,-.151],[.624,.059],[.781,0]);
+const snap = stroke([-.311,0],[-.224,-.324],[-.146,1],[-.055,-.41],[.038,.219],[.13,0]);
 const twitch = stroke([-.154,0],[-.047,.463],[.059,1],[.14,-.229],[.226,.059],[.322,0]);
 
 // The first intake catches in his nose. He gets further back on
@@ -68,6 +86,18 @@ const bellow = stroke([.189,.107],[.251,.068],[.303,.097],[.39,.516],[.434,.486]
 const throwChin = stroke([.023,0],[.21,-.683],[.317,-.579],[.425,.373],
   [.556,.492],[.645,-.415],[.746,-.367],[.906,.213],[1,0]);
 
+// The edge of the stone presses into the pads on the far hand.
+const bearDown = stroke([-.972,0],[-.512,.611],[-.284,.293],[-.08,.547],[.073,-.711],
+  [.262,.591],[.566,.287],[1.07,.674],[1.488,.112],[1.836,-.216],[2.236,.457],
+  [2.538,.815],[2.938,.224],[3.586,.661],[4.131,.149],[4.592,.307]);
+
+// He bears down on the stone with each intake. The burst lifts
+// the fingertips off it for an instant before he catches his grip.
+const gripBreath = stroke([-1.38,0],[-1.087,.485],[-.84,.326],[-.688,-.313],[-.494,.106],
+  [-.237,.814],[-.069,1],[.026,.773],[.153,-.937],[.298,.479],[.404,.291],[.556,-.101],[.742,0]);
+const gripRoar = stroke([.04,0],[.213,-.493],[.324,.914],[.449,.474],
+  [.637,.789],[.775,.238],[.851,-.304],[.963,0]);
+
 const sweepBack = stroke([.027,0],[.097,-.036],[.217,.169],[.385,.842],[.548,1],
   [.728,.914],[.979,.464],[1.173,.054],[1.267,0]);
 
@@ -79,6 +109,13 @@ const check = stroke([-.688,0],[-.402,-.231],[-.094,1],[.086,.93],[.269,-.321],
   [.454,-.973],[.729,-.47],[1.014,-.084],[1.332,.395],[1.553,.056],[1.919,-.287],[2.677,0]);
 const sway = stroke([0,0],[.172,.087],[.568,.792],[.994,.491],[1.722,-.746],
   [2.318,-.28],[2.764,.618],[3.422,.873],[4.092,-.403],[4.716,-.727],[5.276,0]);
+
+// The quick first syllable checks him forward. The full second
+// vowel takes the chin up, then the other shoulder catches the weight.
+const laughKick = stroke([.398,0],[.591,.574],[.722,.102],[.879,-1],[.992,-.529],
+  [1.191,.773],[1.306,.511],[1.424,.102],[1.583,-.241],[1.923,0]);
+const leanAround = stroke([.152,0],[.432,.243],[.727,.619],[.913,.984],[1.042,.821],
+  [1.267,1],[1.596,.808],[1.825,.572],[2.06,.94],[2.292,.686],[2.656,.187],[3.125,0]);
 
 /** Small poses between the large actions. These are absolute samples,
  * never springs advanced by a draw call. The stage, hit volumes and
@@ -103,6 +140,15 @@ export class LukeGestures {
   shift = 0;
   /** Air held in the cheeks, negative on an intake. */
   pressure = 0;
+  /** Difference in dilation between the two nostrils. */
+  nostril = 0;
+  /** Signed side weight and the angle of the punching elbow. */
+  readonly elbow = new THREE.Vector2();
+  /** Signed weight of the loose hand, seconds from the opposite blow. */
+  readonly counter = new THREE.Vector2();
+  readonly sweep = new THREE.Vector2();
+  /** Roll about the pads and the pressure under the knuckles. */
+  readonly knuckles = new THREE.Vector2();
   fist = 0;
   unfurl = 0;
   readonly mark = new THREE.Vector2();
@@ -110,19 +156,44 @@ export class LukeGestures {
   flickWeight = 0;
   flickFollow = -1;
 
+  /** Signed side and weight of the planted palm and tucked thumb. */
+  landing = 0;
+  landTime = 0;
+  guard = 0;
+  /** Sweep the curling fingers around the outside of the kerb. */
+  draw = 0;
+  private bearing = 0;
+  private gripAge = -10;
+  private strain = 0;
+  private roaring = false;
+
+  /** Lead with one thumb and let the weight run to the little finger. */
+  clasp(sign: number, digit: number): number {
+    if (this.bearing*sign > 0) return sign*this.bearing*bearDown(this.gripAge-.024*digit);
+    if (!this.strain) return 0;
+    const delay = (sign < 0 ? .054 : 0) + .023 * digit;
+    const flex = this.roaring ? gripRoar(this.gripAge - .277 * delay) : gripBreath(this.gripAge - delay);
+    return flex * this.strain;
+  }
+
   sample(p: LukePose, m: LukeMove, time: number, laughAge: number, sneeze: number, small: boolean): void {
+    this.landing = this.guard = this.draw = this.bearing = this.strain = 0;
     this.eyes.set(0,0,0,0);
     this.hair.set(0,0,0);
     this.tip.set(0,0);
     this.crosses = this.loll = 0;
     this.glance.set(0,0,0);
-    this.track = this.steady = this.arch = this.shift = this.pressure = 0;
+    this.track = this.steady = this.arch = this.shift = this.pressure = this.nostril = 0;
+    this.counter.set(0,0);
+    this.sweep.set(0,0);
+    this.elbow.set(0,0);
+    this.knuckles.set(0,0);
     this.fist = 0;
     this.unfurl = 0;
     this.flickWeight = 0;
     this.flickFollow = -1;
     const alive = (1-ease(laughAge,0,.215))*(1-ease(p.damage.w,0,1));
-    const free = alive*(1-pulse(p.slap,-.5,-.416,.601,1.153));
+    const free = alive*(1-pulse(p.slap,-SLAP_DELAY,-.416,.601,1.153));
     const t = time-m.windup;
     const rubbing = pulse(p.wipe,-1.459,-1.162,p.lastDrop+.271,p.lastDrop+.764);
     const snort = pulse(sneeze,small ? -.78 : -1.361,-.482,.284,.711);
@@ -132,6 +203,7 @@ export class LukeGestures {
     const cycle = p.time % 8.35;
     this.eyes.w = clear*(pulse(cycle,1.72,1.786,1.83,1.946)+pulse(cycle,6.857,6.935,6.977,7.113));
     this.lifting.sample(p,m,time,free);
+    if (m.kind === 'swat') this.deckSwat(p,time,t,free);
     if (m.kind === 'intro') this.entrance(p,time);
     if (m.kind === 'fury') this.fury(p,time/m.windup,clear);
     const breath = pulse(sneeze,small ? -.802 : -1.448,small ? -.51 : -1.218,
@@ -144,19 +216,48 @@ export class LukeGestures {
     if (rubbing > 0) this.wipe(p,p.wipe,rubbing*free);
     if (m.kind === 'hammer' || m.kind === 'grab' || m.kind === 'punch') {
       const strike = m.kind === 'hammer' ? .16 : m.kind === 'grab' ? .2 : .18;
+      if (m.kind === 'punch') this.draw = (m.side === 'l' ? 1 : -1)*pulse(time,0,.123,.164,.334);
+      else this.plant(p,m,time,t-strike,alive);
+      if (m.kind !== 'grab') {
+        const release = m.kind === 'hammer' ?
+          (m.beat === 3 ? 1-ease(time-m.since,.71,1.086) : 1) :
+          1-ease(t,1.527,2.074);
+        const sign = m.side === 'l' ? -1 : 1;
+        this.counter.set(sign*alive*ease(time,.102,.586)*release,t-strike);
+      }
       const fade = m.beat === 3 ? 1-ease(time-m.since,0,.235) : 1;
       this.strike(p,t-strike,m,fade*clear*ease(time,0,.398));
     } else if (m.kind === 'toss' && m.caught !== undefined) {
       // The body stays loaded after an early stomp. Release into
       // the cheek strike without cutting off the previous pose.
       const fade = m.beat === 6 ? 1-ease(time-m.since,0,.235) : 1;
+      this.plant(p,m,time,t-m.caught-.16,alive);
       this.strike(p,t-m.caught-.16,m,fade*clear*ease(time-m.caught,0,.356));
     } else if (m.kind === 'brood') this.watch(p,m,time,clear);
     else if (m.kind === 'ready') this.challenge(p,time,clear);
   }
 
+  /** A deck slap has three separate contacts. Tuck the thumb behind
+   * the stop, land on the heel of the hand and let the fingers fold
+   * over the near edge. A stomp can interrupt at any point in the hold. */
+  private plant(p: LukePose, m: LukeMove, time: number, t: number, alive: number): void {
+    const sign = m.side === 'l' ? 1 : -1;
+    const leaving = m.beat === (m.kind === 'toss' ? 6 : 3);
+    const off = !leaving ? 0 : m.stung ? p.slap+SLAP_DELAY : time-m.since;
+    this.landTime = t;
+    this.landing = sign*ease(t,-.428,-.132)*(1-ease(off,.143,.273));
+    if (m.kind !== 'hammer') {
+      this.bearing = -sign*alive*ease(t,-.957,-.534)*(1-ease(off,.124,.39));
+      this.gripAge = t;
+    }
+    this.guard = m.kind === 'hammer' ? sign*pulse(time,0,.064,.118,.254) : 0;
+  }
+
   private fury(p: LukePose, t: number, weight: number): void {
     const { recoil } = p;
+    this.roaring = true;
+    this.gripAge = t;
+    this.strain = .916*weight;
     const shock = pulse(t,.207,.311,.325,.406)*weight;
     const draw = weight*pulse(t,.078,.235,.309,.522);
     const speak = weight*pulse(t,.168,.286,.861,.979);
@@ -200,6 +301,9 @@ export class LukeGestures {
     const delay = breathe(t-.092)*weight;
     const side = small ? (p.hp < 1 && p.hp > .4 ? -1 : 1) : 1;
     const strength = small ? .59 : 1;
+    this.roaring = false;
+    this.gripAge = t;
+    this.strain = strength*weight;
     const h = lift*strength, ribs = delay*strength;
     recoil.chest.x -= .139*ribs;
     recoil.chest.z += .076*cross*strength;
@@ -219,19 +323,28 @@ export class LukeGestures {
     }
     const first = pulse(t,-1.36,-1.086,-.907,-.643)*weight;
     const gaspIn = pulse(t,-.718,-.467,-.241,-.104)*weight;
-    const peek = pulse(t,.215,.391,.519,.893)*weight;
-    this.glance.set(.161*cross,-.264+.148*h,Math.max(first,gaspIn));
-    // The good eye springs open first when the hitch catches. The
-    // swollen one pinches shut a few frames before the blow.
+    const peek = pulse(t,.355,.497,.582,.893)*weight;
     const promise = Math.max(first,gaspIn);
+    // Catch the first intake, then roll up into the bigger one. The
+    // hiccup passes from nostril to nostril before he squeezes shut.
+    const rollUp = weight * (pulse(t,-1.164,-.982,-.885,-.691)
+      + pulse(t,-.544,-.389,-.279,-.139));
+    this.glance.set(.217*cross,-.209+.102*h+.443*rollUp,promise);
     p.face.z *= 1-.864*promise;
+    if (!small) {
+      // Air is still carrying the skater backwards when the good eye
+      // cracks open. Keep the swollen one closed a few frames longer.
+      this.eyes.w = Math.max(this.eyes.w,pulse(t,.053,.193,.292,.463)*weight);
+      this.eyes.y += .313*weight*pulse(t,.278,.381,.418,.54);
+    }
     this.track = (small ? 0 : .962)*peek;
-    this.eyes.x += .318*first+.421*gaspIn+.137*peek;
-    this.eyes.y += .098*first+.164*peek;
-    this.eyes.z += .197*gaspIn+.16*first;
-    recoil.brows.y += .544*first+.548*gaspIn-.123*scrunch;
-    recoil.brows.x += .426*first+.967*gaspIn-.241*scrunch+.345*peek;
-    p.flare += .209*first+.231*gaspIn+.227*scrunch-.371*tail;
+    this.eyes.x += .389*first+.484*gaspIn+.117*peek;
+    this.eyes.y += .162*first+.072*peek;
+    this.eyes.z += .213*gaspIn+.166*first;
+    recoil.brows.y += .536*first+.884*gaspIn-.123*scrunch;
+    recoil.brows.x += 1.08*first+1.296*gaspIn-.241*scrunch+.375*peek;
+    this.nostril = strength*(.374*first-.314*gaspIn+.258*hit-.142*tail);
+    p.flare += .344*first+.342*gaspIn+.241*scrunch-.371*tail;
     this.pressure = .92*scrunch-.414*tail-.324*first-.217*gaspIn;
     this.hair.x += .81*(bluff(t-.104)-bluff(t))*weight*strength;
     this.hair.y += (.87*tail+.349*hit)*strength;
@@ -285,7 +398,21 @@ export class LukeGestures {
     p.roll += .121*rub-.061*sniffle-.095*look;
     p.flare += .368*sniffle-.211*rub;
     p.gape = Math.max(p.gape,.225*sniffle,.262*look+.096*drop);
-    recoil.chin += .317*rub;
+    // He sees the thread just as it parts. Keep the bridge in place
+    // while it stretches. The lip and cheek recoil a beat after it pops.
+    const thread = pulse(t,-.417,-.302,-.232,-.143)*weight;
+    const startle = pulse(t,-.269,-.167,-.133,-.014)*weight;
+    const pluck = snap(t)*weight;
+    this.nostril = .308*rub+.494*pluck;
+    recoil.chin += .317*rub+.47*pluck-.239*thread;
+    recoil.brows.x += 1.072*startle+.253*pluck;
+    recoil.brows.y -= .19*thread;
+    this.eyes.x += .245*startle;
+    this.eyes.y += .181*startle;
+    p.flare += .23*pluck;
+    p.roll += .04*pluck;
+    p.pitch -= .039*pluck;
+    p.gape = Math.max(p.gape,.199*startle+.083*pluck);
     const sniffUp = pulse(t,-1.44,-1.174,-.985,-.698)*weight;
     this.glance.set(.424,.07,.817*sniffUp);
     this.eyes.x += .193*sniffUp+.214*look;
@@ -301,7 +428,7 @@ export class LukeGestures {
   /** Drive the jaw from the recorded vowel. The ribcage and then the
    * shoulders answer it. In the gap between calls the smile holds while
    * the neck dips close to the lens. */
-  gloat(p: LukePose, t: number, breath: number, cackle: boolean,
+  gloat(p: LukePose, t: number, breath: number, cackle: boolean, syllable: number,
     mouth: number, chest: number, lag: number): void {
     const laugh = p.face.y, { recoil } = p;
     const lean = (check(breath)-heave(t)) * laugh;
@@ -329,6 +456,78 @@ export class LukeGestures {
     this.hair.x += .44*(sway(t-.135)-sway(t))*laugh;
     this.hair.y += .438*spring-.324*gasp;
     this.hair.z += .727*spring-.179*lean;
+    if (cackle) {
+      const kick = laughKick(syllable);
+      const shrug = laughKick(syllable+.054);
+      const spill = laughKick(syllable-.076);
+      p.pitch += .087*kick;
+      p.roll -= .067*kick;
+      p.shoulders += .386*shrug;
+      recoil.chest.x += .043*shrug;
+      recoil.chest.z -= .044*spill;
+      recoil.shoulder += .848*shrug;
+      recoil.chin -= .408*spill;
+      recoil.brows.x += .31*spill;
+      recoil.brows.y -= .225*kick;
+      this.pressure += .248*kick;
+      this.hair.y += .518*(spill-kick);
+    }
+    if (this.flickFollow >= 0) {
+      // Lean around the rider on the glass. Follow the slide with
+      // his good eye before throwing his head back for the cackle.
+      const watch = leanAround(t);
+      this.shift -= .814*watch;
+      recoil.chest.z += .114*watch;
+      recoil.shoulder -= .551*watch;
+      p.yaw += .123*watch;
+      p.roll += .063*leanAround(t-.092);
+    }
+    // Hold the far lid down through the glance between the calls.
+    // On the last exhale leave him grinning at the lens as we fade.
+    this.eyes.w = Math.max(this.eyes.w,ease(laugh,.229,.749));
+    const grin = ease(t,4.683,5.302);
+    if (grin > 0) {
+      recoil.lids.set(.394,.57,0,grin);
+      recoil.brows.x += .532*grin;
+      recoil.chin += .38*grin;
+      p.roll += .071*grin;
+      p.yaw += .062*grin;
+      this.glance.set(.019,-.083,grin);
+    }
+  }
+
+  /** A different warning from the flick. He sights along the right
+   * deck, checks the rider's feet, then bats them towards the bowl. */
+  private deckSwat(p: LukePose, age: number, t: number, free: number): void {
+    this.sweep.set(ease(age,0,.293)*(1-ease(t,.478,.784)),t);
+    const look = ease(age,0,.483)*free;
+    const check = pulse(t,-1.991,-1.54,-1.234,-.829)*look;
+    const cock = pulse(t,-.846,-.337,-.239,-.044)*look;
+    const hit = pulse(t,-.163,.033,.118,.376)*look;
+    const turn = pulse(t,-.041,.192,.298,.669)*look;
+    const miss = pulse(t,.129,.274,.416,.713)*look;
+    this.track = look*.946*(1-ease(t,.497,.781));
+    p.recoil.pursuit = .627*turn;
+    this.eyes.w *= 1-Math.max(cock,hit,miss);
+    this.eyes.x += .228*check-.138*cock+.264*miss;
+    this.eyes.y -= .092*cock;
+    this.eyes.z += .153*hit;
+    p.recoil.brows.x += .217*check-.231*cock+.184*miss;
+    p.recoil.brows.y += .331*check+.321*miss;
+    p.recoil.chest.y += .241*cock-.114*turn;
+    p.recoil.chest.z += .117*cock-.089*turn;
+    p.recoil.shoulder += .736*cock-.551*turn;
+    p.recoil.chin += .404*cock-.301*turn;
+    p.yaw += .044*check+.077*cock-.071*turn;
+    p.pitch -= .047*check+.091*cock-.079*hit;
+    p.roll += .094*check-.079*cock+.082*turn;
+    p.shoulders += .65*cock+.42*hit-.34*turn;
+    p.gape = Math.max(p.gape,.213*hit+.124*miss);
+    p.face.x = Math.max(p.face.x,.746*cock,.956*hit);
+    this.hair.x += .482*cock-.646*turn;
+    this.hair.y += .451*hit-.271*turn;
+    this.bearing = -look*pulse(t,-1.047,-.741,.354,.655);
+    this.gripAge = t;
   }
 
   /** Sight along the finger. Hold the narrow eye until the thumb
@@ -352,9 +551,20 @@ export class LukeGestures {
     this.hair.x += .263*(cock-sizeUp);
     this.track = .885*sizeUp;
     const push = effort*pulse(t,-.162,.074,.093,.339);
-    const miss = effort*pulse(t,.199,.403,.461,.811);
-    p.roll += .126*squint-.09*push-.067*miss;
-    p.pitch += -.104*squint+.083*push;
+    // Give the empty spot a moment. Dart at the escaping rider, then
+    // bring the chin round under the eyes. Keep following through the
+    // recovery until the next move has taken over the underlying look.
+    const missed = this.flickFollow < 0 ? effort : 0;
+    const dart = missed*pulse(t,.123,.249,1.039,1.257);
+    const miss = missed*pulse(t,.187,.374,.49,.858);
+    const turn = missed*pulse(t,.242,.511,.691,1.142);
+    const catchUp = missed*pulse(t,.34,.587,.714,.993);
+    p.recoil.pursuit = Math.max(p.recoil.pursuit,turn);
+    p.roll += .126*squint-.09*push-.135*miss+.058*catchUp;
+    p.pitch += -.104*squint+.083*push-.107*turn+.051*catchUp;
+    p.gape = Math.max(p.gape,miss*.297-.126*catchUp);
+    p.recoil.chin += .29*miss-.235*catchUp;
+    p.recoil.brows.y += .21*catchUp-.109*miss;
     const lean = effort*pulse(t,-.489,-.131,.634,.994);
     const stretch = ease(-this.mark.x,4.51,7.96)*lean;
     p.recoil.chest.x -= .088*lean+.193*stretch;
@@ -367,7 +577,7 @@ export class LukeGestures {
     this.eyes.y += .073*miss;
     this.eyes.z += .193*miss;
     this.eyes.w *= 1-Math.max(squint,push,miss);
-    if (miss > 0) this.track = .964*miss;
+    if (dart > 0) this.track = .985*dart;
     if (squint > 0) p.recoil.lids.set(.697,.006,0,squint);
     p.recoil.brows.y += .24*squint;
     p.recoil.brows.x += .499*miss;
@@ -527,6 +737,10 @@ export class LukeGestures {
     const scan = weight*pulse(t,.247,.52,fist ? 1.58 : 1.92,fist ? 1.916 : 2.254);
     const wide = fist ? side*weight*cock(t) : 0;
     this.fist = wide;
+    if (fist) {
+      this.elbow.set(side*weight*pulse(t,-.154,-.082,1.199,1.462),elbow(t));
+      this.knuckles.set(bank(t)*weight,cushion(t)*weight);
+    }
     p.recoil.shoulder += side*(.82*load+.37*hit-.26*press);
     p.recoil.chest.z += .079*wide-side*(.073*hit+.042*press);
     p.recoil.chest.y -= side*.104*hit;

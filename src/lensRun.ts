@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { characterElasticityAmplitudes } from './animation/elasticity';
+import type { CharacterProportionSettingsValue } from './character/settings';
 
 /** Something flying into the lens and cracking it: what CrackedDisplay reads (a chase boulder's run, a rider
  * flicked out of a boss's stage). */
@@ -10,6 +12,8 @@ export interface LensImpactRun {
   readonly hit: boolean;
   readonly hitAge: number;
   readonly watchSeconds: number;
+  /** Ease the fracture out of focus when the subject behind it takes over the shot. */
+  readonly glassOpacity?: number;
   /** The loop heard on the way in (none for a silent approach) and the hits heard at the glass, one per
    * crack variant. Left out, the boulder's own. */
   readonly sounds?: { readonly rush: string | null; readonly hits: readonly string[] };
@@ -52,6 +56,7 @@ const FILL = .65, LIFT = .07;
 const FILL_ACROSS = .8;
 /** However small a skull measures or wide a shot is, the glass is never nearer the eye than this (metres). */
 const NEAREST = 1;
+const SPLAT = characterElasticityAmplitudes('bail');
 /** Head over heels on the way in (whole turns, so it arrives the way it is meant to), and the roll it lands with. */
 const TURNS = 2, LAND_ROLL = .1;
 /** The camera's knock as the face hits, a twelfth of a boulder's (a kick back of 0.15 m). The face on the glass
@@ -142,7 +147,55 @@ export class BodyLensRun implements LensImpactRun {
   }
 
   get hitAge(): number { return Math.max(0, this.elapsed - this.duration); }
+  get glassOpacity(): number { return 1 - .647 * THREE.MathUtils.smootherstep(this.hitAge, .687, 1.388); }
   get slideAge(): number { return Math.max(0, this.hitAge - HOLD); }
+
+  /** Work in the rider's presentation proportions, before the two-bone
+   * arm solves. Bring the shoulders round the ribs, tuck the chin into
+   * the collar and let the chest catch up with the face on impact. */
+  private fitted?: CharacterProportionSettingsValue;
+  fit(body: Readonly<CharacterProportionSettingsValue>): Readonly<CharacterProportionSettingsValue> {
+    const w = this.spread;
+    if (!w) return body;
+    const t = this.elapsed - this.duration;
+    const ease = THREE.MathUtils.smoothstep;
+    const throwOut = ease(t,-.329,-.145)*(1-ease(t,-.109,.009));
+    const thump = ease(t,-.012,.064)*(1-ease(t,.067,.178));
+    const echo = ease(t,.102,.212)*(1-ease(t,.233,.427));
+    const slide = ease(this.slideAge,.006,.341)*(1-ease(this.slideAge,.434,.685));
+    const [chest,arm,fore,thigh,shin] = SPLAT;
+    const fit = this.fitted ??= { ...body };
+    Object.assign(fit,body);
+    fit.shoulderWidth *= 1 - .306*w;
+    fit.shortsWidth *= 1 - .102*w;
+    fit.shortsHeight *= 1 + .047*w;
+    fit.neckLength -= (.718 + .268*thump - .092*echo)*w;
+    fit.headForwardOffset += .078*w;
+    const force = .656*throwOut - thump + .436*echo;
+    fit.torsoLength *= 1 + chest*force*w;
+    fit.upperArmLength *= 1 + arm*(1.451 + .544*force + .876*slide)*w;
+    fit.forearmLength *= 1 + fore*(1.274 + .365*throwOut + 1.216*slide)*w;
+    fit.thighLength *= 1 + thigh*force*w;
+    fit.shinLength *= 1 + shin*(.475*throwOut - .631*thump + .36*echo)*w;
+    return fit;
+  }
+
+  /** Lead with one knee, then throw both boots back as the palms
+   * meet the glass. Keep the thighs inside the wide denim cuffs. */
+  splay(joint: THREE.Object3D, w: number): void {
+    const name = joint.name;
+    if (!name.startsWith('hip-') && !name.startsWith('knee-') && !name.startsWith('ankle-')) return;
+    const sign = name.endsWith('left') ? 1 : -1;
+    const t = this.elapsed - this.duration - (sign < 0 ? .056 : 0);
+    const ease = THREE.MathUtils.smoothstep;
+    const kick = Math.sin(19*t + (sign > 0 ? 1.67 : -.27)) * (1 - ease(t,-.082,.112));
+    const check = ease(t,-.124,.006) * (1 - ease(t,.102,.322));
+    if (name.startsWith('hip-')) {
+      joint.rotateX(w * (.288*kick - .115*check));
+      joint.rotateZ(w * sign * (.062*check + .066*kick));
+    } else if (name.startsWith('knee-')) joint.rotateX(w * (.53*kick + .37*check));
+    else joint.rotateX(w * (-.284*kick + .242*check));
+  }
 
   /** Distance down the glass in metres. The palms use the same travel
    * as the skull so a planted glove can hang on as the head slides. */

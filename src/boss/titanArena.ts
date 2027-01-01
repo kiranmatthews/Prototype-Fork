@@ -283,10 +283,14 @@ export class TitanArena {
     for (const mark of this.marks) mark.advance(dt);
   }
 
+  lightRider(head: THREE.Vector3, small: number): void {
+    this.stone.lightRider(head,small);
+  }
+
   /** Sample the same instant as the stage and the rider. Multiple draws
    * at one time (including pause and hit-stop) must not advance a pulse,
    * a sheet of spray, or a leaf falling past the lip. */
-  present(alpha: number, defeat: number, rider?: THREE.Vector3, head?: THREE.Vector3, feet?: readonly THREE.Vector3[]): void {
+  present(alpha: number, defeat: number, rider?: THREE.Vector3, head?: THREE.Vector3, feet?: readonly THREE.Vector3[], closeUp = 0): void {
     const time = this.clock-(1-alpha)*this.step;
     if (this.pillarStart >= 0) {
       const t = Math.max(0,time-this.pillarStart);
@@ -296,7 +300,7 @@ export class TitanArena {
     }
     this.island.update(time,defeat);
     this.stone.wet(this.slick,time);
-    this.stone.contact(rider, head, feet);
+    this.stone.contact(rider, head, feet, closeUp);
     let i = 0;
     const zones = this.stone.warnings;
     for (const mark of this.marks) {
