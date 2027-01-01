@@ -657,6 +657,24 @@ export class TitanEncounter implements BossEncounter {
       // and keep the eyes below the meter, without moving the camera
       // through the sight line between the board and the fingertips.
       target.y += .293*(1-aspect)*size;
+      // Carry the climb from the lifted pipe through the first wipe
+      // of round three. The arm crosses just where a jump crests.
+      // Work in angles so the dolly can keep following the knuckles.
+      const m = this.move;
+      const first = this.round === 3 && (m.kind === 'idle' || m.kind === 'ready' ||
+        (m.kind === 'brood' && m.x === 0 && m.beat !== 2));
+      if (!this.riderDead && (m.kind === 'shift' || first)) {
+        // Match stepShift's carry and wait before the scatter.
+        const w = m.kind === 'shift' ? this.shown-2.9-.7-SCATTER : this.acting.reaction.wipe;
+        const climb = smoother((w+3.268)/2.396)*(1-smoother((w+.063)/2.536));
+        const lift = climb*(1-smooth((aspect-.53)/.464))*(m.kind === 'ready' ? smooth(this.shown/.67) : 1);
+        const depth = (eye.z-target.z)*lift;
+        eye.x += depth*.519;
+        eye.y += depth*.599;
+        target.y += size*.154*lift;
+        // Make up the distance added by the oblique view.
+        eye.lerp(target,.151*lift);
+      }
     }
     return shot;
   }
@@ -916,8 +934,13 @@ export class TitanEncounter implements BossEncounter {
       const x = cx+(trackX-cx)*cutIn*.89;
       const y = cy-1.52+cutIn*(trackY-cy+.62);
       const side = this.round === 2 ? -1 : 1;
+      // Orbit up over the pipe as the fist arrives. On a tall phone
+      // the extra parallax separates a jump from the wrist and cuff.
+      const narrow = this.touch ? 1-smooth((aspect-.53)/.464) : 0;
+      const lift = narrow*smoother((w+1.941)/1.406)*(1-smoother((w-.374)/1.733));
+      const arc = lift*smoother((w+1.876)/1.963)*(side < 0 ? 23.24 : -9.5);
       return push(active,x,y,-2*cutIn,tall*.846-8.1*cutIn,40.4-(9.6+6.5*portrait)*cutIn,
-        25+2.6*cutIn,(side*4.6+hand.x*.073*follow)*cutIn,1.81-5.91*cutIn);
+        25+2.6*cutIn,(side*4.6+hand.x*.073*follow)*cutIn+arc,1.81-5.91*cutIn+18.28*lift);
     }
     if (m.kind === 'volley' && m.beat === 4) {
       const age = t-m.since;

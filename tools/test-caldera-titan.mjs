@@ -141,6 +141,33 @@ await withBlockworksRuntime(async r => {
     closer.apply(mobile,touch,p.pos,seconds,first);
     portrait.apply(mobile,true);
   }
+  // Follow the move across the round boundary, including the idle
+  // beat. Snapping to the first wipe would miss a whip at the join.
+  const climb = new ColossusCamera(), shot = phone.clone(), lastLook = shot.quaternion.clone();
+  const tallScreen = new CameraPortraitFraming();
+  let climbing = false, wipeViews = 0;
+  function checkClimb(d) {
+    const lift = d.move === 'shift' && d.moveT > 1;
+    const wave = climbing && (d.move === 'idle' || d.move === 'brood' && d.beat === 0);
+    if ((!lift && !wave) || p.state === 'dead') { climbing = false; return; }
+    boss.present(.5);
+    tallScreen.restore(shot);
+    climb.restore(shot);
+    climb.apply(shot,touch,p.pos,dt,!climbing);
+    tallScreen.apply(shot,true);
+    if (climbing) assert.ok(lastLook.angleTo(shot.quaternion) < .021, `phone camera snapped at ${time()} s`);
+    lastLook.copy(shot.quaternion);
+    climbing = true;
+    point.copy(p.pos).project(shot);
+    assert.ok(Math.abs(point.x) < .967 && Math.abs(point.y) < .934, `board left the shot at ${time()} s`);
+    const { wipe } = boss.rig;
+    if (wave && wipe.time > -.71 && wipe.time < -.4) {
+      ++wipeViews;
+      point.copy(wipe.knuckle).project(shot);
+      assert.ok(Math.abs(point.x) < .88 && Math.abs(point.y) < .765, 'frame the fist as it crosses the nose');
+    }
+  }
+
   function checkRecoil(side, firstFrame, seconds = dt) {
     const { rig } = boss;
     rig.bone('hand_'+side).getWorldQuaternion(wrist);
@@ -515,6 +542,7 @@ await withBlockworksRuntime(async r => {
         `jump in the shot at ${before.bomb.state} to ${d.bomb.state} at ${time()} s`);
     }
     checkActing(before,d);
+    checkClimb(d);
     if (d.move === 'flick') checkFlick(before,d);
     if (d.move === 'punch' && d.moveT > d.windup+.05 && d.moveT < d.windup+.47) {
       // His wrist stops against the pipe. The elbow should keep
@@ -819,6 +847,7 @@ await withBlockworksRuntime(async r => {
   assert.ok(smacks.get(1) < smacks.get(2)-.33, 'finish the last throw with the heel of the hand under the cheek');
   assert.ok(glares >= 11, 'all eight stomps and three rock hits drew angry reactions');
   assert.ok(snorts >= 3, 'each volley starts with a sneeze');
+  assert.ok(wipeViews >= 16, 'carried the touch camera into the last round');
   assert.ok(waves.every(count => count >= 2), 'both waves in both rounds were wiped and dropped');
   assert.ok(lowHops > 0, 'the ride included low board airs');
   assert.ok(knockdowns > 0, 'the rider went down inside the pipe');
@@ -889,6 +918,17 @@ await withBlockworksRuntime(async r => {
       }
       if (flight.elapsed < 3) assert.equal(camera.fov, lockedFov, 'no zoom while the skull is on the lens');
       else if (flight.elapsed < flight.watchSeconds) revealFov = camera.fov;
+      if (flight.elapsed > 1.87 && flight.elapsed < 3.81) {
+        // Bone Man slides down the glass. Both brow arches need to
+        // stay on screen through the wink and the first big laugh.
+        const { rig } = boss;
+        intoPipe.copy(rig.object.parent.matrixWorld).invert().premultiply(boss.frameInverse);
+        for (const side of [-1,1]) {
+          point.set(side*1.51,3.02,2.42).multiplyScalar(rig.size).applyMatrix4(rig.bone('head').matrixWorld)
+            .applyMatrix4(intoPipe).project(camera);
+          assert.ok(Math.abs(point.x) < .94 && Math.abs(point.y) < .94, `brow off screen at ${flight.elapsed}s`);
+        }
+      }
       assert.equal(p.holdingBossDeath, false, 'only the cracked display drives the flick fade');
       glass.frame(camera);
       p.holdLensRunToShot(camera, alpha);

@@ -26561,7 +26561,7 @@ The [rig guide](../tools/enemies/README.md) covers playback and skinning.
 The first local revision was playable about 21 minutes after the brief.
 The first complete desktop and phone runs were in by 2 h 48 min.
 The rest of the pass covered close-ups, consecutive frames, repeated
-playthroughs and four independent rounds of frame review.
+playthroughs and five independent rounds of frame review.
 
 Luke keeps his rig and the fight keeps its timings. Watch his eyes on
 the way up, then the shoulder that lifts before a punch. A hit on a palm
@@ -26570,8 +26570,10 @@ or jaw, with different timing for the struck eyelid, teeth and return
 glare. The pipe leaves his fingertips on the toss and lands in the heels
 of both hands before the fingers close around it.
 
-The wipe carries slime from his nose to his knuckles. The green shots
-flatten against a spin during the hit pause and stretch as they leave.
+The wipe carries slime from his nose to his knuckles. On a phone the
+camera rises above the lip, keeping the skater in view as he jumps in
+front of the cuff. Green shots flatten against a spin during the hit
+pause and stretch as they leave.
 The final catch closes his teeth on the shot before he spits it back.
 His hands come off the pipe in sequence, reach for his face, then flail
 as he hits the water. The wave breaks into patches of foam and the
@@ -26580,7 +26582,8 @@ dock torches bend in the gust.
 On a flick, Bone Man reaches for the glass and blinks as his face
 flattens. One glove holds as the other slips. The fracture stays where
 his nose hit, including on an upright phone. Luke leans into the opening
-for a wink. On the return from the introduction and the slime waves,
+for a wink. Both brows stay in shot as he throws his head back to
+laugh. On the return from the introduction and the slime waves,
 the camera now matches the playing shot’s speed as well as its aim.
 
 The input replay through all three rounds matched the original 57
