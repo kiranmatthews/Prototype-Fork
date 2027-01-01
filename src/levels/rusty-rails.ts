@@ -1,7 +1,7 @@
 import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
 
 /**
- * RUSTY RAILS · MADAME PETRA FYE — a chase down a ruined sea viaduct after a gorgon's private train, in grey box.
+ * PETRA FYE — a chase down a ruined sea viaduct after a gorgon's private train, in grey box.
  *
  * The viaduct, its rails, the train and everything thrown from it belong to the encounter
  * (src/boss/gorgonEncounter.ts), which lays the line ahead of the rider for as long as the chase lasts. What is here
@@ -37,7 +37,7 @@ const groups: CustomGroup[] = [
 ];
 
 export const RUSTY_RAILS_LEVEL: CustomLevelData = {
-  v: 1, name: 'Rusty Rails · Madame Petra Fye', encounter: 'gorgon',
+  v: 1, name: 'Petra Fye', encounter: 'gorgon',
   spawn: [0, 0.12, 0], startWarpPad: false, killY: -24, hugeDropBail: false, keepPlayFog: true,
   atmosphere: { backdrop: 'fog', fogEnabled: true, fogColor: '#2b5a68', fogNear: 60, fogFar: 330, drawDistance: 900,
     ambientSky: '#8fb6d8', ambientGround: '#3a4560', ambientIntensity: 1.25,

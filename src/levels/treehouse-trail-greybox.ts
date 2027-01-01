@@ -1,5 +1,4 @@
-// Treehouse Trail (Grey Box): a coloured greybox of the Treehouse Trail course and a copy of its
-// bonus room, for working on their layouts, and the reference for porting those layouts to Unreal.
+// Treehouse Trail and Canopy Cache are the campaign layouts and Unreal port references.
 //
 // treehouse-trail-greybox.json holds the whole course as plain data: one component per line, world
 // units in metres, Y up. treehouse-trail-greybox-bonus.json holds its bonus room the same way: a
@@ -18,8 +17,7 @@
 // look. Scenery models draw in one grey because the level sets jungleStyle 'greybox'; a surface is a
 // flat colour because its own data says tex "solid" with that colour, so new pieces need the same two fields.
 //
-// Both are registered in src/greyboxLevels.ts, which also explains how the course is opened and why
-// it records no campaign progress.
+// The campaign loads the course and its bonus together through src/greyboxLevels.ts.
 import type { CustomLevelData } from '../level';
 import level from './treehouse-trail-greybox.json';
 import bonus from './treehouse-trail-greybox-bonus.json?raw';

@@ -286,13 +286,9 @@ for (const [name, expectedOrigin] of returningFunctions) {
 const failedEntry = callsNamed(functionNamed(mainAst, "enterCampaignLevel"), "returnToWarpRoom");
 assert.equal(failedEntry.length, 1);
 assert.equal(failedEntry[0].arguments[0]?.getText(mainAst), "targetId");
-// A greybox copy opened from the Island Map goes back the same way when its presentation fails.
-const failedGreybox = callsNamed(functionNamed(mainAst, "enterGreyboxLevel"), "returnToWarpRoom");
-assert.equal(failedGreybox.length, 1);
-assert.equal(failedGreybox[0].arguments[0]?.getText(mainAst), "greyboxId");
 assert.equal(
   callsNamed(mainAst, "returnToWarpRoom").length,
-  returningFunctions.length + failedEntry.length + failedGreybox.length,
+  returningFunctions.length + failedEntry.length,
   "a Warp Room exit bypassed or duplicated the shared return paths",
 );
 
@@ -300,8 +296,7 @@ const returnHelper = functionNamed(mainAst, "returnToWarpRoom");
 const returnHelperText = returnHelper.getText(mainAst).replaceAll(/\s/g, "");
 assert.match(
   returnHelperText,
-  // A greybox copy is not a campaign level: it returns to the course it is opened from, and any
-  // other id to no course (greyboxParentKey answers null).
+  // A direct room link can still resolve its course when there is no campaign entry for the room.
   /campaignLevelById\(originLevelId\)\?\.progressKey\?\?greyboxParentKey\(originLevelId\)/,
   "the return helper does not canonicalize fallback level ids through progressKey",
 );
@@ -311,20 +306,20 @@ const returnHelperCode = ts.transpileModule(returnHelper.getText(mainAst), {
   compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext },
 }).outputText;
 for (const [mapId, available, origin, expectedTarget, expectedKey] of [
-  ["warproom", true, "jungle", "warproom", "jungle"],
+  ["warproom", true, "jungle-ruins-greybox", "warproom", "jungle"],
   ["u-edited-map", true, "flats", "u-edited-map", "test-course"],
   ["deleted-map", false, "sky", "warproom", "sky-bridge"],
   ["u-edited-map", true, "u-level", "u-edited-map", null],
-  // A greybox copy returns to the pad of the course it is opened from.
-  ["u-edited-map", true, "jungle-ruins-greybox", "u-edited-map", "jungle"],
+  // The standalone bonus link returns to its parent pad.
+  ["u-edited-map", true, "bonus-jungle-ruins-greybox", "u-edited-map", "jungle"],
 ]) {
   const events = [];
   const context = {
     campaignMapOriginId: mapId,
     findLevel: id => id === mapId && available ? { id } : null,
-    campaignLevelById: id => ({ jungle: { progressKey: "jungle" },
+    campaignLevelById: id => ({ "jungle-ruins-greybox": { progressKey: "jungle" },
       flats: { progressKey: "test-course" }, sky: { progressKey: "sky-bridge" } })[id],
-    greyboxParentKey: id => id === "jungle-ruins-greybox" ? "jungle" : null,
+    greyboxParentKey: id => id === "bonus-jungle-ruins-greybox" ? "jungle" : null,
     switchLevel: (...args) => events.push(args),
   };
   runInNewContext(returnHelperCode, context);
@@ -350,9 +345,31 @@ for (const [id, isCampaignMap, unlocked, expected] of [
     gameFlow: { async transition() {} },
   };
   runInNewContext(enterHelperCode, context);
-  context.enterCampaignLevel("jungle");
+  context.enterCampaignLevel("jungle-ruins-greybox");
   assert.equal(context.campaignMapOriginId, expected,
     `entering a campaign level from ${id} recorded the wrong map origin`);
+}
+// Opening an on-demand course uses the normal campaign transition. A failed
+// download must leave the previous level live and the map focus untouched.
+for (const fail of [false, true]) {
+  const events = [];
+  let transition;
+  const context = {
+    current: { id: "warproom" }, level: { isCampaignMap: true }, paused: true,
+    campaignLevelById: () => ({ progressKey: "jungle" }),
+    campaign: { levelPlayable: () => true, updateInventory() {}, setMapFocus: key => events.push(key) },
+    player: { lives: 4, fruit: 0 },
+    gameFlow: { transition: next => transition = next(), hide: () => events.push("hide") },
+    isGreyboxLevel: () => true, console: { error: () => events.push("error") },
+    downloadGreyboxLevel: async id => { events.push(id); if (fail) throw Error("offline"); },
+    switchLevel: id => { events.push("build " + id); return true; },
+    prepareActivePresentationAssets: async () => events.push("prepare"),
+  };
+  runInNewContext(enterHelperCode, context);
+  context.enterCampaignLevel("jungle-ruins-greybox");
+  await transition;
+  assert.deepEqual(events, fail ? ["jungle-ruins-greybox", "error"] :
+    ["jungle-ruins-greybox", "build jungle-ruins-greybox", "jungle", "prepare", "hide"]);
 }
 assert.equal(helperSwitches[0].arguments[3]?.getText(mainAst), "returnFromKey");
 
@@ -434,7 +451,7 @@ try {
   );
   const { swirls } = await server.ssrLoadModule("/src/swirls.ts");
 
-  assert.equal(CAMPAIGN_LEVELS.length, 37);
+  assert.equal(CAMPAIGN_LEVELS.length, CAMPAIGN_ISLANDS.flatMap(island=>island.levelKeys).length);
   const previousMapPoints = [[-151,22,0,1.35],[-111,22,0,4],[-71,22,0,6],[-47,22,0,3],[-111,-1,0,9],
     [48,16,0,1.35],[67,14,0,1.75],[86,14,0,2.4],[104,14,0,3.1],[-71,-1,0,11],[67,26,0,2.3],[-31,22,0,3.8],[-175,22,0,1.35]];
   const previousMap = {v:1,name:'Previous default map',spawn:[0,1,0],killY:-20,hudMode:'hub',
@@ -752,8 +769,8 @@ try {
   assert.ok(testCourse);assert.equal(testCourse.name,"Uga Ambush");
   assert.equal(campaignLevelById("flats"),null,"an unrelated skate lab still substitutes for Uga Ambush");
 
-  const onlyStart=new Set(["treehouse-trail"]);
-  assert.equal(warpLevel.campaignMapNeighbor("treehouse-trail",1,0,key=>onlyStart.has(key)),null,"locked destination accepted map navigation");
+  const onlyStart=new Set(["shore-thing"]);
+  assert.equal(warpLevel.campaignMapNeighbor("shore-thing",1,0,key=>onlyStart.has(key)),null,"locked destination accepted map navigation");
   for(const edge of CAMPAIGN_MAP_ROUTES){
     const pair=new Set([edge.from,edge.to]);
     for(const [direction,vector] of Object.entries(directionVector)) {
@@ -766,9 +783,9 @@ try {
   assert.ok(trailStart&&trailEnd);assert.equal(trailStart.style,"trail");assert.ok(trailStart.duration>0);
   assert.ok(trailStart.position.distanceTo(warpLevel.campaignMapPose("treehouse-trail").position)<1e-10);
   assert.ok(trailEnd.position.distanceTo(warpLevel.campaignMapPose("beachside-run").position)<1e-10);
-  const boardSample=warpLevel.campaignMapTravel("jungle-cup","custard-creek",.5);
+  const boardSample=warpLevel.campaignMapTravel("crab-chief","custard-creek",.5);
   assert.ok(boardSample);assert.equal(boardSample.style,"boardslide");assert.ok(boardSample.position.y>5);
-  const steepBoardSample=Array.from({length:101},(_,index)=>warpLevel.campaignMapTravel("jungle-cup","custard-creek",index/100))
+  const steepBoardSample=Array.from({length:101},(_,index)=>warpLevel.campaignMapTravel("crab-chief","custard-creek",index/100))
     .reduce((steepest,sample)=>Math.abs(sample.tangent.y)>Math.abs(steepest.tangent.y)?sample:steepest);
   assert.ok(Math.abs(steepBoardSample.tangent.y)>.15,"authored map rail lost its vertical tangent");
 
@@ -866,7 +883,7 @@ try {
   };
   controller.activate(warpLevel, null);
   assert.deepEqual(fakePlayer.group.scale.toArray(), [4.6, 4.6, 4.6]);
-  assert.equal(controller.selectedKey, "treehouse-trail");
+  assert.equal(controller.selectedKey, "shore-thing");
   assert.equal(controller.travelTo("nightworks"), false, "touch must not bypass locked progression");
   assert.deepEqual(selections.at(-1).directions, {
     up: false,
@@ -881,36 +898,39 @@ try {
     assert.ok(slot, `No displayed direction to ${key}`);return slot;
   };
   const navigateTo=key=>controller.navigate(...directionVector[directionTo(key)]);
-  controllerStore.commitClear("treehouse-trail",{});controller.refresh();
+  controllerStore.commitClear("shore-thing",{});controller.refresh();assert.equal(navigateTo("treehouse-trail"),true);settle();
+  controllerStore.commitClear('treehouse-trail-greybox',{});controller.refresh();
   assert.equal(selections.at(-1).directions.right,true);assert.equal(controller.navigate(1,0),true);settle();
   assert.equal(controller.selectedKey,"beachside-run");
-  controllerStore.commitClear("beachfront",{});controller.refresh();assert.equal(controller.navigate(1,0),true);settle();
+  controllerStore.commitClear('banana-bay-greybox',{});controller.refresh();assert.equal(controller.navigate(1,0),true);settle();
   assert.equal(controller.selectedKey,"rumblewater-run");assert.equal(controllerStore.recommendedMapLevelKey(),"rumblewater-run");
-  controllerStore.commitClear("rumblewater-run",{});controller.refresh();assert.equal(navigateTo('jungle'),true);settle();
+  controllerStore.commitClear('ripcord-river-greybox',{});controller.refresh();assert.equal(navigateTo("jungle-cup"),true);settle();
+  controllerStore.commitCompetitionWin('motu-beach-invitational-greybox');controller.refresh();assert.equal(navigateTo("jungle"),true);settle();
   assert.equal(controller.selectedKey,"jungle");assert.equal(controllerStore.recommendedMapLevelKey(),"jungle");
   assert.ok(controllerModes.includes("walk"));
-  for(const id of ["jungle","coastal-street-run"])controllerStore.commitClear(id,{});
-  controllerStore.commitCompetitionWin("jungle-cup");controller.activate(warpLevel,"jungle-cup");
+  for(const id of ['jungle-ruins-greybox','beach-street-greybox'])controllerStore.commitClear(id,{});
+  controllerStore.commitClear("caldera-vert",{});controller.activate(warpLevel,"crab-chief");
   await controller.preparePresentation();
   assert.equal(controller.diagnostics.skaters.length,6,'island relocation needs its resident skaters ready');
   controllerModes.length=0;
   assert.equal(navigateTo('custard-creek'),true);settle();assert.equal(controller.selectedKey,"custard-creek");
   assert.ok(hiddenTravelFrames>0,'island change lost its relocation transition');
   assert.ok(controllerModes.every(mode=>mode==='idle'),'cross-island relocation started an unsupported sea grind');
-  controller.refresh();assert.equal(controller.travelTo('tribal-run'),false,"uncleared Sunset Safari opened later Uga slots");
+  controller.refresh();assert.equal(controller.travelTo('tribal-run'),false,"uncleared Current Affair opened later Uga slots");
   controller.revealUnlocks(["custard-creek"]);
   const revealedNode=warpLevel.campaignWorldMap.nodeByKey.get("custard-creek");
   assert.ok(revealedNode.unlockReveal>2);const revealBeforeTick=revealedNode.unlockReveal;warpLevel.update(.25);assert.ok(revealedNode.unlockReveal<revealBeforeTick);
-  controller.enterSelected();controller.openSection("progress");assert.deepEqual(entered,["custard-creek"]);assert.deepEqual(sections,["progress"]);
-  controllerStore.commitClear("custard-creek",{crystal:true});controller.refresh();
+  controller.enterSelected();controller.openSection("progress");assert.deepEqual(entered,["sunset-safari-greybox"]);assert.deepEqual(sections,["progress"]);
+  controllerStore.commitClear('sunset-safari-greybox',{crystal:true});controller.refresh();
   for(const key of ["tribal-run","waterfall-climb","test-course"]){
     const edge=CAMPAIGN_MAP_ROUTES.find(edge=>edge.from===controller.selectedKey&&edge.to===key);
     assert.equal(navigateTo(key),true);settle();assert.equal(controller.selectedKey,key);
     if(key!=="test-course"){
       assert.equal(controllerStore.levelPlayable("test"),false,`${key} must be cleared before Uga Ambush`);
       assert.equal(controller.enterSelected(),true,`authored ${key} failed to launch`);
-      assert.equal(entered.at(-1),key);
-      controllerStore.commitClear(key,{crystal:true});controller.refresh();
+      const id=CAMPAIGN_LEVELS.find(level=>level.progressKey===key).levelId;
+      assert.equal(entered.at(-1),id);
+      controllerStore.commitClear(id,{crystal:true});controller.refresh();
     }
   }
   controller.activate(warpLevel,"treehouse-trail");assert.equal(controller.travelTo("test-course"),true);
@@ -923,13 +943,13 @@ try {
   const projected=warpLevel.campaignMapPose("drowned-crown").position.clone().project(touchCamera);
   assert.equal(controller.touchMap((projected.x+1)*422,(1-projected.y)*195,844,390,touchCamera),true);settle();
   assert.equal(controller.selectedKey,"drowned-crown","projected picking selected the wrong course");
-  controller.activate(warpLevel,"jungle-cup");controller.frameCamera(touchCamera,1/60);touchCamera.updateMatrixWorld();
+  controller.activate(warpLevel,"crab-chief");controller.frameCamera(touchCamera,1/60);touchCamera.updateMatrixWorld();
   // Off-screen travel follows the same horizontal progression as keys and
   // hints. A remote island projected behind the lens is not a tap direction.
   touchCamera.aspect = 390 / 844;
   for (let frame = 0; frame < 240; frame++) controller.frameCamera(touchCamera, 1 / 60);
   touchCamera.updateMatrixWorld();
-  const origin = warpLevel.campaignMapPose("jungle-cup").position.clone().project(touchCamera);
+  const origin = warpLevel.campaignMapPose("crab-chief").position.clone().project(touchCamera);
   const destination = warpLevel.campaignMapPose("custard-creek").position.clone().project(touchCamera);
   assert.ok(Math.abs(destination.x)>1||Math.abs(destination.y)>1||Math.abs(destination.z)>1,
     'fixture must keep the destination off-screen');
@@ -964,7 +984,7 @@ try {
   }
   controller.activate(warpLevel,'rumblewater-run');touchCamera.aspect=844/390;
   controller.frameCamera(touchCamera,1/60);touchCamera.updateMatrixWorld();
-  const sideTarget=warpLevel.campaignMapPose('jungle').position.clone().project(touchCamera);
+  const sideTarget=warpLevel.campaignMapPose('jungle-cup').position.clone().project(touchCamera);
   assert.ok((1-sideTarget.y)/2<0.74,'adjacent hub touch target overlaps the short-landscape utility hit area');
   controller.activate(warpLevel,'codex-switchback');touchCamera.aspect=390/844;
   controller.frameCamera(touchCamera,1/60);touchCamera.updateMatrixWorld();

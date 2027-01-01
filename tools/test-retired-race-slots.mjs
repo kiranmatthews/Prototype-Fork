@@ -15,9 +15,7 @@ try {
   const { CAMPAIGN_LEVELS: levels, CAMPAIGN_MAP_ROUTES: routes, CampaignStore, campaignLevelByKey: byKey } = c;
   // The physical row, serialized editor index and world position are independent.
   const slots = [
-    ['country-club',  'island-4',      2, 32, [140, 2.3,   65], 'carlisle-coast',     'rooftop-relay'],
     ['quagmire-race', 'island-5',      5, 39, [ 42,   3,  237], 'nightworks',         'quagmire-boss'],
-    ['secret-6',      'hidden-shores', 5, 46, [ 24, 129,  -33], 'secret-5',           'secret-7'],
   ];
   assert.deepEqual(levels.filter(d => d.inactive).map(d => d.progressKey), slots.map(([key]) => key));
   assert.deepEqual(routes.flatMap(route => route.segments), c.CAMPAIGN_MAP_EDGES);
@@ -147,8 +145,9 @@ try {
   // If neither neighbour is playable, fall back to the ordinary frontier.
   // Keep old awards out of totals, unlocks and save thumbnails.
   const old = new CampaignStore(), original = old.newGame(2);
-  old.commitClear('treehouse-trail', rewards);
-  old.commitTimeTrial('treehouse-trail', {time:77, medal:'silver'});
+  old.commitClear('shore-thing', {});
+  old.commitClear(byKey('treehouse-trail').levelId, rewards);
+  old.commitTimeTrial(byKey('treehouse-trail').levelId, {time:77, medal:'silver'});
   const totals = old.totals();
   for (const [key] of slots) {
     original.mapFocus = original.lastFinishedLevel = key;
@@ -161,14 +160,14 @@ try {
     assert.equal(loaded.levels[key].bestTime, 43);
     assert.equal(resumed.runModesUnlocked(byKey(key).levelId), false);
     assert.equal(resumed.levelPlayable(key), false);
-    assert.equal(resumed.levelProgress('treehouse-trail').timeMedal, 'silver');
+    assert.equal(resumed.levelProgress(byKey('treehouse-trail').levelId).timeMedal, 'silver');
     assert.deepEqual(resumed.totals(), totals);
   }
   // A saved editor override used to become a user-defined level when its
   // built-in disappeared. Neither a bookmark nor a debug menu can revive it.
   const registry = await server.ssrLoadModule('/src/level.ts');
   const retired = [...slots.map(([key]) => byKey(key).levelId),
-    'slip', 'slipstream-2', 'astra-chimeworks', 'slipstream-continuous', 'slipstream-race'];
+    'country-club', 'coconut-cart-rally', 'slip', 'slipstream-2', 'astra-chimeworks', 'slipstream-continuous', 'slipstream-race'];
   const data = { v:1, name:'Old save', spawn:[0,1,0], killY:-10, components:[
     {t:'platform', p:[0,0,0], s:[6,1,40]}, {t:'gate', p:[0,0,-12]},
   ] };

@@ -19,8 +19,7 @@
 // tow kite) keep their own look. Surfaces are flat because their own data says tex "solid" with a
 // colour, so new pieces need the same two fields.
 //
-// Both are registered in src/greyboxLevels.ts, which also explains how the course is opened and why
-// it records no campaign progress.
+// The campaign loads the course and its bonus together through src/greyboxLevels.ts.
 import type { CustomLevelData } from '../level';
 import level from './beach-street-greybox.json';
 import bonus from './beach-street-greybox-bonus.json?raw';

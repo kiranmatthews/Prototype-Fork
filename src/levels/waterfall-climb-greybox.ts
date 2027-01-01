@@ -3,8 +3,8 @@
 // Edit waterfall-climb-greybox.json by hand or export it from the editor. Its numbered
 // groups, colour key and movement tests are described in docs/WATERFALL_CLIMB_GREYBOX.md.
 //
-// The pad at the foot of the first falls still opens the original greybox bonus room.
-// Both files are independent of the campaign and of each other. See src/greyboxLevels.ts.
+// The pad at the foot of the first falls opens the Slimewire Stream bonus.
+// The campaign loads the two files together through src/greyboxLevels.ts.
 import type { CustomLevelData } from '../level';
 import level from './waterfall-climb-greybox.json?raw';
 import bonus from './waterfall-climb-greybox-bonus.json?raw';

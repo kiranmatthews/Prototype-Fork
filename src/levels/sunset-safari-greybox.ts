@@ -1,11 +1,9 @@
-// Sunset Safari (Grey Box) is a standalone, editable port reference. The main
+// Current Affair is the campaign course and Unreal port reference. The main
 // course was laid out anew in December 2026. Its flat colours distinguish
 // banks, springs, takeoffs and high routes. See docs/SUNSET_SAFARI_GREYBOX.md.
 //
-// The two JSON files are the level sources (metres, Y up). Willowmill Cache
-// is still the independently editable grey box of the original bonus room.
-// Never refresh either one from the campaign. src/greyboxLevels.ts registers
-// both with the picker and keeps them outside campaign progress.
+// The two JSON files hold the campaign course and Willowmill Cache (metres, Y up).
+// Edit them in place. The file IDs still use sunset-safari for links and saved edits.
 import type { CustomLevelData } from '../level';
 import level from './sunset-safari-greybox.json';
 import bonus from './sunset-safari-greybox-bonus.json?raw';

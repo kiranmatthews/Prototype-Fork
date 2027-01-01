@@ -1,8 +1,7 @@
 # Carlisle Coast · nets up, ice down
 
 [Play the grey box](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=carlisle-coast-greybox)
-or choose **Carlisle Coast (Grey Box)** in the side menu. It is an editable port reference.
-Its boxes, crystal and times stay out of the campaign. The published Carlisle Coast is a course of its own and has not changed.
+or choose **Carlisle Coast** in the side menu. This is the opening course of Maynard Quay.
 
 ![Plan and side view of the course: orange nets climb, blue slides come down again](CARLISLE_COAST_GREYBOX.svg)
 

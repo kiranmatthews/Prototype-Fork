@@ -1,8 +1,7 @@
 # Haunted Hassle · the last train
 
 [Play the grey box](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=haunted-hassle-greybox)
-or choose **Haunted Hassle (Grey Box)** in the side menu. The park is an
-editable port reference. Its prizes and times stay out of the campaign.
+or choose **Haunted Hassle** in the side menu. This course leads to Deadwater Cup.
 
 ![The park map, from the ticket windows at bottom left to the train at the top](HAUNTED_HASSLE_GREYBOX.svg)
 

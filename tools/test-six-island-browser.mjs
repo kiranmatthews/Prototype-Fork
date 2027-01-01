@@ -8,7 +8,7 @@ const active=page=>page.waitForFunction(()=>window.__game&&!window.__game.gameFl
 try{
  const page=await browser.newPage({viewport:{width:1280,height:720}});
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto(base+'?playtest&level=warproom&lite');await active(page);
+ await page.goto(base+'?playtest&level=warproom&lockedProgression');await active(page);
  const islands=await page.evaluate(async()=>{const c=await import('/src/campaign.ts');return c.CAMPAIGN_ISLANDS;});
  // Verify actual supported hub geometry and reciprocal traversal at every edge.
  checks.push(await page.evaluate(async()=>{
@@ -25,7 +25,7 @@ try{
  }));
  assert.equal(checks.at(-1).islands,6);assert.deepEqual(checks.at(-1).failures,[]);
  await page.evaluate(()=>window.__game.gameFlow.showMapSection('level-select'));
- assert.deepEqual(await page.locator('.game-level-row').evaluateAll(rows=>rows.map(row=>row.dataset.levelKey)),['treehouse-trail']);
+ assert.deepEqual(await page.locator('.game-level-row').evaluateAll(rows=>rows.map(row=>row.dataset.levelKey)),['shore-thing']);
  assert.equal(await page.getByRole('button',{name:'Next island',exact:true}).isEnabled(),false);
  await page.evaluate(()=>{const g=window.__game;for(const progress of Object.values(g.campaign.active.levels))Object.assign(progress,{cleared:true,boxGem:true,timeMedal:'gold',cup:true});g.gameFlow.showMapSection('level-select');});
  for(const [index,island] of islands.entries()){
@@ -42,7 +42,7 @@ try{
  }
  checks.push({kind:'desktop-atlas',pages:6,lockedLaunches:0});
  // Main progression travels through the real controller. Completion data stays ephemeral.
- await page.evaluate(async()=>{const g=window.__game,c=await import('/src/campaign.ts');for(const d of c.CAMPAIGN_LEVELS)Object.assign(g.campaign.active.levels[d.progressKey],{cleared:true,boxGem:true,timeMedal:'gold',cup:true});g.gameFlow.hide();g.getLevel().setCampaignMapProgress('treehouse-trail',id=>g.campaign.levelProgress(id),key=>g.campaign.levelUnlocked(key));});
+ await page.evaluate(async()=>{const g=window.__game,c=await import('/src/campaign.ts');for(const d of c.CAMPAIGN_LEVELS)Object.assign(g.campaign.active.levels[d.progressKey],{cleared:true,boxGem:true,timeMedal:'gold',cup:true});g.gameFlow.hide();g.getLevel().setCampaignMapProgress('shore-thing',id=>g.campaign.levelProgress(id),key=>g.campaign.levelUnlocked(key));});
  const edges=await page.evaluate(async()=> (await import('/src/campaign.ts')).CAMPAIGN_MAP_ROUTES);
  for(const {to:key,fromDirection:direction} of edges){
   await page.keyboard.press({up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'}[direction]);
@@ -51,7 +51,7 @@ try{
    await page.waitForTimeout(300);await page.screenshot({path:`${output}/map-${key}.png`});console.log('map reached',key);
   }
  }
- checks.push({kind:'keyboard-map-traversal',destinations:keys.length});
+ checks.push({kind:'keyboard-map-traversal',destinations:edges.length+1});
  // Planned nodes permit map travel but not confirm-entry.
  await page.keyboard.press('Enter');await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>window.__game.getCurrentLevel().id),'warproom');
  await page.close();
@@ -59,7 +59,7 @@ try{
  for(const [width,height,touch,lite]of [[390,844,true,true],[844,390,true,true],[1024,768,false,true],[1280,720,false,false]]){
   const context=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,deviceScaleFactor:1}),p=await context.newPage();
   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
-  await p.goto(base+'?playtest&level=warproom'+(lite?'&lite':''));await active(p);
+  await p.goto(base+'?playtest&level=warproom&lockedProgression'+(lite?'&lite':''));await active(p);
   await p.evaluate(()=>{const g=window.__game;for(const progress of Object.values(g.campaign.active.levels))Object.assign(progress,{cleared:true,boxGem:true,timeMedal:'gold',cup:true});g.gameFlow.showMapSection('level-select');});
   for(let i=0;i<6;i++){
    await p.waitForTimeout(180);
@@ -78,7 +78,7 @@ try{
   }
   checks.push({kind:'responsive',width,height,touch,lite,pages:6});console.log('responsive passed',width,height,lite?'lite':'full');
   // On a fresh save, only the opening course can start. Tap through the real host callback.
-  if(touch&&width===390){await p.evaluate(()=>{const g=window.__game;g.campaign.startEphemeral();g.gameFlow.showMapSection('level-select');});await p.locator('[data-level-key="treehouse-trail"]').tap();await p.waitForFunction(()=>window.__game.getCurrentLevel().id==='treehouse-trail'&&!window.__game.gameFlow.blocksGameplay,null,{timeout:120000});checks.push({kind:'real-touch-launch',id:'treehouse-trail'});}
+  if(touch&&width===390){await p.evaluate(()=>{const g=window.__game;g.campaign.startEphemeral();g.gameFlow.showMapSection('level-select');});await p.locator('[data-level-key="shore-thing"]').tap();await p.waitForFunction(()=>window.__game.getCurrentLevel().id==='shore-thing'&&!window.__game.gameFlow.blocksGameplay,null,{timeout:120000});checks.push({kind:'real-touch-launch',id:'shore-thing'});}
   await context.close();
  }
  assert.deepEqual(errors,[]);

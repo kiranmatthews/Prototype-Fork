@@ -13,6 +13,19 @@
       {"asset":"../desert-canyon/plants/dry-bunchgrass","p":[-4.5,0,6.5],"extent":1.6,"yaw":-30}
     ]
   },
+  "shore-thing": {
+    "theme": "Shore Thing · beach path and palms",
+    "footprint": [36, 32],
+    "pieces": [
+      {"asset":"palm","p":[-10,0,-11],"extent":15,"yaw":15},
+      {"asset":"palm","p":[8,0,-13],"extent":13,"yaw":50},
+      {"asset":"sandstone","p":[0,0,-15],"extent":12,"yaw":-15},
+      {"asset":"log","p":[-6,0,-7],"extent":6,"yaw":25},
+      {"asset":"fern","p":[6,0,-6],"extent":4,"yaw":38},
+      {"asset":"hibiscus","p":[-8,0,6],"extent":4,"yaw":0},
+      {"asset":"leaf","p":[8,0,6],"extent":5,"yaw":30}
+    ]
+  },
   "treehouse-trail": {
     "theme": "The actual layered treehouse and ancient canopy",
     "pieces": [
@@ -1367,6 +1380,19 @@
       38
     ]
   },
+  "king-tide": {
+    "theme": "King Tide · driftwood and cargo on the sandbar",
+    "footprint": [36, 32],
+    "pieces": [
+      {"asset":"tiki","p":[0,0,-14],"extent":14,"yaw":0},
+      {"asset":"palm","p":[-11,0,-15],"extent":15,"yaw":30},
+      {"asset":"log","p":[7,0,-10],"extent":8,"yaw":45},
+      {"asset":"log","p":[-7,0,-9],"extent":7,"yaw":-35},
+      {"asset":"cargo","p":[10,0,-14],"extent":8,"yaw":20},
+      {"asset":"boulder","p":[-8,0,6],"extent":4,"yaw":0},
+      {"asset":"cargo","p":[8,0,7],"extent":4,"yaw":10}
+    ]
+  },
   "waterpark": {
     "theme": "Abandoned slide tower and lifeguard station",
     "pieces": [
@@ -1951,10 +1977,10 @@
     ]
   },
   "country-club": {
-    "theme": "Golf cart, putting green and original estate trees",
+    "theme": "Pier Pressure · waterfront boardwalk",
     "pieces": [
       {
-        "asset": "country-club-cart",
+        "asset": "boardwalk",
         "p": [
           -4,
           -0.15,
@@ -2948,90 +2974,6 @@
         ],
         "extent": 15,
         "yaw": 7,
-        "size": [
-          19,
-          2.6,
-          9
-        ]
-      }
-    ]
-  },
-  "secret-6": {
-    "theme": "Heavenly tiki sanctuary \u00b7 reserved course entrance",
-    "footprint": [
-      36,
-      32
-    ],
-    "pieces": [
-      {
-        "asset": "sky-spirit-totem",
-        "p": [
-          -9,
-          0,
-          -7
-        ],
-        "extent": 9,
-        "yaw": 12
-      },
-      {
-        "asset": "sky-spirit-totem",
-        "p": [
-          10,
-          0,
-          -11
-        ],
-        "extent": 7,
-        "yaw": -18
-      },
-      {
-        "asset": "palm",
-        "p": [
-          -12.9,
-          0,
-          -17
-        ],
-        "extent": 12,
-        "yaw": 0
-      },
-      {
-        "asset": "palm",
-        "p": [
-          12.9,
-          0,
-          -18
-        ],
-        "extent": 12,
-        "yaw": 0
-      },
-      {
-        "asset": "brazier",
-        "p": [
-          -7,
-          0,
-          7
-        ],
-        "extent": 3.6,
-        "yaw": 0
-      },
-      {
-        "asset": "fern",
-        "p": [
-          8,
-          0,
-          7
-        ],
-        "extent": 4.8,
-        "yaw": 0
-      },
-      {
-        "asset": "shelf",
-        "p": [
-          4,
-          -0.35,
-          -17
-        ],
-        "extent": 15,
-        "yaw": 14,
         "size": [
           19,
           2.6,

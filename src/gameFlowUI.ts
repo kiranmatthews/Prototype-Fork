@@ -29,7 +29,7 @@ import {
   CampaignStore,
   TIME_MEDALS, defaultMedalTimes, medalForTime, earnedTimeMedal,
   type MedalTimes, type TimeMedal,
-  campaignLevelByKey, campaignHasCourseRewards, campaignHasTimeTrial, levelAllowsCrystal,
+  campaignLevelByKey, campaignCourseStatus, campaignHasTimeTrial, levelAllowsCrystal,
   campaignSavePreviewLevel,
   type CampaignSaveV1,
   type GameAudioOptions,
@@ -1498,8 +1498,9 @@ export class GameFlowUI {
       this.invalidatePreCrt(); return;
     }
     if (!this.campaign.levelPlayable(key)) detail.append(text('p',status,'game-level-status'));
-    if (!campaignHasCourseRewards(definition) && !definition.competition) {
-      detail.append(text('p',progress?.cleared ? 'BOSS DEFEATED' : 'BOSS FIGHT','game-level-record-title'));
+    const courseStatus = campaignCourseStatus(definition, progress?.cleared);
+    if (courseStatus) {
+      detail.append(text('p',courseStatus,'game-level-record-title'));
       this.invalidatePreCrt(); return;
     }
     const rewards = element('div', 'game-level-rewards');

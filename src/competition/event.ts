@@ -1,6 +1,6 @@
-import {competitionCourse,type CompetitionCourse} from './courses';
+import {competitionCourse, MOTU_COMPETITION_ID, type CompetitionCourse} from './courses';
 /** Shared three-run competition; each venue owns its identity and framing. */
-export const JUNGLE_CUP_ID = 'jungle-cup';
+export const JUNGLE_CUP_ID = MOTU_COMPETITION_ID;
 export const COMPETITION_TUNING = {
   runSeconds: 60,
   perfectRunTarget: 12000,

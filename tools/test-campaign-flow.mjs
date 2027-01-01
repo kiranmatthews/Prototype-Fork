@@ -48,12 +48,13 @@ failedWrites.add(audioKey);assert.doesNotThrow(()=>campaign.saveGameAudioOptions
 failedWrites.delete(audioKey);memory.delete(audioKey);
 
 assert.ok(campaign.CAMPAIGN_LEVELS.length >= 20);
-assert.equal(campaign.resolveRelicTime('jungle'), 150);
+const ruins = campaign.campaignLevelByKey('jungle').levelId;
+assert.equal(campaign.resolveRelicTime(ruins), 480);
 assert.equal(campaign.resolveRelicTime('editor-course', { relicTime: 83.75 }), 83.75);
-assert.equal(campaign.resolveRelicTime('jungle', { relicTime: 45.125 }), 45.125);
+assert.equal(campaign.resolveRelicTime(ruins, { relicTime: 45.125 }), 45.125);
 for (const relicTime of [0, -1, NaN, Infinity, '70', null, 86401]) {
   assert.equal(campaign.validRelicTime(relicTime), false);
-  assert.equal(campaign.resolveRelicTime('jungle', { relicTime }), 150);
+  assert.equal(campaign.resolveRelicTime(ruins, { relicTime }), 480);
 }
 // Island assignments, prerequisite gates and secret requirements are exercised
 // in test-six-island-campaign.mjs. Keep this suite focused on durable storage.
@@ -87,29 +88,29 @@ const debugReload = new campaign.CampaignStore();
 debugReload.load(1);
 assert.equal(debugReload.debugUnlockAll, true);
 assert.equal(debugReload.levelPlayable('secret-5'), true);
-assert.equal(store.runModesUnlocked('jungle'), false);
+assert.equal(store.runModesUnlocked(ruins), false);
 assert.equal(store.setDebugUnlockAll(false), true);
 assert.equal(store.levelPlayable('secret-5'), false);
-assert.equal(store.levelPlayable('treehouse-trail'), true);
+assert.equal(store.levelPlayable(campaign.CAMPAIGN_START_LEVEL_KEY), true);
 failedWrites.add('solProtoDebugUnlockAllLevels');
 assert.equal(store.setDebugUnlockAll(true), false);
 assert.equal(store.levelPlayable('secret-5'), true, 'blocked storage still permits this session');
 failedWrites.delete('solProtoDebugUnlockAllLevels');
 store.setDebugUnlockAll(false);
 assert.equal(new campaign.CampaignStore().debugUnlockAll, false);
-assert.equal(store.runModesUnlocked("jungle"), false);
-store.levelProgress("jungle").crystal = true;
-assert.equal(store.runModesUnlocked("jungle"), false, "a crystal without a completed level cannot unlock time trial");
-store.levelProgress("jungle").crystal = false;
+assert.equal(store.runModesUnlocked(ruins), false);
+store.levelProgress(ruins).crystal = true;
+assert.equal(store.runModesUnlocked(ruins), false, "a crystal without a completed level cannot unlock time trial");
+store.levelProgress(ruins).crystal = false;
 
-store.commitClear("jungle", {
+store.commitClear(ruins, {
   crystal: true,
   boxGem: true,
   comboGem: false,
 });
-assert.equal(store.runModesUnlocked("jungle"), true);
+assert.equal(store.runModesUnlocked(ruins), true);
 assert.equal(
-  store.levelProgress("jungle")?.bestTime,
+  store.levelProgress(ruins)?.bestTime,
   undefined,
   "an ordinary clear polluted time-trial best time",
 );
@@ -129,7 +130,7 @@ assert.equal(restored.continueSlot(), 1, "Continue did not survive a reload");
 const loaded = restored.load(1);
 assert.equal(loaded?.lives, 7);
 assert.equal(loaded?.fruit, 63);
-assert.equal(restored.runModesUnlocked("jungle"), true);
+assert.equal(restored.runModesUnlocked(ruins), true);
 assert.equal(restored.recommendedMapLevelKey(), "jungle");
 
 restored.resetInventory();
@@ -218,19 +219,19 @@ manual.newGame(1);
 manual.newGame(2);
 assert.ok(manual.load(1));
 manual.updateInventory(9, 88);
-manual.commitClear("jungle", {
+manual.commitClear(ruins, {
   crystal: true,
   boxGem: true,
   comboGem: true,
 });
-manual.commitTimeTrial("jungle", { time: 60, timeRelic: true });
-manual.commitTimeTrial("jungle", { time: 72, timeRelic: false });
+manual.commitTimeTrial(ruins, { time: 60, timeRelic: true });
+manual.commitTimeTrial(ruins, { time: 72, timeRelic: false });
 assert.equal(manual.dirty, true);
 assert.equal(manual.active?.lives, 9);
-assert.equal(manual.levelProgress("jungle")?.crystal, true);
-assert.equal(manual.levelProgress("jungle")?.timeRelic, true);
+assert.equal(manual.levelProgress(ruins)?.crystal, true);
+assert.equal(manual.levelProgress(ruins)?.timeRelic, true);
 assert.equal(
-  manual.levelProgress("jungle")?.bestTime,
+  manual.levelProgress(ruins)?.bestTime,
   60,
   "a slower repeated trial replaced the one-minute best time",
 );
@@ -249,7 +250,7 @@ assert.equal(manual.listSlots()[0]?.levels.jungle.crystal, false);
 const diskBeforeSave = new campaign.CampaignStore();
 assert.equal(diskBeforeSave.autosaveEnabled, false, "autosave toggle was not durable");
 assert.equal(diskBeforeSave.load(1)?.lives, 4);
-assert.equal(diskBeforeSave.levelProgress("jungle")?.crystal, false);
+assert.equal(diskBeforeSave.levelProgress(ruins)?.crystal, false);
 
 assert.equal(
   manual.load(2),
@@ -270,7 +271,7 @@ assert.equal(manual.listSlots()[0]?.levels.jungle.crystal, false);
 // alias. Discard restores that exact durable baseline.
 assert.ok(manual.load(1));
 manual.updateInventory(8, 44);
-manual.commitClear("jungle", {
+manual.commitClear(ruins, {
   crystal: true,
   boxGem: false,
   comboGem: false,
@@ -287,7 +288,7 @@ if (manualSave.ok) {
 assert.equal(manual.listSlots()[0]?.lives, 8);
 assert.equal(manual.listSlots()[0]?.levels.jungle.crystal, true);
 
-manual.commitClear("rumblewater-run", {
+manual.commitClear('ripcord-river-greybox', {
   crystal: true,
   boxGem: true,
   comboGem: false,
@@ -296,7 +297,7 @@ assert.equal(manual.dirty, true);
 assert.equal(manual.listSlots()[0]?.levels["rumblewater-run"].crystal, false);
 const discarded = manual.discardActiveChanges();
 assert.equal(discarded?.levels["rumblewater-run"].crystal, false);
-assert.equal(manual.levelProgress("rumblewater-run")?.crystal, false);
+assert.equal(manual.levelProgress('ripcord-river-greybox')?.crystal, false);
 assert.equal(manual.dirty, false);
 
 // A failed localStorage write must not advance the durable data/timestamp or
@@ -368,38 +369,38 @@ assert.deepEqual(new campaign.CampaignStore().saveActive(), {
 memory.clear();
 const trialOnly = new campaign.CampaignStore();
 trialOnly.newGame(1);
-trialOnly.commitTimeTrial("jungle", { time: 61, timeRelic: false });
-assert.equal(trialOnly.levelProgress("jungle")?.cleared, false);
-assert.equal(trialOnly.levelProgress("jungle")?.crystal, false);
-assert.equal(trialOnly.levelProgress("jungle")?.boxGem, false);
-assert.equal(trialOnly.levelProgress("jungle")?.comboGem, false);
-assert.equal(trialOnly.levelProgress("jungle")?.bestTime, 61);
-assert.equal(trialOnly.runModesUnlocked("jungle"), false, "legacy trial records must not bypass the secured crystal requirement");
-trialOnly.commitTimeTrial("jungle", { time: 60, timeRelic: true });
-trialOnly.commitTimeTrial("jungle", { time: 75, timeRelic: false });
-assert.equal(trialOnly.levelProgress("jungle")?.bestTime, 60);
-assert.equal(trialOnly.levelProgress("jungle")?.timeRelic, true);
-assert.deepEqual(trialOnly.levelProgress("jungle")?.trialTimes, [60, 61, 75]);
-trialOnly.commitTimeTrial("jungle", { time: 65, timeRelic: false });
-trialOnly.commitTimeTrial("jungle", { time: NaN, timeRelic: false });
-assert.deepEqual(trialOnly.levelProgress("jungle")?.trialTimes, [60, 61, 65], "only the fastest valid three trials belong on the map");
+trialOnly.commitTimeTrial(ruins, { time: 61, timeRelic: false });
+assert.equal(trialOnly.levelProgress(ruins)?.cleared, false);
+assert.equal(trialOnly.levelProgress(ruins)?.crystal, false);
+assert.equal(trialOnly.levelProgress(ruins)?.boxGem, false);
+assert.equal(trialOnly.levelProgress(ruins)?.comboGem, false);
+assert.equal(trialOnly.levelProgress(ruins)?.bestTime, 61);
+assert.equal(trialOnly.runModesUnlocked(ruins), false, "legacy trial records must not bypass the secured crystal requirement");
+trialOnly.commitTimeTrial(ruins, { time: 60, timeRelic: true });
+trialOnly.commitTimeTrial(ruins, { time: 75, timeRelic: false });
+assert.equal(trialOnly.levelProgress(ruins)?.bestTime, 60);
+assert.equal(trialOnly.levelProgress(ruins)?.timeRelic, true);
+assert.deepEqual(trialOnly.levelProgress(ruins)?.trialTimes, [60, 61, 75]);
+trialOnly.commitTimeTrial(ruins, { time: 65, timeRelic: false });
+trialOnly.commitTimeTrial(ruins, { time: NaN, timeRelic: false });
+assert.deepEqual(trialOnly.levelProgress(ruins)?.trialTimes, [60, 61, 65], "only the fastest valid three trials belong on the map");
 const recordsReloaded = new campaign.CampaignStore();
 recordsReloaded.load(1);
-assert.deepEqual(recordsReloaded.levelProgress("jungle")?.trialTimes, [60, 61, 65], "trial ranks did not persist");
+assert.deepEqual(recordsReloaded.levelProgress(ruins)?.trialTimes, [60, 61, 65], "trial ranks did not persist");
 trialOnly.setAutosave(false);
-trialOnly.commitTimeTrial("jungle", { time: 50, timeRelic: true });
+trialOnly.commitTimeTrial(ruins, { time: 50, timeRelic: true });
 trialOnly.discardActiveChanges();
-assert.deepEqual(trialOnly.levelProgress("jungle")?.trialTimes, [60, 61, 65], "working trial history mutated the durable snapshot");
+assert.deepEqual(trialOnly.levelProgress(ruins)?.trialTimes, [60, 61, 65], "working trial history mutated the durable snapshot");
 const savedRecords = memory.get("solProtoCampaignSavesV1");
 const legacySlots = JSON.parse(savedRecords);
 delete legacySlots[0].levels.jungle.trialTimes;
 memory.set("solProtoCampaignSavesV1", JSON.stringify(legacySlots));
 const legacyRecords = new campaign.CampaignStore(); legacyRecords.load(1);
-assert.deepEqual(legacyRecords.levelProgress("jungle")?.trialTimes, [60], "old best time must seed one real record, not invented extra places");
+assert.deepEqual(legacyRecords.levelProgress(ruins)?.trialTimes, [60], "old best time must seed one real record, not invented extra places");
 legacySlots[0].levels.jungle.trialTimes = [null, -5, "45", 90, 65, 61, 70];
 memory.set("solProtoCampaignSavesV1", JSON.stringify(legacySlots));
 const malformedRecords = new campaign.CampaignStore(); malformedRecords.load(1);
-assert.deepEqual(malformedRecords.levelProgress("jungle")?.trialTimes, [60, 61, 65], "save normalization must retain the legacy best and reject invalid times");
+assert.deepEqual(malformedRecords.levelProgress(ruins)?.trialTimes, [60, 61, 65], "save normalization must retain the legacy best and reject invalid times");
 memory.set("solProtoCampaignSavesV1", savedRecords);
 
 assert.deepEqual(
@@ -452,14 +453,14 @@ for (const [modern,bonus,expected] of [[true,false,true],[false,false,false],[tr
   assert.equal(player.endlessDeaths,expected);assert.equal(hud,expected);
 }
 const branches=new campaign.CampaignStore();branches.newGame(3);
-for(const id of ['jungle','test','sky','dark','beachfront','coastal-street-run'])branches.commitClear(id,{});
-for(const id of ['codex-lab','waterpark']) {
+for(const id of [ruins,'test','sky','dark','banana-bay-greybox','beach-street-greybox'])branches.commitClear(id,{});
+for(const id of ['haunted-hassle-greybox','deadwater-park-greybox']) {
   branches.commitClear(id,{crystal:true,boxGem:true});
   branches.commitTimeTrial(id,{time:55,medal:'gold'});
 }
 branches.setMapFocus('waterpark');branches.saveActive();
 const branchReload=new campaign.CampaignStore();branchReload.load(3);
-for(const id of ['codex-lab','waterpark']) {
+for(const id of ['haunted-hassle-greybox','deadwater-park-greybox']) {
   assert.equal(branchReload.levelProgress(id).crystal,true);
   assert.equal(branchReload.levelProgress(id).boxGem,true);
   assert.equal(branchReload.levelProgress(id).timeMedal,'gold');
@@ -470,8 +471,8 @@ branches.active.mapFocus='island-hopper';branches.active.lastFinishedLevel='isla
 const islandReload=new campaign.CampaignStore();islandReload.load(3);
 assert.equal(islandReload.recommendedMapLevelKey(),'beachside-run','retired island focus must open the combined beach');
 assert.equal(islandReload.active.lastFinishedLevel,'beachside-run');
-assert.equal(islandReload.levelProgress('waterpark').timeMedal,'gold','remaining branch awards must survive retirement');
-assert.equal(branchReload.levelUnlocked('codex-lab'),true,'a previously cleared Blockworks must stay playable before the new prerequisite');
+assert.equal(islandReload.levelProgress('deadwater-park-greybox').timeMedal,'gold','remaining branch awards must survive retirement');
+assert.equal(branchReload.levelUnlocked('codex-switchback'),true,'a previously cleared Blockworks must stay playable before the new prerequisite');
 branchReload.setMapFocus('codex-switchback');
 assert.equal(branchReload.recommendedMapLevelKey(),'codex-switchback','historical Blockworks focus must retain its stable key');
 console.log("Validated campaign slots, branch identities/awards, working snapshots, autosave, progress and persistent Modern/Classic rules.");
@@ -501,5 +502,5 @@ assert.equal(standardTotals.percent, 100, 'standard completion still requires se
 assert.equal(standardTotals.gems, standardTotals.maxGems);
 for (const progress of Object.values(completeSave.levels)) progress.comboGem = true;
 assert.deepEqual(completeStore.totals(), standardTotals, 'legacy combo awards inflate standard progress');
-assert.equal(completeStore.levelProgress('jungle').comboGem, true, 'optional award ownership was erased');
+assert.equal(completeStore.levelProgress(ruins).comboGem, true, 'optional award ownership was erased');
 console.log('PASS standard 100% includes authored coloured discoveries without requiring retired combo gems.');

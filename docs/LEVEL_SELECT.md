@@ -1,5 +1,9 @@
 # Level Select
 
+Each row opens the same [current course and bonus](CAMPAIGN_ISLANDS.md) as
+its map pad. The first page starts with Shore Thing and Treehouse Trail.
+Previous versions are available in the [debug picker](debug-level-menu/README.md).
+
 Level Select is available in the in-game pause menu and alongside the Island Map utilities. On the map, pressing the PS4/PS5 Touchpad opens it directly; pressing it again or pressing Circle closes it. Other standard controllers can use View/Share, and keyboard players can use Tab. Existing Options/P pause and map utilities keep their bindings.
 
 The left column lists the current island's campaign levels. A screenshot of the highlighted level sits above the list. The right column shows crystal, clear gem and time medal ownership as empty recessed sockets or the actual rotating game models, followed by the three best trial times. Motu Beach Invitational and Deadwater Cup display their unique cups and competition format instead of ordinary collectibles/trials. Missing records are shown as missing, without inventing milk percentages or other unsaved statistics.
@@ -14,6 +18,6 @@ The semantic DOM controls and cached `GameFlowSurface` Canvas mirror share layou
 
 `npm run check:level-select` covers pause/map access, fresh-save locks, all six island pages, remembered row selection, saved statistics, held confirm, PS4/PS5 Touchpad and View prompts, map-only input/release guards, host-side entry guards and confirmed course switching. Existing prompt, debug-shortcut, GameFlow interaction and Canvas surface checks cover surrounding behavior. The full suite remains opt-in.
 
-`/level-select-review.html?playtest&level=jungle` provides local-only slot-0 fixtures, a simulated standard PlayStation controller, held-confirm controls and compositor diagnostics. It never writes a real campaign save slot and is excluded from the production build.
+`/level-select-review.html?playtest&level=jungle-ruins-greybox` provides local-only slot-0 fixtures, a simulated standard PlayStation controller, held-confirm controls and compositor diagnostics. It never writes a real campaign save slot and is excluded from the production build.
 
 `tools/test-six-island-campaign.mjs` validates the exact roster, old save/editor identities, boss victories, placeholders and secret unlocks. `tools/test-six-island-browser.mjs <dev-url>` checks all six actual island meshes, 38 supported map hubs, every reciprocal route, real keyboard traversal, locked-entry guards and fixed menu regions at phone, landscape, 4:3 and full-render TV sizes. Set `PLAYWRIGHT_MODULE` for an existing local runtime and `ISLAND_REVIEW_DIR` for local screenshots. It uses isolated ephemeral progress.

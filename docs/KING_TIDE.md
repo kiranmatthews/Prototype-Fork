@@ -1,6 +1,6 @@
 # King Tide
 
-A boss on foot, from platform to platform. [Play it](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=king-tide). The king and his crew are rigged greybox characters, ready to be [skinned](KING_TIDE_SKINNING.md). It has no campaign slot yet.
+A boss on foot, from platform to platform. [Play it](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=king-tide). The king and his crew are rigged greybox characters, ready to be [skinned](KING_TIDE_SKINNING.md). The fight closes The Uga Isles after The Merchant Wreck. Beat King Tide to reach Deadwater Park on Spooky Shores.
 
 **When King strikes a log, stand on the one next door. It launches you straight up. Steer the bounce yourself.** Seven cut logs stand on a sandbar like stools round a fire. A sea ogre two and a third times Bone Man's height is chief of whatever the tide leaves behind, and believes the sea comes in because he drums on his belly. It does. The logs lift off the sand and eventually form two moving rows with fishing nets between them. Three more logs make up his throne.
 

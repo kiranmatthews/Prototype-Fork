@@ -1,7 +1,7 @@
-# Deadwater Park (Grey Box)
+# Deadwater Park
 
 [Ride the course](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=deadwater-park-greybox)
-or open **MENU → Deadwater Park (Grey Box)**. The ride starts in the ticket queue, 178 m up.
+or open **MENU → Deadwater Park**. The ride starts in the ticket queue, 178 m up.
 Look down from the first bridge. Later you skate through its shadow. The second time you
 cross your own path, a 75 m flight through a tipping bucket takes you over a live rail.
 You come back under that bucket to ride the wire.
@@ -89,8 +89,7 @@ The room banks its boxes on return.
 
 The main count is **114** including 100 breakable boxes and 14 checkpoint boxes. The three ordinary switches
 and the green switch are separate. Add the Valve House's **32** to get **146**.
-The gem sits on the approach to the exit pad. Like other grey boxes, the course records
-no campaign progress, relics or collectible totals.
+The gem sits on the approach to the exit pad.
 
 <details>
 <summary>Checkpoint times and box counts in the browser's keyboard replay</summary>
@@ -166,7 +165,7 @@ you hit the green switch on the way to checkpoint 14.
 
 The [main JSON](../src/levels/deadwater-park-greybox.json) is the editable level.
 It retains the opening plunge, the coaster's 19 ride surfaces, bracing, lettering and palms
-from the earlier grey box. The campaign park and bonus room stay independent. The first
+from the earlier grey box. The old park and its room are available at the bottom of the debug picker. The first
 uncoloured layout moves aside as **Old Deadwater Park**. A more recent editor save can still
 cover the source. Export any edits you want to keep before using **PROJECT → restore original**.
 

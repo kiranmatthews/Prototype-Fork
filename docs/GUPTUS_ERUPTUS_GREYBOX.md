@@ -1,8 +1,8 @@
-# Guptus Eruptus (Grey Box) · Hop the fire
+# Guptus Eruptus · Hop the fire
 
-[Play Guptus Eruptus](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=guptus-eruptus-greybox) or pick **Grey Box** beside Guptus Eruptus on the Island Map.
+[Play Guptus Eruptus](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=guptus-eruptus-greybox) or pick **Guptus Eruptus** on the Island Map.
 
-A volcano at night, climbed from left to right in the manner of [Pier Pressure](PIER_PRESSURE.md) and the two side labs, until a kite pulls you into the picture, straight at the mountain. It was laid out from scratch at the end of December 2026, for the second time: the first version was thrown away whole. It stays out of the campaign, so its prizes and times are shown and then dropped.
+A volcano at night, climbed from left to right in the manner of [Pier Pressure](PIER_PRESSURE.md) and the two side labs, until a kite pulls you into the picture, straight at the mountain. It was laid out from scratch at the end of December 2026, for the second time: the first version was thrown away whole.
 
 The whole course is one figure:
 

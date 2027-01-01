@@ -1,5 +1,4 @@
-// Rolling Bones (Grey Box): a development copy of the Rolling Bones course and of its bonus room,
-// Moonbone Vault, for reworking their layouts, and the reference for porting those layouts to Unreal.
+// Rolling Bones and Moonbone Vault are the campaign layouts and Unreal port references.
 //
 // rolling-bones-greybox.json holds the whole course as plain data: one component per line, world
 // units in metres, Y up, the course running toward negative Z at first. rolling-bones-greybox-bonus.json
@@ -24,8 +23,7 @@
 // The course places its bonus pad itself (the "bonusplatform" component); the room behind it is the
 // second file.
 //
-// Both are registered in src/greyboxLevels.ts, which also explains how the course is opened and why
-// it records no campaign progress.
+// The campaign loads the course and its bonus together through src/greyboxLevels.ts.
 //
 // Both files are imported as text and parsed when the copy loads. A plain JSON import turns a
 // course this size into one JavaScript object literal, and the release build then holds a

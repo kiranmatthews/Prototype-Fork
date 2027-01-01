@@ -1,9 +1,9 @@
-// Uga Ambush (Grey Box): a development copy of the Uga Ambush course and of its bonus room, for
-// reworking their layouts, and the reference for porting those layouts to Unreal.
+// Uga Ambush has an archived course and a current bonus in these two files.
+// Edit the main campaign course separately from this layout.
 //
 // uga-ambush-greybox.json holds the whole course as plain data: one component per line, world units
 // in metres, Y up, the course running toward negative Z (it turns east near z = -1720).
-// uga-ambush-greybox-bonus.json holds its bonus room the same way: a side-on course along X, played
+// uga-ambush-greybox-bonus.json holds Quayside Cargo the same way: a side-on course along X, played
 // on the z = 0 plane.
 //
 // Both began in December 2026 as one-time copies of the published course and room. The course lost
@@ -11,17 +11,14 @@
 // its five rolling boulders. The room lost all of its background scenery, its plants, its image
 // mattes (canyon skyline, distant ruins, trailing moss) and its painted sky; the eroded roots under
 // its courts stay. Unlike the other grey box copies, both keep their textures: surfaces keep their
-// stone, earth and turf, and rock models keep their painted look. Nothing connects either file to
-// its original any more: edit the JSON by hand (or replace it with an export from the in-game
-// editor) and never regenerate it from the published sources.
+// stone, earth and turf, and rock models keep their painted look. Edit each JSON file by hand
+// or export it from the editor. Keep the two course versions independent.
 //
-// The course places its bonus pad itself (the "bonusplatform" component), where the published
-// course's pad stood; the room behind it is the second file.
+// The course here is Uga Ambush-old version. Its pad opens the earlier room.
+// The campaign uses the depot and docks layout (id test) with Quayside Cargo from
+// uga-ambush-greybox-bonus.json. See themed-bonuses.ts for the two pairings.
 //
-// Both are registered in src/greyboxLevels.ts, which also explains how the course is opened and why
-// it records no campaign progress.
-//
-// Both files are imported as text and parsed when the copy loads. A plain JSON import turns the
+// Import the data as text and parse it at runtime. A plain JSON import turns the
 // 6 MB course into one JavaScript object literal: the release build then holds a syntax-tree node for
 // every number in it, and ran out of memory.
 import type { CustomLevelData } from '../level';
@@ -29,5 +26,5 @@ import level from './uga-ambush-greybox.json?raw';
 import bonus from './uga-ambush-greybox-bonus.json?raw';
 
 export const UGA_AMBUSH_GREYBOX_LEVEL = JSON.parse(level) as CustomLevelData;
-/** The room behind the course's bonus pad. It is also a level of its own in the level picker. */
+/** The current Uga Ambush bonus room. */
 export const UGA_AMBUSH_GREYBOX_BONUS = JSON.parse(bonus) as CustomLevelData;

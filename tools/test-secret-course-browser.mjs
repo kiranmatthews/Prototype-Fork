@@ -57,7 +57,7 @@ try{
   checks.push({mode,jump:{first,second,third}});console.log('PASS '+mode+' native ollie → tap double jump → double-tap abandon → no extra jump');
   await page.goto(base+'?playtest&level=warproom&lockedProgression'+suffix);await ready();await page.getByRole('button',{name:/LEVEL STATS/}).click();
   await page.locator('.game-level-row').first().waitFor();
-  assert.deepEqual(await page.locator('.game-level-row').evaluateAll(rows=>rows.map(r=>r.dataset.levelKey)),['treehouse-trail']);
+  assert.deepEqual(await page.locator('.game-level-row').evaluateAll(rows=>rows.map(r=>r.dataset.levelKey)),['shore-thing']);
   assert.doesNotMatch(await page.locator('.game-shell-panel').textContent(),/SKY BRIDGE|TEMPLE OF EMBERS|ANCIENT GATES|SECRET ISLAND/);
   await page.close();
  }

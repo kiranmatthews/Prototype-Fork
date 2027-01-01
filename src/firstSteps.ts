@@ -1,8 +1,7 @@
 /** The opening level, and whether this device has been through it. */
 export const FIRST_LEVEL_ID = 'shore-thing';
-/** Whether a first New Game opens on it. Off until the owner has played it: until then New Game goes to the map, as ever, and nobody is
- *  down as having been here, so that every visit is a first one. */
-export const OPENS_NEW_GAME: boolean = false;
+/** The first New Game opens directly on the beach. Later games start on its map stop. */
+export const OPENS_NEW_GAME: boolean = true;
 export const FIRST_STEPS_STORAGE_KEY = 'solProtoFirstStepsV1';
 type StepStorage = Pick<Storage, 'getItem' | 'setItem'>;
 const browserStorage = (): StepStorage | null => { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };

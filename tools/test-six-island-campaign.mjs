@@ -6,19 +6,37 @@ globalThis.localStorage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.se
 const code=await campaignTestModule();
 const c=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const {CampaignStore,CAMPAIGN_LEVELS:levels,CAMPAIGN_ISLANDS:islands,CAMPAIGN_BOSSES:bosses,campaignLevelByKey:byKey}=c;
-assert.deepEqual(islands.map(i=>[i.name,i.levelKeys.length]),[['Motu Motu',6],['The Uga Isles',6],['Spooky Shores',6],['Maynard Quay',6],['Quagmire Caverns',6],['Secret Island',7]]);
-const expected=[
- ['treehouse-trail','Treehouse Trail'],['beachfront','Banana Bay'],['rumblewater-run','Ripcord River'],['jungle','Jungle Ruins'],['coastal-street-run','Beach Street'],['jungle-cup','Motu Beach Invitational'],
- ['custard-creek','Sunset Safari'],['tribal-run','Tribal Run'],['waterfall-climb','Waterfall Climb'],['test','Uga Ambush'],['drowned-crown','The Merchant Wreck'],['caldera-vert','Monkey Luke'],
- ['waterpark','Deadwater Park'],['codex-lab','Haunted Hassle'],['rusty-rails','Rusty Rails'],['hollowwake-descent','Tunnelbore Tracks'],['slipstream-descent','Slipstream'],['waterpark-cup','Deadwater Cup'],
- ['carlisle-coast','Carlisle Coast'],['rooftop-relay','Hogsworth Harbour'],['the-last-straw','The Last Straw'],['cinder-sanctum','Cinder Sanctum'],['powderkeg-peak','Powderkeg Peak'],['bryce-canyon','Dusty Road'],['jungle-minefield','Nightmare Grove'],['nightworks-after-hours','Guptus Eruptus'],['dark','Torchlight Trouble'],['utu-boys','The Utu Boys'],
- ['sky','Sky Bridge'],['jungle-gate-run','The Ancient Gates'],['rolling-bones','Rolling Bones'],['skystream','The Skystream'],
-];
-assert.deepEqual(levels.filter(d=>!d.placeholder).map(d=>[d.levelId,d.name]),expected);
-assert.equal(levels.length,37);assert.equal(levels.filter(d=>d.placeholder).length,5);
-assert.equal(new Set(levels.map(d=>d.levelId)).size,37);assert.equal(new Set(levels.map(d=>d.progressKey)).size,37);
-assert.deepEqual(c.validateCampaignMapGraph(),[]);assert.equal(c.CAMPAIGN_MAP_EDGES.length,36);
-assert.deepEqual(bosses.map(d=>d.progressKey),['jungle-cup','crab-chief','ghost-train','waterpark-cup','maynard-course-4','quagmire-boss']);
+// Each main route has exactly one boss at the end. Competitions gate the next
+// course with a trophy and never substitute for an island boss.
+const playable=levels.filter(d=>!d.placeholder);
+const mainIslands=islands.filter(i=>i.id!=='hidden-shores');
+assert.deepEqual(bosses.map(d=>d.progressKey),mainIslands.map(i=>i.levelKeys.at(-1)));
+assert.deepEqual(bosses.map(d=>d.levelId),['caldera-vert','king-tide','rusty-rails','the-last-straw','utu-boys']);
+assert.equal(byKey('ghost-train').name,'Petra Fye');
+assert.equal(byKey('country-club').levelId,'pier-pressure');
+assert.equal(c.campaignLevelById('country-club'),null);
+assert.equal(byKey('secret-6'),null);
+assert.equal(c.campaignLevelById('coconut-cart-rally'),null);
+assert.deepEqual(byKey('secret-7').unlockAfter,['secret-5']);
+assert.deepEqual(byKey('hollowwake-descent').unlockAfter,['waterpark-cup']);
+assert.deepEqual(byKey('waterpark-cup').unlockAfter,['codex-switchback']);
+assert.deepEqual(byKey('maynard-course-5').unlockAfter,['rooftop-relay']);
+assert.deepEqual(byKey('maynard-boss').unlockAfter,['maynard-course-5']);
+assert.equal(new Set(levels.map(d=>d.levelId)).size,levels.length);
+assert.equal(new Set(levels.map(d=>d.progressKey)).size,levels.length);
+assert.deepEqual(c.validateCampaignMapGraph(),[]);
+assert.equal(c.CAMPAIGN_MAP_EDGES.length,levels.length-1);
+const path=new CampaignStore();path.startEphemeral();
+const mainRoute=playable.filter(d=>d.islandId!=='hidden-shores');
+for(const [index,level] of mainRoute.entries()){
+ assert.deepEqual(mainRoute.filter(d=>path.levelPlayable(d.levelId)&&!path.levelProgress(d.levelId).cleared),[level],level.name+' should be the next stop');
+ if(level.competition){
+  assert.ok(!level.boss);
+  path.recordLevelFinished(level.levelId);
+  assert.equal(path.levelPlayable(mainRoute[index+1].levelId),false,'a loss opened the next stop');
+  path.commitCompetitionWin(level.levelId);
+ }else path.commitClear(level.levelId,{crystal:false,boxGem:false,comboGem:false});
+}
 // IDs in old point arrays are reserved even when the course is no longer assigned.
 for(const [key,index] of [['jungle',0],['test-course',1],['sky-bridge',2],['island-hopper',7],['codex-switchback',9],['treehouse-trail',12],['crab-chief',23],['ghost-train',24],['rumblewater-run',27]])assert.equal(c.campaignMapPointIndex(key),index);
 // Untouched older editor captures adopt new positions; authored custom points survive.
@@ -47,14 +65,13 @@ for(const version of previousMotu.versions){
   assert.equal(c.migrateCampaignMapPoints(edited),edited,'authored map coordinates changed');
  }
 }
-const beforeMotu=previousMotu.versions[0].points;
-assert.deepEqual(currentPoints[0],beforeMotu[27]);assert.deepEqual(currentPoints[27],beforeMotu[0]);
-currentPoints.forEach((point,index)=>{if(index<beforeMotu.length&&index!==0&&index!==27)assert.deepEqual(point,beforeMotu[index]);});
 // Adding Dusty Road must append its map identity, preserve every old hub and
 // upgrade only an untouched stock map. Saved authored map points remain exact.
 const beforeDusty=JSON.parse(await readFile(new URL('./fixtures/campaign-before-dusty-road.json',import.meta.url),'utf8'));
-assert.deepEqual(c.CAMPAIGN_MAP_HUBS.slice(0,beforeDusty.keys.length).map(h=>h.progressKey),beforeDusty.keys);
-assert.deepEqual(currentPoints.slice(0,beforeDusty.points.length),beforeDusty.points);
+assert.deepEqual(c.CAMPAIGN_MAP_HUBS.slice(0,beforeDusty.keys.length).map(h=>h.progressKey),
+ beforeDusty.keys.map(key=>key==='secret-6'?'king-tide':key));
+assert.equal(c.campaignMapPointIndex('shore-thing'),beforeDusty.keys.length+1);
+assert.equal(c.campaignMapPointIndex('secret-6'),-1);
 assert.equal(c.campaignMapPointIndex('bryce-canyon'),beforeDusty.keys.length);
 assert.deepEqual(c.migrateCampaignMapPoints(beforeDusty.points),currentPoints);
 const editedDustyMap=structuredClone(beforeDusty.points);editedDustyMap[37][0]+=.01;
@@ -65,13 +82,15 @@ assert.equal(byKey('warehouse'),null);assert.equal(byKey('secret-2'),null);
 assert.equal(c.campaignMapPointIndex('warehouse'),37);assert.equal(c.campaignMapPointIndex('secret-2'),42);
 for(const key of ['warehouse','secret-2'])assert.equal(c.CAMPAIGN_MAP_HUBS[c.campaignMapPointIndex(key)].inactive,true);
 assert.deepEqual(c.CAMPAIGN_ISLAND_SLOTS['island-5'],['warehouse',...islands[4].levelKeys]);
-assert.deepEqual(c.CAMPAIGN_ISLAND_SLOTS['hidden-shores'],['secret-1','secret-2',...islands[5].levelKeys.slice(1)]);
-assert.deepEqual(byKey('bryce-canyon').unlockAfter,['maynard-boss']);
+assert.deepEqual(c.CAMPAIGN_ISLAND_SLOTS['hidden-shores'].filter(byKey),islands[5].levelKeys);
+assert.deepEqual(byKey('bryce-canyon').unlockAfter,['maynard-course-4']);
 assert.deepEqual(byKey('secret-3').unlockAfter,['secret-1']);
 assert.deepEqual(byKey('jungle-minefield').unlockAfter,['bryce-canyon']);
 assert.equal(c.levelAllowsBonus('bryce-canyon'),true);
 const desertProgress=new CampaignStore();desertProgress.newGame(4);
-desertProgress.commitClear('powderkeg-peak',{});
+desertProgress.commitClear(byKey('maynard-boss').levelId,{});
+assert.equal(desertProgress.levelPlayable('bryce-canyon'),false);
+desertProgress.commitClear('the-last-straw',{});
 assert.equal(desertProgress.levelPlayable('bryce-canyon'),true);
 assert.equal(desertProgress.levelPlayable('jungle-minefield'),false);
 desertProgress.commitClear('bryce-canyon',{crystal:true,boxGem:false,comboGem:false});
@@ -79,44 +98,53 @@ assert.equal(desertProgress.levelPlayable('jungle-minefield'),true);
 desertProgress.saveActive();const desertReload=new CampaignStore();desertReload.load(4);
 assert.equal(desertReload.levelProgress('bryce-canyon').crystal,true);
 assert.deepEqual(byKey('rumblewater-run').unlockAfter,['beachside-run']);
-assert.deepEqual(byKey('jungle').unlockAfter,['rumblewater-run']);
+assert.deepEqual(byKey('jungle-cup').unlockAfter,['rumblewater-run']);
+assert.deepEqual(byKey('jungle').unlockAfter,['jungle-cup']);
 assert.deepEqual(byKey('coastal').unlockAfter,['jungle']);
 const oldMotuSave=new CampaignStore();oldMotuSave.newGame(2);
-for(const id of ['treehouse-trail','beachfront','jungle'])oldMotuSave.commitClear(id,{crystal:true,boxGem:true,comboGem:false});
-oldMotuSave.commitTimeTrial('jungle',{time:73,medal:'gold'});oldMotuSave.setMapFocus('jungle');oldMotuSave.saveActive();
-const jungleAwards=structuredClone(oldMotuSave.levelProgress('jungle'));
+for(const id of [byKey('treehouse-trail').levelId,byKey('beachside-run').levelId,byKey('jungle').levelId])oldMotuSave.commitClear(id,{crystal:true,boxGem:true,comboGem:false});
+oldMotuSave.commitTimeTrial(byKey('jungle').levelId,{time:73,medal:'gold'});oldMotuSave.setMapFocus('jungle');oldMotuSave.saveActive();
+const jungleAwards=structuredClone(oldMotuSave.levelProgress(byKey('jungle').levelId));
 const reloadedMotu=new CampaignStore();reloadedMotu.load(2);
-assert.deepEqual(reloadedMotu.levelProgress('jungle'),jungleAwards);
-assert.equal(reloadedMotu.levelProgress('rumblewater-run').cleared,false,'Jungle rewards moved to Ripcord');
+assert.deepEqual(reloadedMotu.levelProgress(byKey('jungle').levelId),jungleAwards);
+assert.equal(reloadedMotu.levelProgress(byKey('rumblewater-run').levelId).cleared,false,'Jungle rewards moved to Ripcord');
 assert.equal(reloadedMotu.levelPlayable('jungle'),true,'a completed Jungle Ruins was relocked');
 assert.equal(reloadedMotu.recommendedMapLevelKey(),'jungle','remembered course identity moved to another level');
 const beforeJungle=new CampaignStore();beforeJungle.newGame(3);
-for(const id of ['treehouse-trail','beachfront'])beforeJungle.commitClear(id,{});
+for(const id of ['shore-thing',byKey('treehouse-trail').levelId,byKey('beachside-run').levelId])beforeJungle.commitClear(id,{});
 beforeJungle.active.mapFocus='jungle';beforeJungle.saveActive();
 const frontier=new CampaignStore();frontier.load(3);
 assert.equal(frontier.recommendedMapLevelKey(),'rumblewater-run','old unfinished Jungle focus must recover to the new unlocked frontier');
 const fresh=new CampaignStore();fresh.newGame(1);
+assert.equal(fresh.recommendedMapLevelKey(),'shore-thing');
+assert.equal(fresh.levelPlayable('treehouse-trail'),false);
+assert.equal(c.campaignHasCourseRewards(byKey('shore-thing')),false);
+assert.equal(c.levelAllowsBonus('shore-thing'),false);
+fresh.commitClear('shore-thing',{crystal:false,boxGem:false,comboGem:false});
 assert.equal(fresh.levelPlayable('treehouse-trail'),true);
-assert.equal(fresh.levelPlayable('beachfront'),false);
-fresh.commitClear('treehouse-trail',{crystal:true,boxGem:true,comboGem:false});
-assert.equal(fresh.levelPlayable('beachfront'),true);assert.equal(fresh.levelPlayable('jungle'),false);
-fresh.commitClear('beachfront',{crystal:false,boxGem:false,comboGem:false});
+assert.equal(fresh.runModesUnlocked('shore-thing'),false);
+assert.equal(fresh.levelPlayable('beachside-run'),false);
+fresh.commitClear(byKey('treehouse-trail').levelId,{crystal:true,boxGem:true,comboGem:false});
+assert.equal(fresh.levelPlayable('beachside-run'),true);assert.equal(fresh.levelPlayable('jungle'),false);
+fresh.commitClear(byKey('beachside-run').levelId,{crystal:false,boxGem:false,comboGem:false});
 assert.equal(fresh.levelPlayable('rumblewater-run'),true);assert.equal(fresh.levelPlayable('jungle'),false);
-fresh.commitClear('rumblewater-run',{crystal:false,boxGem:false,comboGem:false});
-assert.equal(fresh.levelPlayable('jungle'),true);assert.equal(fresh.levelPlayable('coastal-street-run'),false);
-for(const id of ['jungle','coastal-street-run'])fresh.commitClear(id,{crystal:false,boxGem:false,comboGem:false});
-assert.equal(fresh.levelPlayable('jungle-cup'),true);assert.equal(fresh.levelPlayable('custard-creek'),false);
-fresh.recordLevelFinished('jungle-cup');assert.equal(fresh.levelPlayable('custard-creek'),false,'losing cup unlocked next island');
-fresh.commitCompetitionWin('jungle-cup');assert.equal(fresh.levelPlayable('custard-creek'),true);
-fresh.commitClear('custard-creek',{crystal:false,boxGem:false,comboGem:false});
+fresh.commitClear(byKey('rumblewater-run').levelId,{crystal:false,boxGem:false,comboGem:false});
+assert.equal(fresh.levelPlayable('jungle-cup'),true);
+assert.equal(fresh.levelPlayable('jungle'),false);
+fresh.commitCompetitionWin(byKey('jungle-cup').levelId);
+assert.equal(fresh.levelPlayable('jungle'),true);assert.equal(fresh.levelPlayable('coastal'),false);
+for(const id of [byKey('jungle').levelId,byKey('coastal').levelId])fresh.commitClear(id,{crystal:false,boxGem:false,comboGem:false});
+assert.equal(fresh.levelPlayable('caldera-vert'),true);assert.equal(fresh.levelPlayable('custard-creek'),false);
+fresh.commitClear('caldera-vert',{});assert.equal(fresh.levelPlayable('custard-creek'),true);
+fresh.commitClear(byKey('custard-creek').levelId,{crystal:false,boxGem:false,comboGem:false});
 assert.equal(fresh.levelUnlocked('tribal-run'),true);assert.equal(fresh.levelPlayable('tribal-run'),true);
-assert.equal(fresh.levelPlayable('waterfall-climb'),false,'Tribal Run must be cleared before Waterfall Climb');
+assert.equal(fresh.levelPlayable('waterfall-climb'),false,'Tribal Run must be cleared before Slimewire Stream');
 assert.equal(fresh.levelPlayable('test'),false,'Tribal Run must be cleared before Uga Ambush');
-fresh.commitClear('tribal-run',{crystal:true,boxGem:false,comboGem:false});
-assert.equal(fresh.levelPlayable('waterfall-climb'),true,'Tribal Run clear did not unlock Waterfall Climb');
-assert.equal(fresh.levelPlayable('test'),false,'Waterfall Climb must be cleared before Uga Ambush');
-fresh.commitClear('waterfall-climb',{crystal:true,boxGem:false,comboGem:false});
-assert.equal(fresh.levelPlayable('test'),true,'Waterfall Climb clear did not unlock Uga Ambush');
+fresh.commitClear(byKey('tribal-run').levelId,{crystal:true,boxGem:false,comboGem:false});
+assert.equal(fresh.levelPlayable('waterfall-climb'),true,'Tribal Run clear did not unlock Slimewire Stream');
+assert.equal(fresh.levelPlayable('test'),false,'Slimewire Stream must be cleared before Uga Ambush');
+fresh.commitClear(byKey('waterfall-climb').levelId,{crystal:true,boxGem:false,comboGem:false});
+assert.equal(fresh.levelPlayable('test'),true,'Slimewire Stream clear did not unlock Uga Ambush');
 for(const def of levels.filter(d=>d.placeholder)){
  assert.equal(fresh.levelPlayable(def.progressKey),false);
  assert.equal(fresh.commitClear(def.levelId,{crystal:true,boxGem:true,comboGem:true}),null);
@@ -133,20 +161,20 @@ fresh.saveActive();const reload=new CampaignStore();reload.load(1);
 assert.equal(reload.levelProgress('test').crystal,true);assert.equal(reload.levelProgress('test').timeMedal,'silver');
 for(const key of ['ghost-train','maynard-course-4'])assert.deepEqual(reload.active.levels[key],{cleared:false,crystal:false,boxGem:true,comboGem:false,timeRelic:true,timeMedal:'gold',bestTime:90,trialTimes:[90]},`deleted ${key} lost its banked rewards`);
 assert.equal(reload.levelPlayable('test'),true);assert.equal(reload.levelPlayable('carlisle-coast'),false,'new Carlisle inherited Uga Ambush save');
-// Activating former Tribal Run and Waterfall Climb placeholders must preserve old Uga clears.
+// Activating former Tribal Run and Slimewire Stream placeholders must preserve old Uga clears.
 const savedSlots=memory.get('solProtoCampaignSavesV1'),beforeNewCourses=JSON.parse(savedSlots);
 for(const key of ['tribal-run','waterfall-climb'])delete beforeNewCourses[0].levels[key];
 memory.set('solProtoCampaignSavesV1',JSON.stringify(beforeNewCourses));
 const oldUgaSave=new CampaignStore();oldUgaSave.load(1);
 assert.equal(oldUgaSave.levelPlayable('test'),true,'new prerequisites relocked a completed Uga Ambush');
-assert.equal(oldUgaSave.levelProgress('tribal-run').cleared,false,'migration invented a Tribal Run clear');
-assert.equal(oldUgaSave.levelProgress('waterfall-climb').cleared,false,'migration invented a Waterfall Climb clear');
+assert.equal(oldUgaSave.levelProgress(byKey('tribal-run').levelId).cleared,false,'migration invented a Tribal Run clear');
+assert.equal(oldUgaSave.levelProgress(byKey('waterfall-climb').levelId).cleared,false,'migration invented a Slimewire Stream clear');
 assert.equal(oldUgaSave.levelProgress('test').timeMedal,'silver');memory.set('solProtoCampaignSavesV1',savedSlots);
 assert.deepEqual(reload.active.levels['sky-bridge'],{cleared:true,crystal:false,boxGem:true,comboGem:true,timeRelic:true,timeMedal:'gold',bestTime:42,trialTimes:[42]},'Secret Island migration should retain gems and medals');
-assert.equal(reload.totals().maxLevels,32);assert.equal(reload.runModesUnlocked('bryce-canyon'),false);
+assert.equal(reload.totals().maxLevels,playable.length);assert.equal(reload.runModesUnlocked('bryce-canyon'),false);
 assert.deepEqual(reload.levelProgress('sky'),reload.active.levels['sky-bridge'],'reassigned Sky Bridge lost its older rewards');
 assert.equal(reload.levelPlayable('sky'),false,'old completion bypassed the secret-island boss gate');
-for(const [key,id,requirement] of [['secret-1','sky','medals-5'],['secret-3','jungle-gate-run','medals-10'],['secret-4','rolling-bones','gems-15'],['secret-5','skystream','medals-20']]){
+for(const [key,id,requirement] of [['secret-1','sky','medals-5'],['secret-3','jungle-gate-run','medals-10'],['secret-4',byKey('secret-4').levelId,'gems-15'],['secret-5','skystream','medals-20']]){
  assert.equal(byKey(key).levelId,id);assert.equal(byKey(key).secretRequirement,requirement);assert.equal(!!byKey(key).placeholder,false);
 }
 assert.equal(reload.totals().maxCups,2);
@@ -207,22 +235,23 @@ for(const key of ['secret-1','secret-3','secret-4','secret-5'])Object.assign(sav
 assert.equal(c.secretRequirementMet('secret-7',save),true,'secret 7 requires its own unearned gem');
 assert.equal(c.secretRequirementMet('secret-8',save),false,'unearned yellow gem auto-unlocked finale');
 assert.equal(byKey('bryce-canyon').colouredGem,'yellow');
-// Future authored coloured-gem challenge uses explicit ownership, not combo awards.
-byKey('jungle').colouredGem='red';save.levels.jungle.comboGem=true;
+assert.equal(byKey('jungle').colouredGem,'green');
+assert.equal(byKey('maynard-boss').colouredGem,'blue');
+save.levels.jungle.comboGem=true;
 Object.assign(save.levels['secret-7'],{boxGem:true,timeMedal:'gold'});
-assert.equal(c.secretRequirementMet('secret-8',save),false);
-save.levels.jungle.colouredGem=true;assert.equal(c.secretRequirementMet('secret-8',save),false,'red ownership substituted for yellow');
-save.levels['bryce-canyon'].colouredGem=true;
+for(const d of levels.filter(level=>level.colouredGem)){
+ assert.equal(c.secretRequirementMet('secret-8',save),false,`missing ${d.colouredGem} gem bypassed finale`);
+ save.levels[d.progressKey].colouredGem=true;
+}
 assert.equal(c.secretRequirementMet('secret-8',save),true,'finale requires its own rewards');
-delete byKey('jungle').colouredGem;
 // A completed older course remains available without inventing prerequisite clears.
 const older=new CampaignStore();older.startEphemeral();older.active.levels['hollowwake-descent'].cleared=true;
 assert.equal(older.levelPlayable('hollowwake-descent'),true);assert.equal(older.active.levels['crab-chief'].cleared,false);
 // The slots two deleted courses left are bosses now, each under a level id of its own: met between the course before the slot
 // and the one after it, worth a clear and nothing else, and beaten only by whoever has beaten the boss.
 for(const [key,id,name,gone,before,after,opened] of [
- ['ghost-train','rusty-rails','Rusty Rails',['ghost-train'],'codex-switchback','hollowwake-descent',['crab-chief','waterpark']],
- ['maynard-course-4','the-last-straw','The Last Straw',['mayfield-mall','bonus-mayfield-mall'],'rooftop-relay','maynard-course-5',['waterpark-cup','carlisle-coast']],
+ ['ghost-train','rusty-rails','Petra Fye',['ghost-train'],'slipstream','carlisle-coast',['crab-chief','waterpark']],
+ ['maynard-course-4','the-last-straw','The Last Straw',['mayfield-mall','bonus-mayfield-mall'],'maynard-boss','bryce-canyon',['waterpark-cup','carlisle-coast']],
 ]){
  const slot=byKey(key),none={crystal:false,boxGem:false,comboGem:false};
  assert.equal(slot.levelId,id);assert.equal(slot.name,name);assert.equal(slot.previewKey,id);assert.equal(slot.boss,true);assert.equal(!!slot.placeholder,false);assert.equal(!!slot.inactive,false);assert.equal(slot.bonus,undefined);
@@ -259,12 +288,12 @@ for(const [key,id,name,gone,before,after,opened] of [
  Object.assign(raw[0].levels['maynard-course-4'],{cleared:true,crystal:true,boxGem:true,timeMedal:'gold',bestTime:90,trialTimes:[90]});
  raw[0].mapFocus='secret-3';raw[0].lastFinishedLevel='maynard-course-4';memory.set('solProtoCampaignSavesV1',JSON.stringify(raw));
  const done=new CampaignStore();done.load(1);
- assert.equal(done.totals().cleared,31);assert.equal(done.totals().maxLevels,32);assert.equal(done.totals().gems,done.totals().maxGems);assert.equal(done.totals().relics,done.totals().maxRelics);assert.equal(done.totals().crystals,done.totals().maxCrystals);
+ assert.equal(done.totals().cleared,playable.length-1);assert.equal(done.totals().maxLevels,playable.length);assert.equal(done.totals().gems,done.totals().maxGems);assert.equal(done.totals().relics,done.totals().maxRelics);assert.equal(done.totals().crystals,done.totals().maxCrystals);
  for(const d of levels.filter(d=>!d.placeholder&&d.islandId!=='hidden-shores'))assert.equal(done.levelPlayable(d.progressKey),true,`${d.name} was locked again`);
  assert.equal(c.secretIslandUnlocked(done.active),false);assert.equal(done.levelPlayable('secret-1'),false);
  assert.equal(done.recommendedMapLevelKey(),'maynard-course-4','the map does not lead a finished save to the new boss');
  done.commitClear('the-last-straw',{crystal:false,boxGem:false,comboGem:false});
- assert.equal(c.secretIslandUnlocked(done.active),true);assert.equal(done.totals().cleared,32);assert.equal(done.levelPlayable('secret-1'),true);assert.equal(done.recommendedMapLevelKey(),'secret-3');
+ assert.equal(c.secretIslandUnlocked(done.active),true);assert.equal(done.totals().cleared,playable.length);assert.equal(done.levelPlayable('secret-1'),true);assert.equal(done.recommendedMapLevelKey(),'secret-3');
  if(stash===undefined)memory.delete('solProtoCampaignSavesV1');else memory.set('solProtoCampaignSavesV1',stash);
 }
 // Inspection unlocks are in-memory access, not synthetic completed rewards.
@@ -320,7 +349,7 @@ for(const def of levels.filter(level=>level.islandId==='hidden-shores'&&!level.p
 }
 assert.equal(secretRewards.totals().crystals,0);
 assert.equal(secretRewards.totals().gems,4);assert.equal(secretRewards.totals().relics,4);
-assert.equal(secretRewards.totals().maxCrystals,levels.filter(d=>d.islandId!=='hidden-shores'&&!d.placeholder&&!d.boss&&!d.competition).length);
+assert.equal(secretRewards.totals().maxCrystals,levels.filter(d=>d.islandId!=='hidden-shores'&&c.campaignHasCourseRewards(d)).length);
 console.log('PASS Secret Island awards and counts gems and medals only.');
 
 // Saves made before Factory Fuss and Temple of Embers were deleted: three slots

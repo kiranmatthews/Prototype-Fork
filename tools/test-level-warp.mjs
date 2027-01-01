@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
+import {loadCampaignCourse} from './campaign-test-module.mjs';
 
 const fixture={v:1,name:'Course warp check',spawn:[0,.12,5],killY:-10,components:[
  {t:'platform',p:[0,-.5,-10],s:[24,1,50]}, {t:'gate',p:[0,0,-24]},
 ]};
 await withBlockworksRuntime(async r=>{
  const {l,p,THREE}=r;
- const {Level,findLevel}=await r.server.ssrLoadModule('/src/level.ts');
+ const {Level}=await r.server.ssrLoadModule('/src/level.ts');
  const {CAMPAIGN_LEVELS}=await r.server.ssrLoadModule('/src/campaign.ts');
  const {WARP_PAD_TOP}=await r.server.ssrLoadModule('/src/warpPad.ts');
  assert.ok(l.startWarpPosition);
@@ -24,8 +25,9 @@ await withBlockworksRuntime(async r=>{
  assert.equal(finished,1,'finish pad did not finish exactly once');
  let courses=0;
  for(const definition of CAMPAIGN_LEVELS){
-  const entry=findLevel(definition.levelId)??findLevel(definition.fallbackLevelId);
-  if(!entry)continue;
+  if(definition.placeholder)continue;
+  const entry=await loadCampaignCourse(r.server,definition);
+  assert.ok(entry, `missing ${definition.levelId}`);
   const level=new Level(new THREE.Scene(),entry);
   try{
    if(level.isBossLevel||level.skatepark||level.hudMode==='hub'||level.builtFromData?.startWarpPad===false){

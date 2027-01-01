@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createServer } from 'vite';
+import { loadCampaignCourse } from './campaign-test-module.mjs';
 
 const noop = () => {};
 const storage = new Map();
@@ -37,7 +38,7 @@ console.error = (...args) => { if (!assetLog(args[0])) originalError(...args); }
 
 const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
 try {
-  const { Level, findLevel } = await server.ssrLoadModule('/src/level.ts');
+  const { Level } = await server.ssrLoadModule('/src/level.ts');
   const { Player } = await server.ssrLoadModule('/src/player.ts');
   const { ResultsPresentation } = await server.ssrLoadModule('/src/resultsPresentation.ts');
   const { RigBinding, createPlayerStarterAnimationSuite } = await server.ssrLoadModule('/src/animation/index.ts');
@@ -125,7 +126,7 @@ try {
   level.dispose();
   const { CAMPAIGN_LEVELS } = await server.ssrLoadModule('/src/campaign.ts');
   for (const definition of CAMPAIGN_LEVELS.filter(level => !level.placeholder)) {
-    const entry = findLevel(definition.levelId) ?? findLevel(definition.fallbackLevelId);
+    const entry = await loadCampaignCourse(server, definition);
     assert.ok(entry, `missing ${definition.levelId}`);
     const course = new Level(new THREE.Scene(), entry);
     const stage = course.prepareResultsBackdrop(course.spawnPos);

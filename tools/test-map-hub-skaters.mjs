@@ -17,10 +17,10 @@ try {
   rider.add(bone,mesh);mesh.bind(new THREE.Skeleton([bone]));mesh.layers.mask=0;
   const metadata={owner:rider};rider.userData=metadata;
   const poses=new Map(levels.map(level=>[level.progressKey,{position:new THREE.Vector3(...level.mapPosition)}]));
-  group.position.copy(poses.get('treehouse-trail').position);
+  group.position.copy(poses.get(islands[0].levelKeys[0]).position);
   const residents=new WorldMapHubSkaters({group,riderRef:rider},{campaignMapPose:key=>poses.get(key)});
   assert.equal(rider.userData,metadata,'Cloning changed original authoring ownership');
-  residents.sync('treehouse-trail',false,false,()=>true);
+  residents.sync(islands[0].levelKeys[0],false,false,()=>true);
   assert.equal(residents.diagnostics.length,6);
   const root=scene.getObjectByName('world-map-hub-skaters');
   let owned=0;
@@ -31,7 +31,7 @@ try {
   }});
   assert.equal(owned,6);
   bone.position.y=.15;body.rotation.y=.7;
-  residents.sync('treehouse-trail',true,true,()=>true);scene.updateMatrixWorld(true);
+  residents.sync(islands[0].levelKeys[0],true,true,()=>true);scene.updateMatrixWorld(true);
   const entry=root.getObjectByName('map island skater island-1').getObjectByName('full character surface');
   const p=new THREE.Vector3(),q=new THREE.Vector3();
   for(const skin of [mesh,entry]){skin.updateMatrixWorld(true);skin.skeleton.update();}
@@ -46,7 +46,7 @@ try {
       assert.equal(count,1,`${level.progressKey}: duplicate or missing skater on ${island.id}`);
     }
   }
-  residents.sync('treehouse-trail',false,false,key=>key==='treehouse-trail');
+  residents.sync(islands[0].levelKeys[0],false,false,key=>key===islands[0].levelKeys[0]);
   assert.equal(residents.diagnostics.filter(rider=>rider.visible).length,0,'Locked skaters were exposed');
   let geometryDisposals=0,materialDisposals=0;
   geometry.addEventListener('dispose',()=>geometryDisposals++);material.addEventListener('dispose',()=>materialDisposals++);

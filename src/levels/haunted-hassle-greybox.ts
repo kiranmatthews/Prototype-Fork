@@ -4,7 +4,7 @@
 // See docs/HAUNTED_HASSLE_GREYBOX.md for the route and the play checks.
 //
 // These two JSON files are the level sources. Keep manual edits here or
-// replace either with its in-game export. Never sync with the campaign.
+// replace either with its in-game export. Keep both independent of the archived layout.
 // Loading as text keeps large arrays of mesh vertices out of the build AST.
 import type { CustomLevelData } from '../level';
 import level from './haunted-hassle-greybox.json?raw';

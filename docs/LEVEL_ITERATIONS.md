@@ -26386,3 +26386,37 @@ long approaches, four off-centre stomps per crossing and the two bridge
 restoration tests passed. At MAX (1280 × 720), Chromium showed both new
 menu labels and both downhill camera transitions. The summit ride reached
 the pad without a death. No console errors or failed assets appeared.
+
+## 2027-01-01 — Island order and current playtest layouts
+
+The revised route was playable locally in about eight minutes. A fresh
+New Game reached the beach in Chromium about 20 minutes after the request.
+The later course and bonus promotion took about nine minutes from the
+follow-up to a playable registry.
+
+Shore Thing adds a stop ahead of Treehouse Trail. Its first finish takes
+the rider to Treehouse Trail on the map. The Motu Beach Invitational now
+opens Jungle Ruins. Monkey Luke and King Tide close Motu Motu and The Uga
+Isles respectively. Deadwater Cup opens Tunnelbore Tracks and Petra Fye
+closes Spooky Shores. Pier Pressure follows Carlisle Coast. The Last Straw
+closes Maynard Quay. Secret Island has four playable courses and two
+planned stops. See the [island roster](CAMPAIGN_ISLANDS.md) for launch IDs.
+
+The map and numbered debug rows now open the most recently worked layouts
+and rooms. Uga Ambush uses the depot and docks rebuild with the newer
+Quayside Cargo puzzle. Nightmare Grove keeps Tripwire Crossing. Current
+Affair and Slimewire Stream use their new names across the map and menus.
+The earlier courses and rooms are unnumbered at the end of the debug list.
+
+The source check covered 100 current and archived entries. The progression
+check walked the main route through all five bosses and both cups. At
+MAX/native, Chromium showed all six Level Select pages and opened Slimewire
+Stream with its crystal, authored medal targets and 46 bonus crates.
+Uga Ambush reached the new room in Chromium with 36 crates on the bonus
+HUD. The engine also built all 35 courses and 25 authored rooms and
+checked the clocks, crystals, entrance links and bonus counts.
+In the production build, the map's Play button loaded Current Affair from
+a cold start with its 25-crate Willowmill Cache bonus and medal targets.
+The new Jungle's Edge descents arrived while this work was in progress.
+The current layout keeps both descents, Cold Storage and the blue gem.
+The green gem in Jungle Ruins also counts toward completion.

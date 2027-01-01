@@ -4,10 +4,10 @@
 //
 // Both JSON files are standalone sources. Edit them directly or export from
 // the in-game editor. The drawing in tools/tunnelbore-tracks-greybox refuses
-// to overwrite hand edits. Never regenerate either from a campaign level.
+// to overwrite hand edits. Never regenerate either from the archived layout.
 //
 // The bonus siding still opens the original grey Willowmill Cache. Both entries
-// load on demand via src/greyboxLevels.ts and record no campaign progress.
+// load on demand via src/greyboxLevels.ts.
 // Parse the mesh data as text to keep it out of the bundler's syntax tree.
 import type { CustomLevelData } from '../level';
 import level from './tunnelbore-tracks-greybox.json?raw';

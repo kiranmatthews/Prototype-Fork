@@ -1,8 +1,7 @@
-# Tribal Run (Grey Box)
+# Tribal Run
 
 [Play The Drumline](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=tribal-run-greybox)
-or open MENU and select **Tribal Run (Grey Box)**. This is a standalone, 2.72 km skate course.
-The campaign, its times and its collectibles are separate. The right fork under the mill leads
+or open MENU and select **Tribal Run**. On this 2.72 km skate course, the right fork under the mill leads
 to the existing [Resonance Vault](../src/levels/tribal-run-greybox-bonus.json).
 
 Watch the face across the river when the first roof drops away. You enter through the mouth.
@@ -244,6 +243,5 @@ side zone covers the pipes. The two `laneTurn` regions on the banks accept both 
 while the normal lane steers the wheels. Use the same camera bearing across all three regions.
 
 An older monochrome save or one with the previous 652 m side gallery moves to **Old Tribal Run**
-when loaded outside the editor. The campaign and [vault](../src/levels/tribal-run-greybox-bonus.json)
-remain independent. See the [gameplay guide](GAMEPLAY_DESIGN_BIBLE.md) and
+when loaded outside the editor. The [vault](../src/levels/tribal-run-greybox-bonus.json) has its own editor source. See the [gameplay guide](GAMEPLAY_DESIGN_BIBLE.md) and
 [crystal guide](CRYSTAL_DESIGN_BIBLE.md) for placement and review checks.

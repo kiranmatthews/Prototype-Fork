@@ -8,20 +8,32 @@ await withWaterparkRuntime(async r=>{
   const {Player}=await server.ssrLoadModule('/src/player.ts');
   const {WATERPARK_CUP_LEVEL:data}=await server.ssrLoadModule('/src/levels/waterpark-cup.ts');
   const {WATERPARK_POOLS:oldPools}=await server.ssrLoadModule('/src/levels/waterpark-cup-route.ts');
-  const {CAMPAIGN_LEVELS,CampaignStore,campaignLevelById,validateCampaignMapGraph}=await server.ssrLoadModule('/src/campaign.ts');
+  const {CampaignStore,campaignLevelByKey,campaignLevelById,validateCampaignMapGraph}=await server.ssrLoadModule('/src/campaign.ts');
   const {competitionCourse}=await server.ssrLoadModule('/src/competition/courses.ts');
   const {JungleCupEvent,COMPETITION_TUNING}=await server.ssrLoadModule('/src/competition/event.ts');
   assert.deepEqual(validateCampaignMapGraph(),[]);
-  assert.deepEqual(campaignLevelById('waterpark').mapPosition,[86,6,4]);
-  assert.equal(CAMPAIGN_LEVELS[13].levelId,'waterpark');assert.equal(CAMPAIGN_LEVELS[14].levelId,'waterpark-cup');
-  assert.equal(campaignLevelById('waterpark-cup').competition,true);
+  const deadwater=campaignLevelByKey('waterpark-cup'),motu=campaignLevelByKey('jungle-cup');
+  assert.equal(deadwater.islandId,campaignLevelByKey('waterpark').islandId);
+  assert.ok(deadwater.competition);
+  assert.deepEqual(deadwater.unlockAfter,['codex-switchback']);
+  assert.deepEqual(campaignLevelByKey('hollowwake-descent').unlockAfter,[deadwater.progressKey]);
+  const {loadGreyboxLevel}=await server.ssrLoadModule('/src/greyboxLevels.ts');
+  for(const course of [motu,deadwater]){
+    const {entry,bonus}=await loadGreyboxLevel(course.levelId);
+    assert.equal(entry.name,course.name);
+    assert.equal(entry.data.skatepark,true);
+    assert.equal(bonus,null);
+    assert.equal(competitionCourse(entry.id).id,entry.id);
+    assert.equal(campaignLevelById(course.original.levelId),null);
+  }
+  // The earlier waterpark remains playable from the unnumbered debug rows.
   assert.ok(parseCustomLevelJson(JSON.stringify(data)));
   assert.ok(data.components.some(c=>c.t==='vertramp'&&c.closed),'The recovered lazy-river circuit was lost');
   assert.ok(!data.components.some(c=>['clock','comboorb','crystal','bonusplatform'].includes(c.t)));
   assert.ok(!data.components.some(c=>/OLD RAPIDS.*flume|CYCLONE orange spiral|RIPTIDE.*funnel/i.test(c.nm??'')),'Scenery-only slides must stay removed');
   const old=worldMapComponentPoints().slice(0,14),map={v:1,name:'Old map',spawn:[0,1,0],killY:-30,components:[{t:'worldmap',p:[0,0,0],pts:old}]};
-  assert.equal(migrateCustomLevel(structuredClone(map)).components.find(c=>c.t==='worldmap').pts.length,15);
-  assert.equal(parseCustomLevelJson(JSON.stringify(map)).components.find(c=>c.t==='worldmap').pts.length,15,'Saved 14-node maps must pass import validation before migration');
+  assert.equal(migrateCustomLevel(structuredClone(map)).components.find(c=>c.t==='worldmap').pts.length,worldMapComponentPoints().length);
+  assert.equal(parseCustomLevelJson(JSON.stringify(map)).components.find(c=>c.t==='worldmap').pts.length,worldMapComponentPoints().length,'Saved 14-node maps must pass import validation before migration');
   map.components[0].pts[13][0]+=4;assert.deepEqual(migrateCustomLevel(structuredClone(map)).components.find(c=>c.t==='worldmap').pts,old,'Custom map positions were overwritten');
   assert.deepEqual(parseCustomLevelJson(JSON.stringify(map)).components.find(c=>c.t==='worldmap').pts,old);
   const l=new Level(new THREE.Scene(),{id:'waterpark-cup',name:data.name,data}),p=new Player(l.scene);
@@ -51,15 +63,19 @@ await withWaterparkRuntime(async r=>{
     assert.ok(loopEntered&&p.loopStatus.completed===1&&p.points+p.comboPoints>=1000,'The recovered loop must be a usable scoring ride');
     assert.deepEqual(hints,[],'An optional competition loop cannot announce a course exit');
   }finally{l.dispose();}
-  const cup=new JungleCupEvent(()=>.5,()=>{},competitionCourse('waterpark-cup'));
+  const cup=new JungleCupEvent(()=>.5,()=>{},competitionCourse(deadwater.levelId));
   for(let heat=0;heat<3;heat++){
     assert.ok(cup.startRun());cup.stepPresentation(3);cup.stepRun(60,COMPETITION_TUNING.perfectRunTarget*2,false,true);
     cup.stepFinish(COMPETITION_TUNING.finishBeat,true,true);cup.stepPresentation(3);assert.ok(cup.showStandings());
   }
   assert.equal(cup.course.name,'Deadwater Cup');assert.equal(cup.phase,'final');assert.equal(cup.won,true);
   const save=new CampaignStore();save.startEphemeral();
-  assert.equal(save.commitCompetitionWin('waterpark-cup'),true);assert.equal(save.commitCompetitionWin('waterpark-cup'),false);
-  assert.equal(save.levelProgress('waterpark-cup').cup,true);assert.notEqual(save.levelProgress('jungle-cup').cup,true);
-  assert.equal(save.commitCompetitionWin('jungle-cup'),true);assert.equal(save.totals().cups,2);
+  assert.equal(save.commitCompetitionWin(deadwater.original.levelId),false);
+  assert.equal(save.commitCompetitionWin(deadwater.levelId),true);
+  assert.equal(save.commitCompetitionWin(deadwater.levelId),false);
+  assert.equal(save.levelProgress(deadwater.levelId).cup,true);
+  assert.notEqual(save.levelProgress(motu.levelId).cup,true);
+  assert.equal(save.commitCompetitionWin(motu.levelId),true);
+  assert.equal(save.totals().cups,2);
   console.log('PASS recovered layout, competition physics/scoring, three-run event, separate trophy, map placement and saved-map migration.');
 });

@@ -201,14 +201,19 @@ the detected name shows in the debug panel.
 
 ## The courses
 
+See the [island roster](docs/CAMPAIGN_ISLANDS.md) for the current order, names
+and playtest IDs. The map and Level Select open the same layouts as the
+numbered entries in the [debug picker](docs/debug-level-menu/README.md).
+Previous versions and their bonus rooms appear at the bottom of that picker.
+
 `Shore Thing` is the first level anybody should play: a beach, then a jungle shore seen
 from the side. A friend sits beside you and talks you through it, by voice and in
 captions with your own controller's buttons: moving, spinning, jumping, the double
 jump, the body slam, getting on and off the board, grinding and the spine transfer.
 He speaks as you get to each place, answers each mistake with what to change, and
 offers a hand where it stays hard. Nothing in it can kill, and its gate leads to the
-island map. It is made to open a first New Game, which is switched off for now
-(`OPENS_NEW_GAME` in [src/firstSteps.ts](src/firstSteps.ts)). Direct link:
+island map. The first New Game opens here. Finishing the course unlocks
+Treehouse Trail, the second stop on Motu Motu. Direct link:
 `?playtest&level=shore-thing`. See [docs/SHORE_THING.md](docs/SHORE_THING.md);
 `npm run check:shore-thing` plays it with the real player and the real friend.
 
@@ -250,8 +255,8 @@ Direct link: `?playtest&level=side-platform-lab`. See
 check:side-platform` plays every station and the whole course with the real
 player.
 
-`Pier Pressure` strings what the two labs teach into one ride, all of it to one
-beat, dressed as the Shopify Beach. A side-scrolling front of halfpipes, where
+`Pier Pressure` follows Carlisle Coast on Maynard Quay. It strings what the two
+labs teach into one ride, all of it to one beat, dressed as the Shopify Beach. A side-scrolling front of halfpipes, where
 each jump out of a pipe is caught by something else (a net, a rope ladder, a
 rail, then three of them in a row), runs round a bend on a rail into a pier
 ridden with the camera behind. A second rail turns it side-on again for a climb
@@ -265,7 +270,7 @@ that go on where a rail ends. 63 of its 174 boxes are off that ride. Direct link
 rides it with the real player and measures its rhythm.
 
 [King Tide](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=king-tide)
-is a boss fought on foot. When the sea ogre lands on a log, stand on the one
+is the final boss of The Uga Isles. Fight him on foot. When the sea ogre lands on a log, stand on the one
 next door. It throws you straight up. Steer the yellow X onto his crown.
 As the tide rises the logs float away, and fishing nets between them give
 you a higher bounce. Finish with a body slam on his belly.

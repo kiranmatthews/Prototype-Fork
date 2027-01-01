@@ -4,18 +4,19 @@ Press **M** to show the debug tabs and choose **MENU** to play or edit a level.
 If you choose several destinations during loading, the last choice opens when
 loading ends. You can press **M** during startup.
 
-The picker follows the campaign order. Keys **1–9** open the corresponding
-numbered parent courses. An authored bonus uses its parent's number and
-current name plus **Bonus**. When a course has an independently editable
-greybox, its copy appears after the course and its bonus follows the original
-bonus. Selecting a greybox downloads that copy on demand.
+The numbered courses follow the [Island Map](../CAMPAIGN_ISLANDS.md).
+Keys **1–9** open those courses. Each authored bonus sits immediately below
+its course with the same number and the course name plus **Bonus**. Some
+layouts download on first use. The order stays the same after loading.
 
-Practice levels, tools and user-created levels stay unnumbered. A saved
-override of a retired built-in stays out of the picker. A user-created copy
-with its own ID remains editable.
+Practice levels, tools and user-created levels come next. The final rows
+are earlier courses and their bonuses, labelled **-old version**. These
+rows are unnumbered and play outside campaign progression. A saved override
+of a retired built-in stays out of the picker. A user-created copy with its
+own ID remains editable.
 
 The live list comes from [the picker](../../src/debugLevelMenu.ts),
-[the registry](../../src/builtinLevels.ts) and [greybox definitions](../../src/greyboxLevels.ts).
+[the registry](../../src/builtinLevels.ts) and [current versions](../../src/courseVersions.ts).
 The JSON reports in this directory record earlier reviews. Use the live
 list for current IDs, names and ordering.
 

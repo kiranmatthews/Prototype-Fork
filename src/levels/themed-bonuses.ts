@@ -1,7 +1,7 @@
 import { createNightworksBonus } from './nightworks-bonus';
 import { createCalderaBonus } from './nightworks-caldera-bonus';
 import type { CustomLevelData, LevelEntry, SkyPreset } from '../level';
-import { campaignLevelById, campaignLevelByKey, levelAllowsBonus } from '../campaign';
+import { campaignLevelById, campaignLevelByKey, levelAllowsBonus, previousCourseForId } from '../campaign';
 import {RUMBLEWATER_BONUS_LEVEL} from './rumblewater-bonus';
 import {ROLLING_BONES_BONUS_LEVEL} from './rolling-bones-bonus';
 import { CUSTARD_BONUS_LEVEL } from './custard-bonus';
@@ -15,6 +15,7 @@ import { arrangeRooftopDeliveriesCrates } from './coastal-bonus-crates';
 import { bonusCourseArt, bonusArtAtmosphere, type BonusArtTheme } from './bonus-course-art';
 import { rebuildCarlisleBonus } from './carlisle-bonus';
 import { arrangeQuaysideCrates } from './ambush-crate-arrangement';
+import quaysideSource from './uga-ambush-greybox-bonus.json?raw';
 import { arrangeValveHouseCrates } from './waterpark-crate-arrangement';
 import { arrangeHauntedBonusCrates } from './haunted-crate-arrangement';
 import { dressBlockworksBonus } from './blockworks-bonus';
@@ -140,6 +141,15 @@ BONUS_LEVEL_ENTRIES.push({id:'bonus-jungle-minefield',name:TRIPWIRE_CROSSING.nam
 BONUS_BY_PARENT_ID.set('powderkeg-peak',POWDERKEG_BONUS_LEVEL);
 BONUS_LEVEL_ENTRIES.push({id:'bonus-powderkeg-peak',name:POWDERKEG_BONUS_LEVEL.name,data:POWDERKEG_BONUS_LEVEL});
 
+// Uga's depot-to-docks rebuild is the built-in course. Its newer freight
+// puzzle was authored separately. Keep the earlier pair together in debug.
+const quayside: CustomLevelData = JSON.parse(quaysideSource);
+quayside.name = 'Bonus: Quayside Cargo';
+BONUS_BY_PARENT_ID.set('uga-ambush-greybox', BONUS_BY_PARENT_ID.get('test')!);
+BONUS_BY_PARENT_ID.set('test', quayside);
+BONUS_BY_KEY.set('test-course', quayside);
+BONUS_LEVEL_ENTRIES.push({id:'bonus-uga-ambush-greybox',name:quayside.name,data:quayside});
+
 /** Links a bonus room that arrived after launch to its course: a greybox copy brings its own room
  * (src/greyboxLevels.ts). Link it before the course is built, which counts the room's crates. */
 export function registerBonusLevel(parentId:string,data:CustomLevelData):void {
@@ -148,9 +158,16 @@ export function registerBonusLevel(parentId:string,data:CustomLevelData):void {
 
 // The picker groups only explicitly linked rooms with their parent.
 export function authoredBonusLevel(parentId:string):CustomLevelData | undefined {
-  const definition=campaignLevelById(parentId)??campaignLevelByKey(parentId);
-  return BONUS_BY_PARENT_ID.get(definition?.levelId??parentId)
-    ??BONUS_BY_KEY.get(definition?.progressKey??parentId);
+  // A previous course ID can also be the progress key for its replacement.
+  // An explicit association always belongs to the exact course being played.
+  const exact = BONUS_BY_PARENT_ID.get(parentId) ?? BONUS_BY_KEY.get(parentId);
+  // Some originals had no dedicated room, for example Tunnelbore Tracks.
+  // Downloading the new course must not change the old pad's destination.
+  if (exact || previousCourseForId(parentId)) return exact;
+  const definition = campaignLevelById(parentId) ?? campaignLevelByKey(parentId);
+  if (!definition) return undefined;
+  return BONUS_BY_PARENT_ID.get(definition.levelId)
+    ?? (definition.original ? undefined : BONUS_BY_KEY.get(definition.progressKey));
 }
 
 // Unassigned entrances and editor courses use Willowmill's short terrace route.

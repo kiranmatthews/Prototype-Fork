@@ -201,7 +201,7 @@ export class GorgonEncounter implements BossEncounter, Show {
   private lookUp = 0;
 
   constructor(private readonly level: Level, parent: THREE.Object3D, _data: CustomLevelData | null) {
-    this.root.name = 'Rusty Rails'; parent.add(this.root);
+    this.root.name = 'Petra Fye'; parent.add(this.root);
     this.world = new GorgonWorld(this.root);
     this.gaze = new Gaze(this.root);
     this.track = new GorgonTrack(level, this.root, this.gaze.light);

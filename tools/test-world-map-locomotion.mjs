@@ -69,7 +69,7 @@ try{
   assert.equal(runtime.activeClipId,'player.idle','map did not settle to Idle');
   // Island transfers keep both endpoint skaters occupied throughout the pan.
   // The hidden gameplay rider hands over in place without a gameplay one-shot.
-  map.activate(level,'jungle-cup');await map.preparePresentation();assert.ok(map.travelTo('custard-creek'));
+  map.activate(level,'crab-chief');await map.preparePresentation();assert.ok(map.travelTo('custard-creek'));
   let hidden=0;
   for(let f=0;f<170;f++){
     map.step(1/60,input);level.update(1/60);
@@ -77,15 +77,15 @@ try{
     const counts=new Map();for(const skater of map.diagnostics.skaters)if(skater.visible)counts.set(skater.island,(counts.get(skater.island)??0)+1);
     if(p.group.visible){const id=campaignLevelByKey(map.selectedKey).islandId;counts.set(id,(counts.get(id)??0)+1);}
     assert.ok([...counts.values()].every(n=>n===1),'More than one skater on an island');
-    if(map.moving)for(const key of ['jungle-cup','custard-creek'])assert.ok(map.diagnostics.skaters.find(s=>s.key===key)?.visible, 'Empty hub during island pan: '+key);
+    if(map.moving)for(const key of ['crab-chief','custard-creek'])assert.ok(map.diagnostics.skaters.find(s=>s.key===key)?.visible, 'Empty hub during island pan: '+key);
     assert.notEqual(p.animationClipHint,'player.grind','island pan entered an ocean boardslide');
     assert.equal(runtime.diagnostics.transientClipId,null,'map inherited a gameplay one-shot');
   }
   assert.ok(hidden>20);assert.equal(map.selectedKey,'custard-creek');
   assert.equal(map.moving,false);assert.equal(p.group.visible,true);assert.equal(runtime.activeClipId,'player.idle');
-  assert.ok(map.travelTo('jungle-cup'));
+  assert.ok(map.travelTo('crab-chief'));
   for(let f=0;f<170;f++){map.step(1/60,input);level.update(1/60);}
-  assert.equal(map.selectedKey,'jungle-cup');assert.equal(map.moving,false);assert.equal(p.group.visible,true);
+  assert.equal(map.selectedKey,'crab-chief');assert.equal(map.moving,false);assert.equal(p.group.visible,true);
   map.deactivate();
   assert.equal(scene.getObjectByName('world-map-hub-skaters'),undefined);
   const flat=new Level(scene,{id:'map-reentry-test',name:'Map reentry',data:{v:1,name:'Map reentry',spawn:[0,.02,0],killY:-20,

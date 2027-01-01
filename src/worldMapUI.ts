@@ -8,7 +8,7 @@ import { MapLevelPresentation, mapTrialTime } from "./mapLevelPresentation";
 import { COLOURED_GEMS } from './colouredGems';
 import {
   CAMPAIGN_START_LEVEL_KEY, CAMPAIGN_ISLANDS,
-  campaignLevelByKey, campaignHasCourseRewards, levelAllowsCrystal,
+  campaignLevelByKey, campaignCourseStatus, levelAllowsCrystal,
   defaultMedalTimes, earnedTimeMedal, TIME_MEDALS, type MedalTimes,
   type CampaignStore,
 } from "./campaign";
@@ -16,15 +16,12 @@ import type {
   WorldMapDirections,
   WorldMapSection,
 } from "./worldMapController";
-import { greyboxLevelFor } from "./greyboxLevels";
 
 export interface WorldMapUICallbacks {
   getRelicTarget?: (levelId: string) => number;
   getMedalTargets?: (levelId: string) => MedalTimes;
   onMapTap: (clientX: number, clientY: number) => void;
   onEnter: () => void;
-  /** Open the selected course's greybox copy (shown only where the course has one). */
-  onEnterGreybox: () => void;
   onOpenSection: (section: WorldMapSection) => void;
 }
 
@@ -45,7 +42,6 @@ export class WorldMapUI {
   private readonly trial = node("div", "world-map-trial");
   private readonly collectibleRow = node("div", "world-map-collectibles");
   private readonly enterButton = node("button", "world-map-action world-map-enter");
-  private readonly greyboxButton = node("button", "world-map-action world-map-greybox");
   private selectedKey = CAMPAIGN_START_LEVEL_KEY;
   private moving = false;
   private presentation: MapLevelPresentation | null = null;
@@ -65,18 +61,8 @@ export class WorldMapUI {
     bindLabel(touchLabel, "Play");
     this.enterButton.append(createInputGlyph("mapEnter"), silverSecondaryLabel(() => label("PLAY")), touchLabel);
     this.enterButton.addEventListener("click", () => { if (!this.moving && !this.enterButton.disabled) this.callbacks.onEnter(); });
-    // A development control, so its words stay English in every language. It sits beside PLAY
-    // on a course that has a greybox copy and is absent everywhere else.
-    this.greyboxButton.type = "button";
-    this.greyboxButton.hidden = true;
-    this.greyboxButton.setAttribute("aria-label", "Play the grey box copy");
-    const greyboxTouchLabel = node("span", "world-map-enter-touch");
-    greyboxTouchLabel.textContent = "Grey box";
-    this.greyboxButton.append(createInputGlyph("mapGreybox"), silverSecondaryLabel("GREY BOX"), greyboxTouchLabel);
-    this.greyboxButton.addEventListener("click", () => { if (!this.moving && !this.greyboxButton.disabled) this.callbacks.onEnterGreybox(); });
-    // PLAY keeps its place; the second action hangs off its right-hand end.
     const cardActions = node("div", "world-map-card-actions");
-    cardActions.append(this.enterButton, this.greyboxButton);
+    cardActions.append(this.enterButton);
     this.levelCard.append(titleCopy, cardActions);
     this.trial.setAttribute("aria-label", "Time trial records");
 
@@ -135,8 +121,6 @@ export class WorldMapUI {
     const unlocked = this.campaign.levelUnlocked(definition.progressKey);
     this.enterButton.disabled = this.moving || !this.campaign.levelPlayable(definition.progressKey);
     this.enterButton.setAttribute("aria-label", `${t("Play")} ${label(definition.name)}`);
-    this.greyboxButton.hidden = greyboxLevelFor(definition.progressKey) === null;
-    this.greyboxButton.disabled = this.enterButton.disabled;
     this.root.dataset.selectedKey = definition.progressKey;
     this.root.classList.toggle("is-moving", this.moving);
     this.root.classList.toggle("is-locked", !unlocked);
@@ -168,15 +152,11 @@ export class WorldMapUI {
       cup.textContent = progress?.cup ? `🏆 ${definition.name.toUpperCase()} EARNED` : `WIN THE ${definition.name.toUpperCase()}`;
       this.collectibleRow.append(cup);
     }
-    // A boss slot has nothing to collect, and nor has a planned slot (the unbuilt final boss among
-    // them). As in Level Select, the card names the fight, or says COMING SOON, both on the deck and
-    // in the row a screen reader reads, instead of listing sockets that could never be filled.
-    const fight = !definition.placeholder && !definition.competition && !campaignHasCourseRewards(definition)
-      ? t(progress?.cleared ? "BOSS DEFEATED" : "BOSS FIGHT") : undefined;
-    const status = definition.placeholder ? t('COMING SOON') : fight;
+    const message = campaignCourseStatus(definition, progress?.cleared);
+    const status = message && t(message);
     if (status) {
       this.collectibleRow.replaceChildren();
-      const line = node("span", `world-map-collectible${fight && progress?.cleared ? " earned" : ""}`);
+      const line = node("span", `world-map-collectible${!definition.placeholder && progress?.cleared ? " earned" : ""}`);
       line.textContent = status;
       this.collectibleRow.append(line);
     }
@@ -246,12 +226,10 @@ export class WorldMapUI {
       .world-map-level-card { position:absolute; left:max(28px,env(safe-area-inset-left)); top:calc(max(25px,env(safe-area-inset-top)) + 40px); width:min(650px,43%); aspect-ratio:2.45; }
       .world-map-trial { position:absolute; right:max(30px,env(safe-area-inset-right)); top:max(30px,env(safe-area-inset-top)); width:min(350px,26%); aspect-ratio:.96; }
       .world-map-card-actions { display:contents; }
-      .world-map-enter, .world-map-greybox { position:absolute; pointer-events:auto; }
-      .world-map-greybox[hidden] { display:none !important; }
-      .world-map-enter-touch, body:not(.tc-on) :is(.world-map-enter, .world-map-greybox):disabled { display:none; }
+      .world-map-enter { position:absolute; pointer-events:auto; }
+      .world-map-enter-touch, body:not(.tc-on) .world-map-enter:disabled { display:none; }
       body:not(.tc-on) .world-map-card-actions { display:block; position:absolute; left:50%; top:82%; transform:translateX(-50%); width:max-content; }
       body:not(.tc-on) .world-map-enter { position:static; }
-      body:not(.tc-on) .world-map-greybox { left:calc(100% + clamp(8px, 1.5vw, 26px)); top:0; width:max-content; }
       .world-map-action { border:0; color:#fff8db; font-family:inherit; cursor:pointer; touch-action:manipulation; }
       .world-map-action:focus-visible { outline:2px solid #e8f0f4; outline-offset:4px; border-radius:3px; }
       .world-map-action:hover strong { filter:brightness(1.2); }
@@ -284,13 +262,12 @@ export class WorldMapUI {
       body.tc-on .world-map-trial[aria-hidden="false"] { pointer-events:auto; }
       body.tc-on .world-map-actions { z-index:1; bottom:max(16px, env(safe-area-inset-bottom)); }
       body.tc-on .world-map-action { min-height:48px; padding:6px 10px; touch-action:manipulation; }
-      body.tc-on :is(.world-map-enter, .world-map-greybox) > :is(.input-glyph, strong) { display:none; }
+      body.tc-on .world-map-enter > :is(.input-glyph, strong) { display:none; }
       body.tc-on .world-map-enter-touch { display:block; }
-      body.tc-on :is(.world-map-enter, .world-map-greybox) { top:76%; display:grid; place-items:center; height:48px; padding:7px 12px; border:2px solid #d3ccc0; border-radius:12px; background:#20272b; box-shadow:0 3px 0 #080c10; color:#fff3d2; font:26px/1 "Staging Secondary", Impact, sans-serif; text-align:center; cursor:pointer; touch-action:manipulation; }
+      body.tc-on .world-map-enter { top:76%; display:grid; place-items:center; height:48px; padding:7px 12px; border:2px solid #d3ccc0; border-radius:12px; background:#20272b; box-shadow:0 3px 0 #080c10; color:#fff3d2; font:26px/1 "Staging Secondary", Impact, sans-serif; text-align:center; cursor:pointer; touch-action:manipulation; }
       body.tc-on .world-map-enter { right:0; width:92px; }
-      body.tc-on .world-map-greybox { right:104px; width:max-content; white-space:nowrap; }
-      body.tc-on :is(.world-map-enter, .world-map-greybox):disabled { opacity:.35; cursor:default; }
-      body.tc-on :is(.world-map-enter, .world-map-greybox):focus-visible { outline:3px solid white; outline-offset:3px; }
+      body.tc-on .world-map-enter:disabled { opacity:.35; cursor:default; }
+      body.tc-on .world-map-enter:focus-visible { outline:3px solid white; outline-offset:3px; }
       @media (orientation:portrait) {
         body.tc-on .world-map-actions {
           left:max(12px,env(safe-area-inset-left)); right:max(12px,env(safe-area-inset-right));

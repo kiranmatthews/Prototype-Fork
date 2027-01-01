@@ -251,7 +251,7 @@ import {
   validRelicTime,
   resolveMedalTimes, validMedalTimes, defaultMedalTimes,
   type MedalTimes, type TimeMedal,
-  isCampaignLevel, campaignLevelById, levelAllowsBonus, levelAllowsCrystal,
+  isCampaignLevel, campaignLevelById, previousCourseForId, levelAllowsBonus, levelAllowsCrystal,
   type CampaignLevelProgress,
 } from "./campaign";
 import {
@@ -3049,6 +3049,7 @@ const RETIRED_COURSE_ALIASES = new Set([
   'inside-your-room', 'backport-lab', 'warehouse-reference', 'mall', 'cave-collapse',
   'meshylook-thorns', 'bonus-level', 'bonus-easy', 'spaghetti-rails-platforming',
   'crab-chief', 'bonus-crab-chief',
+  'country-club', 'coconut-cart-rally',
   'nightmare-grove-greybox', 'bonus-nightmare-grove-greybox',
   // Deleted courses whose campaign slots stay as placeholders (17 December 2026).
   'ghost-train', 'mayfield-mall', 'bonus-mayfield-mall',
@@ -6564,7 +6565,7 @@ export class Level {
       this.theme.fogNear = SKY_BRIDGE_FOG_NEAR;
       this.theme.fogFar = SKY_BRIDGE_FOG_FAR;
     }
-    if (isCampaignLevel(entry.id) && !isCompetitionLevel(entry.id)) {
+    if ((isCampaignLevel(entry.id) || previousCourseForId(entry.id)) && !isCompetitionLevel(entry.id)) {
       if (this.allowsCrystal && !this.crystalPickup) this.placeCampaignCrystal();
       if (this.allowsBonus && !this.bonusPlatform) this.placeDefaultBonusPlatform();
     }
@@ -6597,7 +6598,7 @@ export class Level {
       if(entry.id !== 'enemy-lab' && !this.builtFromData?.emberCourt&&!this.gentle)this.placeClock(); // no trial watch on the practice wharf
       this.placeComboOrb(); // optional, explicitly authored secret challenge
     }
-    if((isCampaignLevel(entry.id)||entry.id==='codex-lab')&&this.hudMode!=='bonus'&&this.hudMode!=='hub'&&!this.isBossLevel&&!this.skatepark)
+    if((isCampaignLevel(entry.id)||previousCourseForId(entry.id))&&this.hudMode!=='bonus'&&this.hudMode!=='hub'&&!this.isBossLevel&&!this.skatepark)
       this.placeStartWarpPad();
     this.bakeDecor(); // any batched decor the builder didn't flush itself
     this.jungleAssets?.flush();

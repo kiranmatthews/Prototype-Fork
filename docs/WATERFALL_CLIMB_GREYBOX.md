@@ -1,7 +1,7 @@
-# Slimewire Stream (Grey Box)
+# Slimewire Stream
 
 Play [Slimewire Stream](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=waterfall-climb-greybox)
-or choose **Slimewire Stream (Grey Box)** in MENU. The 1,815 m route climbs 160.7 m from the first
+or choose **Slimewire Stream** in MENU. The 1,815 m route climbs 160.7 m from the first
 stone to the gate. The chase camera follows the bends, pulling out for three climbs along the cliff.
 With debug controls visible, K and L move between checkpoints.
 
@@ -116,14 +116,13 @@ and jump right again onto the same pink leaf.
 Ride the bounce to the far bank. Both routes feed into the narrow moss shelf beyond it.
 
 The course has 110 breakable boxes and 18 checkpoint boxes. Switches are uncounted.
-The Slimewire Stream bonus adds 46 for **174 total**. All pickups and times
-stay outside campaign progress.
+The Slimewire Stream bonus adds 46 for **174 total**. Clearing the course opens Uga Ambush.
 
 <a id="the-hidden-spillway"></a>
 
 ## Slimewire Stream bonus
 
-[Play Slimewire Stream (Grey Box) Bonus](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=bonus-waterfall-climb-greybox)
+[Play Slimewire Stream Bonus](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=bonus-waterfall-climb-greybox)
 
 Jump under the wooden plug on the dry bank. Jump again to light the
 lowered TNT and move clear. The first pink flower lifts you to the ferry.

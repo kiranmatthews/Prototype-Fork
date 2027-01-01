@@ -140,11 +140,13 @@ Three things about the course follow from the engine and are easy to break:
 
 ## New Game
 
-The level is made to open a first New Game. That is switched off for now: `OPENS_NEW_GAME` in
-[`src/firstSteps.ts`](../src/firstSteps.ts). Switched on, a first New Game on a device opens here, and later ones go
-to the map at once (storage key `solProtoFirstStepsV1`). The gate leads straight to the island map either way: no
-score sheet, no crystal, gem or time. Leaving through the pause menu goes to the map as well and does not count as done. The
-level keeps no progress in the save, apart from the fruit that was picked up.
+The first New Game on a device opens here. Later New Games open the map at Shore Thing.
+The [first-visit flag](../src/firstSteps.ts) controls that introduction. Each campaign still starts with
+Shore Thing as the only unlocked level.
+
+The finish gate records a clear and returns straight to the map, with Treehouse Trail selected on the
+first clear. Shore Thing has no results screen, crystal, gem, bonus room or time trial. Leaving through
+the pause menu returns to the map without unlocking Treehouse Trail.
 
 The rules of the level are fields of its data, `gentle` and `lostBoard` before all, and any level can use them. See
 [LEVEL_FILE_FORMAT.md](LEVEL_FILE_FORMAT.md#a-first-steps-course).

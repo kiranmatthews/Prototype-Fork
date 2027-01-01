@@ -1,12 +1,12 @@
-# Deadwater Cup (Grey Box): the park
+# Deadwater Cup
 
 A pleasure pier that burnt years ago, and what its skaters have made of it. It has the scale and the toon light of the
-[Motu Beach park](MOTU_BEACH_PARK.md), and everything on it is drawn for Deadwater. Open it with GREY BOX beside PLAY on the Island
-Map, in the MENU's level picker, or at `/?playtest&level=deadwater-cup-greybox`.
+[Motu Beach park](MOTU_BEACH_PARK.md), and everything on it is drawn for Deadwater.
 
-It is a free-skate development park: no competition event, no campaign progress, no bonus room. The published park
-([Deadwater Cup](DEADWATER_CUP.md)) is untouched. *Deadwater Park (Grey Box)*, which stands near it in the picker, is another level: the
-[downhill run](DEADWATER_PARK_GREYBOX.md).
+Play this competition on Spooky Shores after Haunted Hassle. Winning the cup opens Tunnelbore Tracks.
+The direct link is `/?playtest&level=deadwater-cup-greybox`. The [earlier park](DEADWATER_CUP.md)
+remains in the debug picker as **Deadwater Cup-old version**. [Deadwater Park](DEADWATER_PARK_GREYBOX.md)
+is the downhill course that opens the island.
 
 The park is code, not a JSON file: [`src/levels/deadwater-cup-park/`](../src/levels/deadwater-cup-park/park.ts), one file for each
 district, drawn with the [park kit](PARK_KIT.md). Its output is ordinary level data, so the level editor opens it.

@@ -1,14 +1,14 @@
-# Motu Beach Invitational (Grey Box): the park
+# Motu Beach Invitational
 
 The waterfront of an island town, dressed for a skate competition. It has the scale and the toon light of the archived Shopify
-Beach and Atlantis parks, and everything on it is drawn for Motu Beach. Open it with GREY BOX beside PLAY on the Island Map, in
-the MENU's level picker, or at `/?playtest&level=motu-beach-invitational-greybox`.
+Beach and Atlantis parks, and everything on it is drawn for Motu Beach.
 
-It is a free-skate development park: no competition event, no campaign progress, no bonus room. The published park
-([Jungle Cup](JUNGLE_CUP.md)) is untouched.
+Play this competition on Motu Motu after Ripcord River. Winning the cup opens Jungle Ruins.
+The direct link is `/?playtest&level=motu-beach-invitational-greybox`. The [earlier park](JUNGLE_CUP.md)
+remains in the debug picker as **Motu Beach Invitational-old version**.
 
 The first version of this park, a painted volcano with its fire running down to the sea, is kept as a level of its own, so that
-things can be picked out of it: `/?playtest&level=motu-beach-volcano-greybox`, or right below this one in the picker. The editor
+things can be picked out of it: `/?playtest&level=motu-beach-volcano-greybox`, or among the old versions at the bottom of the picker. The editor
 changes nothing in it. Parts copied there can be pasted into this park; where it does not have their paint, they show as plain
 stone until another is chosen. [`src/levels/motu-beach-volcano/`](../src/levels/motu-beach-volcano/index.ts) holds its data, frozen, and
 the drawing code only it needs; its first lines say what to delete when nothing more is wanted of it.

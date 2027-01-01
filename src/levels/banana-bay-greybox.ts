@@ -1,5 +1,4 @@
-// Banana Bay (Grey Box): a development copy of the Banana Bay course and of its bonus room, for
-// reworking their layouts, and the reference for porting those layouts to Unreal.
+// Banana Bay and Lifeguard Lockup are the campaign layouts and Unreal port references.
 //
 // banana-bay-greybox.json holds the whole course as plain data: one component per line, world units
 // in metres, Y up. banana-bay-greybox-bonus.json holds its bonus room the same way: a side-on course
@@ -19,8 +18,7 @@
 // look. The level is a coloured grey box: jungleStyle 'greybox' draws scenery models flat and without
 // textures, and greyboxColours lets each of them, and each boardwalk, take the `color` its data names.
 //
-// Both are registered in src/greyboxLevels.ts, which also explains how the course is opened and why
-// it records no campaign progress.
+// The campaign loads the course and its bonus together through src/greyboxLevels.ts.
 import type { CustomLevelData } from '../level';
 import level from './banana-bay-greybox.json';
 import bonus from './banana-bay-greybox-bonus.json?raw';

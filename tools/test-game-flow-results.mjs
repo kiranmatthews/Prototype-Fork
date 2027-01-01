@@ -377,7 +377,10 @@ try {
     /medalForTime\(time, medalTimes\)[\s\S]{0,150}commitTimeTrial\([\s\S]{0,100}medal,/,
     "completed trials must use the common medal evaluator",
   );
-  assert.equal(campaignApi.CAMPAIGN_LEVELS.length, 37);
+  assert.deepEqual(
+    campaignApi.CAMPAIGN_LEVELS.map(level => level.progressKey),
+    campaignApi.CAMPAIGN_ISLANDS.flatMap(island => island.levelKeys),
+  );
   assert.ok(
     campaignApi.CAMPAIGN_LEVELS.every((level) => campaignApi.validRelicTime(level.relicTime)),
     "every canonical time-trial target must be finite and positive",
@@ -390,8 +393,9 @@ try {
   localStorage.clear();
   const store = new campaignApi.CampaignStore();
   store.newGame(1);
-  store.commitTimeTrial("jungle", { time: 59.25, timeRelic: true });
-  const trialProgress = store.levelProgress("jungle");
+  const ruins = campaignApi.campaignLevelByKey("jungle").levelId;
+  store.commitTimeTrial(ruins, { time: 59.25, timeRelic: true });
+  const trialProgress = store.levelProgress(ruins);
   assert.equal(trialProgress.cleared, false);
   assert.equal(trialProgress.crystal, false);
   assert.equal(trialProgress.boxGem, false);

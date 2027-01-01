@@ -15,7 +15,7 @@ try {
     'crystal-trials', 'crystal-trials-rejects', 'crystal-trials-grid-reject',
     'inside-your-room', 'backport-lab', 'warehouse-reference', 'mall', 'cave-collapse', 'meshylook-thorns',
     'bonus-level', 'bonus-easy', 'spaghetti-rails-platforming', 'crab-chief', 'bonus-crab-chief',
-    'ghost-train', 'mayfield-mall', 'bonus-mayfield-mall',
+    'ghost-train', 'mayfield-mall', 'bonus-mayfield-mall', 'country-club', 'coconut-cart-rally',
     // Factory Fuss, and Temple of Embers with its bonus and its older Skyline alias (deleted with their slots).
     'warehouse', 'jungle-terraces', 'bonus-jungle-terraces', 'jungle-skyline', 'bonus-jungle-skyline'];
   const data = {
@@ -82,19 +82,57 @@ try {
     assert.equal(menu.filter(row => row.id === id).length, 1, id);
   for (const id of ['warehouse', 'jungle-terraces', 'bonus-jungle-terraces'])
     assert.equal(menu.filter(row => row.id === id).length, 0, id);
-  // Each grey box row sits right below its original, before either copy is downloaded: the course,
-  // its copy, the course's bonus room, then the copy's bonus room.
-  const parent = menu.findIndex(row => row.id === 'custard-creek');
-  assert.deepEqual(menu.slice(parent, parent + 4).map(row => row.id),
-    ['custard-creek', 'sunset-safari-greybox', 'bonus-custard-creek', 'bonus-sunset-safari-greybox']);
-  assert.equal(menu[parent + 2].parentId, 'custard-creek');
-  const falls = menu.findIndex(row => row.id === 'waterfall-climb');
-  assert.deepEqual(menu.slice(falls, falls + 4).map(row => row.id),
-    ['waterfall-climb', 'waterfall-climb-greybox', 'bonus-waterfall-climb', 'bonus-waterfall-climb-greybox']);
-  assert.equal(menu[falls + 1].parentId, undefined);
-  assert.equal(menu[falls + 2].parentId, 'waterfall-climb');
-  assert.equal(menu[falls + 3].parentId, 'waterfall-climb-greybox');
-  assert.equal(menu[falls + 3].name, `${menu[falls + 1].name} Bonus`);
+  // This also covers the first visit, before any on-demand geometry has arrived.
+  const campaign = await server.ssrLoadModule('/src/campaign.ts');
+  const rooms = await server.ssrLoadModule('/src/levels/themed-bonuses.ts');
+  const { isGreyboxLevel } = await server.ssrLoadModule('/src/greyboxLevels.ts');
+  const playable = campaign.CAMPAIGN_LEVELS.filter(level => !level.placeholder);
+  const current = menu.filter(row => row.number && !row.parentId);
+  assert.deepEqual(current.map(row => row.id), playable.map(course => course.levelId));
+  const archive = menu.findIndex(row => row.name.endsWith('-old version'));
+  assert.ok(archive > menu.findIndex(row => row.id === 'u1'));
+  assert.ok(menu.slice(archive).every(row => !row.number && row.name.endsWith('-old version')));
+  assert.ok(menu.slice(0, archive).every(row => !/Grey Box|Sunset Safari|Waterfall Climb/.test(row.name)));
+  for (const [i, { name, levelId, original }] of playable.entries()) {
+    assert.equal(current[i].name, name);
+    assert.equal(current[i].number, i + 1);
+    if (!original) continue;
+    const previous = menu.findIndex(row => row.id === original.levelId);
+    assert.ok(previous >= archive, original.levelId);
+    assert.equal(menu[previous].name, original.name + '-old version');
+    assert.equal(campaign.isCampaignLevel(original.levelId), false);
+    assert.ok(campaign.isCampaignLevel(levelId));
+    // Registering a new room must not change the old course's entrance,
+    // even when its ID doubles as the new course's progress key.
+    const bonus = menu.find(row => row.parentId === levelId);
+    if (!bonus) continue;
+    const earlier = rooms.authoredBonusLevel(original.levelId);
+    if (isGreyboxLevel(levelId)) {
+      const room = { ...data, name: bonus.name };
+      rooms.registerBonusLevel(levelId, room);
+      api.registerLevelSource({ id: bonus.id, name: bonus.name, data: room });
+    }
+    assert.equal(rooms.authoredBonusLevel(levelId), api.findLevel(bonus.id).data);
+    assert.notEqual(rooms.authoredBonusLevel(levelId), earlier);
+    assert.equal(rooms.authoredBonusLevel(original.levelId), earlier);
+  }
+  for (const [i, row] of menu.entries()) {
+    if (!row.parentId) continue;
+    assert.equal(row.parentId, menu[i - 1].id);
+    assert.equal(row.number, menu[i - 1].number);
+  }
+  for (const [title, course, bonus] of [
+    ['Current Affair', 'sunset-safari-greybox', 'bonus-sunset-safari-greybox'],
+    ['Slimewire Stream', 'waterfall-climb-greybox', 'bonus-waterfall-climb-greybox'],
+    ['Uga Ambush', 'test', 'bonus-uga-ambush-greybox'],
+    ['Nightmare Grove', 'jungle-minefield', 'bonus-jungle-minefield'],
+  ]) {
+    const i = menu.findIndex(row => row.name === title);
+    assert.deepEqual(menu.slice(i, i + 2).map(row => row.id), [course, bonus]);
+    assert.equal(menu[i + 1].name, title + ' Bonus');
+  }
   assert.equal(new Set(menu.map(row => row.id)).size, menu.length);
+  const labels = rows => rows.map(({id, name, parentId, number}) => ({id, name, parentId, number}));
+  assert.deepEqual(labels(debugLevelMenu(api.levelList())), labels(menu));
   console.log('PASS retired levels stay out of the registry and picker, saved copies and assigned bonuses survive');
 } finally { await server.close(); }

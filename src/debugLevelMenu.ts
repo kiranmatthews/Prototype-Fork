@@ -1,10 +1,8 @@
-import { CAMPAIGN_LEVELS, campaignLevelById } from './campaign';
+import { CAMPAIGN_LEVELS } from './campaign';
 import { greyboxMenuEntry } from './greyboxLevels';
 import type { LevelEntry } from './level';
 import { BONUS_LEVEL_ENTRIES, authoredBonusLevel } from './levels/themed-bonuses';
 
-// Use the authored bonus associations, including parents whose map/save keys
-// have changed. Saved editor copies need not share the source data object.
 const bonusIdByData = new Map(BONUS_LEVEL_ENTRIES.map(entry => [entry.data, entry.id]));
 const bonusIds = new Set(BONUS_LEVEL_ENTRIES.map(entry => entry.id));
 
@@ -13,64 +11,48 @@ export interface DebugLevelMenuEntry extends LevelEntry {
   parentId?: string;
 }
 
-type GreyboxMenuEntry = NonNullable<ReturnType<typeof greyboxMenuEntry>>;
-
-/** Display names/order only: keep registry IDs, editor data and saves intact. */
+/** Current courses and rooms in map order, then tools and custom courses,
+ * then the previous layouts. Downloading a source never changes this order. */
 export function debugLevelMenu(entries: readonly LevelEntry[]): DebugLevelMenuEntry[] {
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const shown = new Set<string>();
   const rows: DebugLevelMenuEntry[] = [];
+  const originals: DebugLevelMenuEntry[] = [];
   let nextNumber = 1;
-  // A grey box copy and its own bonus room are listed before either is downloaded.
-  const appendCopy = (copy: GreyboxMenuEntry): void => {
-    for (const { id, name } of [copy, ...copy.archives]) {
-      if (shown.has(id)) continue;
-      shown.add(id);
-      rows.push({ ...(byId.get(id) ?? { id }), name });
-    }
-  };
-  const appendCopyRoom = (copy: GreyboxMenuEntry): void => {
-    const room = copy.bonus;
-    if (!room || shown.has(room.id)) return;
-    shown.add(room.id);
-    rows.push({ ...(byId.get(room.id) ?? { id: room.id }), name: `${copy.name} Bonus`, parentId: copy.id });
-  };
-  // Each grey box row sits right below its original: the course, its copy (and what that slot held
-  // before), the course's bonus room, then the copy's bonus room.
-  const append = (entry: LevelEntry, name = campaignLevelById(entry.id)?.name ?? entry.name, number?: number,
-    copy: GreyboxMenuEntry | null = null): void => {
-    if (shown.has(entry.id)) return;
-    shown.add(entry.id);
-    rows.push({ ...entry, name, number });
-    if (copy) appendCopy(copy);
-    const room = authoredBonusLevel(entry.id);
-    const bonusId = room && bonusIdByData.get(room);
-    const bonus = bonusId ? byId.get(bonusId) : undefined;
-    if (bonus && !shown.has(bonus.id)) {
-      shown.add(bonus.id);
-      rows.push({ ...bonus, name: `${name} Bonus`, number, parentId: entry.id });
-    }
-    if (copy) appendCopyRoom(copy);
-  };
+
+  function append(list: DebugLevelMenuEntry[], id: string, name: string, number?: number, parentId?: string) {
+    if (shown.has(id)) return;
+    shown.add(id);
+    list.push({ ...byId.get(id), id, name, number, parentId });
+  }
+  function roomId(id: string) {
+    const data = authoredBonusLevel(id);
+    return data && bonusIdByData.get(data);
+  }
 
   for (const course of CAMPAIGN_LEVELS) {
     if (course.placeholder) continue;
-    const entry = byId.get(course.levelId)
-      ?? (course.fallbackLevelId ? byId.get(course.fallbackLevelId) : undefined);
-    const copy = greyboxMenuEntry(course.progressKey);
-    if (entry && !shown.has(entry.id)) append(entry, course.name, nextNumber++, copy);
-    else if (copy) {
-      appendCopy(copy);
-      appendCopyRoom(copy);
+    const source = greyboxMenuEntry(course.progressKey);
+    const id = course.levelId;
+    const number = nextNumber++;
+    append(rows, id, course.name, number);
+    const room = source?.bonus?.id ?? roomId(id);
+    if (room) append(rows, room, `${course.name} Bonus`, number, id);
+
+    const original = course.original;
+    if (original) {
+      append(originals, original.levelId, `${original.name}-old version`);
+      const oldRoom = roomId(original.levelId);
+      if (oldRoom) append(originals, oldRoom, `${original.name} Bonus-old version`, undefined, original.levelId);
     }
-  }
-  // Unmapped tools and custom courses follow the map in registry order, with
-  // their authored bonuses beside them too. These unassigned rows have no number.
-  for (const entry of entries) {
-    if (!bonusIds.has(entry.id)) append(entry);
+    for (const archive of source?.archives ?? []) append(originals, archive.id, archive.name);
   }
   for (const entry of entries) {
-    if (!shown.has(entry.id)) append(entry);
+    if (shown.has(entry.id) || bonusIds.has(entry.id)) continue;
+    append(rows, entry.id, entry.name);
+    const room = roomId(entry.id);
+    if (room) append(rows, room, `${entry.name} Bonus`, undefined, entry.id);
   }
-  return rows;
+  for (const entry of entries) append(rows, entry.id, entry.name);
+  return rows.concat(originals);
 }

@@ -20,13 +20,11 @@ try{
   await page.goto(base+'?playtest&level=codex-lab'+(lite?'&lite':''));
   await page.waitForFunction(()=>window.__game&&!window.__game.gameFlow.blocksGameplay,null,{timeout:90000});
   await page.evaluate(()=>{
-   const g=window.__game;g.campaign.startEphemeral();
-   // Unlock the whole list in memory so every visible row is an active hit target.
-   for(const key of ['treehouse-trail','beachside-run','jungle','rumblewater-run','coastal','jungle-cup'])Object.assign(g.campaign.active.levels[key],{cleared:true,cup:true});
+   const g=window.__game;g.campaign.startEphemeral({unlockAll:true});
    g.gameFlow.showMapSection('level-select');
   });
    // Use each phone's real screen metrics, not a resized landscape emulation.
-   await page.evaluate(()=>{const f=window.__game.gameFlow;f.levelSelectKey='treehouse-trail';f.levelSelectIsland='island-1';f.render();});
+   await page.evaluate(()=>{const f=window.__game.gameFlow;f.levelSelectKey='shore-thing';f.levelSelectIsland='island-1';f.render();});
    await page.waitForTimeout(400);
    const state=await page.evaluate(()=>{
     const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
@@ -52,13 +50,13 @@ try{
     assert.equal(await page.evaluate(()=>window.__game.gameFlow.currentScreen),'level-select','swipe launched a level');
     assert.ok(await page.locator('.game-level-list').evaluate(e=>e.scrollTop)>0,'touch drag did not scroll the list');
    }
-   await page.locator('[data-level-key="jungle-cup"]').evaluate(e=>e.scrollIntoView({block:'nearest'}));
+   await page.locator('[data-level-key="crab-chief"]').evaluate(e=>e.scrollIntoView({block:'nearest'}));
    await page.waitForTimeout(150);
    assert.deepEqual(await page.locator('.game-shell-panel').evaluate(e=>[e.scrollTop,e.scrollLeft]),[0,0],'scrolling levels moved the whole menu');
    const mirror=await page.evaluate(()=>{
     const f=window.__game.gameFlow,s=f.gameFlowSurface.readState(),list=document.querySelector('.game-level-list').getBoundingClientRect();
     const rows=s.buttons.filter(b=>b.kind==='level');
-    return {composited:!!document.querySelector('.game-shell.precrt-composited'),clipped:rows.every(b=>b.rect.clip&&b.rect.clip.y>=list.top-1&&b.rect.clip.y+b.rect.clip.height<=list.bottom+1),lastVisible:rows.some(b=>b.label.includes('MOTU BEACH INVITATIONAL'))};
+    return {composited:!!document.querySelector('.game-shell.precrt-composited'),clipped:rows.every(b=>b.rect.clip&&b.rect.clip.y>=list.top-1&&b.rect.clip.y+b.rect.clip.height<=list.bottom+1),lastVisible:rows.some(b=>b.label.includes('MONKEY LUKE'))};
    });
    assert.deepEqual(mirror,{composited:true,clipped:true,lastVisible:true});
    await page.screenshot({path:`${output}/${lite?'lite':'full'}-${width}x${height}.png`});
@@ -70,7 +68,7 @@ try{
   if(width===390||width===844){
   // A real tap follows the normal host callback and enters the chosen course.
   await page.locator('[data-level-key="treehouse-trail"]').tap();
-  await page.waitForFunction(()=>window.__game.getCurrentLevel().id==='treehouse-trail'&&!window.__game.gameFlow.blocksGameplay,null,{timeout:90000});
+  await page.waitForFunction(()=>window.__game.getCurrentLevel().id==='treehouse-trail-greybox'&&!window.__game.gameFlow.blocksGameplay,null,{timeout:90000});
   await page.evaluate(()=>window.__game.gameFlow.showPause({levelName:'Treehouse Trail',inWarpRoom:false}));
   await page.getByRole('button',{name:'LEVEL SELECT',exact:true}).tap();
   await page.locator('[data-level-key="treehouse-trail"]').tap();

@@ -1,7 +1,7 @@
-# The Merchant Wreck (Grey Box)
+# The Merchant Wreck
 
 [Play the greybox](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=merchant-wreck-greybox)
-or press **M**, open **MENU** and select **The Merchant Wreck (Grey Box)** under level 11.
+or press **M**, open **MENU** and select **The Merchant Wreck**.
 With the debug controls visible, **L** advances one checkpoint and **K** goes back one.
 See [Finding the lagoon](MERCHANT_WRECK_CAVES.md) for the cave study and the camera review.
 
@@ -465,7 +465,7 @@ came 14 ticks after it settled enough to carry a rider.
 of contact. `--trace` prints positions. `--retries` misses once before the
 first bell and once after each of the 14 saves. `--recover` walks off the
 hoist, both yards and the crow's nest in order. `--trial` takes the watch on
-three routes. The greybox never banks times or collectibles in the campaign.
+three routes.
 
 | Time trial route | To the gate | On the watch |
 | --- | ---: | ---: |
@@ -529,7 +529,7 @@ node tools/merchant-wreck-greybox/approaches.mjs --tackles --spines --jib --crow
 Edit `src/levels/merchant-wreck-greybox.json` directly or save from the level
 editor. Groups 1–14 follow the beach, reef, ship and escape. Groups 15–17 cover
 the tunnel between the strand and the reef. The island and the ship have
-their own groups. The campaign level and both versions of the Ledger are
+their own groups. The course and both versions of the Ledger are
 separate files. An older uncoloured copy in storage has its own entry under
 **Old The Merchant Wreck**.
 

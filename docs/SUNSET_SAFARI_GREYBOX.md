@@ -1,6 +1,6 @@
-# Sunset Safari (Grey Box)
+# Current Affair
 
-[Play Sunset Safari](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=sunset-safari-greybox) or pick **Grey Box** beside Sunset Safari on the Island Map.
+[Play Current Affair](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=sunset-safari-greybox) or choose the first stop on The Uga Isles.
 
 Look up at the start. The stone elephant overhead is the last stretch of the level. Go between its feet now and cross the same ford on its back on the way home.
 
@@ -80,7 +80,7 @@ The camera aims eight metres ahead on the path. The controls use the tangent at 
 
 ## Editing
 
-The [course JSON](../src/levels/sunset-safari-greybox.json) and [Willowmill Cache](../src/levels/sunset-safari-greybox-bonus.json) are separate editable levels. The campaign level and progress are independent. An older browser edit of the riverbank layout moves to **Old Sunset Safari** when the level is next loaded outside the editor.
+The [course JSON](../src/levels/sunset-safari-greybox.json) and [Willowmill Cache](../src/levels/sunset-safari-greybox-bonus.json) are separate editable levels. An older browser edit of the riverbank layout moves to **Old Current Affair** when the level is next loaded outside the editor.
 
 Groups 01–21 contain the playable sections. Groups 22–28 hold the landmarks. Group 29 contains the surface marks and group 30 contains the steering lane and most of the camera views. The powder switch and its outline boxes share group 51.
 

@@ -1,3 +1,4 @@
+import { COURSE_VERSIONS } from './courseVersions';
 import { label, t } from './i18n';
 import { colouredGemCollection, type ColouredGemColour } from './colouredGems';
 // Campaign-facing level order and durable save data.
@@ -38,7 +39,11 @@ export function defaultMedalTimes(gold = CAMPAIGN_TIME_RELIC_TARGET_SECONDS): Me
   return { gold, silver, bronze: Math.min(MAX_RELIC_TIME_SECONDS, Math.max(silver, Math.round(gold * 130) / 100)) };
 }
 export function resolveMedalTimes(levelId: string, data?: { relicTime?: number; medalTimes?: MedalTimes }): MedalTimes {
-  return validMedalTimes(data?.medalTimes) ? { ...data.medalTimes } : defaultMedalTimes(resolveRelicTime(levelId, data));
+  if (validMedalTimes(data?.medalTimes)) return { ...data.medalTimes };
+  const course = campaignLevelById(levelId);
+  const authored = course && COURSE_VERSIONS[course.progressKey]?.medalTimes;
+  if (!validRelicTime(data?.relicTime) && authored) return { ...authored };
+  return defaultMedalTimes(resolveRelicTime(levelId, data));
 }
 export function medalForTime(time: number, targets: MedalTimes): TimeMedal | null {
   if (!Number.isFinite(time) || time <= 0 || !validMedalTimes(targets)) return null;
@@ -68,6 +73,8 @@ export interface CampaignLevelDefinition {
   progressKey: string;
   /** Current LevelEntry id loaded by this portal. */
   levelId: string;
+  /** Older layout retained only in the debug picker. */
+  original?: { levelId: string; name: string };
   /** Source-owned fallback while a published editor snapshot is still loading. */
   fallbackLevelId?: string;
   /** Player-facing name, independent of editor/debug naming. */
@@ -86,8 +93,10 @@ export interface CampaignLevelDefinition {
   unlockMode?: "all" | "any";
   /** Boss hubs use a larger silhouette and island-end presentation. */
   boss?: boolean;
-  /** Handcrafted three-run boss; its only collectible is the cup. */
+  /** Three-run competition. Its only collectible is the cup. */
   competition?: boolean;
+  /** A guided course counts as a clear without any collectible or trial goals. */
+  tutorial?: boolean;
   /** An ordinary course can omit its bonus detour while keeping its crystal. */
   bonus?: boolean;
   /** Reserved map destination; never loads a substitute gameplay course. */
@@ -124,28 +133,35 @@ export interface CampaignIslandDefinition {
 
 export const CAMPAIGN_ISLANDS: readonly CampaignIslandDefinition[] = [
   { id: 'island-1', name: 'Motu Motu', subtitle: 'JUNGLE · RIVER · BEACH', centre: [-155,0,110],
-    levelKeys: ['treehouse-trail','beachside-run','rumblewater-run','jungle','coastal','jungle-cup'] },
+    levelKeys: ['shore-thing','treehouse-trail','beachside-run','rumblewater-run','jungle-cup','jungle','coastal','crab-chief'] },
   { id: 'island-2', name: 'The Uga Isles', subtitle: 'SUNSET · TRIBES · SHIPWRECKS', centre: [-175,0,-110],
-    levelKeys: ['custard-creek','tribal-run','waterfall-climb','test-course','drowned-crown','crab-chief'] },
+    levelKeys: ['custard-creek','tribal-run','waterfall-climb','test-course','drowned-crown','king-tide'] },
   { id: 'island-3', name: 'Spooky Shores', subtitle: 'GHOSTS · RUINS · RAILWAYS', centre: [35,0,-200],
-    levelKeys: ['waterpark','codex-switchback','ghost-train','hollowwake-descent','slipstream','waterpark-cup'] },
+    levelKeys: ['waterpark','codex-switchback','waterpark-cup','hollowwake-descent','slipstream','ghost-train'] },
   { id: 'island-4', name: 'Maynard Quay', subtitle: 'OUTER BANKS · CLUBS · HARBOURS', centre: [150,0,25],
-    levelKeys: ['carlisle-coast','country-club','rooftop-relay','maynard-course-4','maynard-course-5','maynard-boss'] },
+    levelKeys: ['carlisle-coast','country-club','rooftop-relay','maynard-course-5','maynard-boss','maynard-course-4'] },
   { id: 'island-5', name: 'Quagmire Caverns', subtitle: 'FACTORIES · NIGHTMARES · FIRE', centre: [50,0,195],
     levelKeys: ['bryce-canyon','jungle-minefield','nightworks-after-hours','nightworks','quagmire-race','quagmire-boss'] },
   { id: 'hidden-shores', name: 'Secret Island', subtitle: 'BOSSES · MEDALS · CLEAR GEMS', centre: [20,125,15],
-    levelKeys: ['secret-1','secret-3','secret-4','secret-5','secret-6','secret-7','secret-8'] },
+    levelKeys: ['secret-1','secret-3','secret-4','secret-5','secret-7','secret-8'] },
 ];
 
-/** Frozen trail slots: every pad position each island has had, in trail order.
- * Factory Fuss ('warehouse') and Temple of Embers ('secret-2') were deleted with
- * their pads (17 December 2026); their slots stay here, empty, so the remaining
- * pads, the island landforms, the append-only hub identities and old map-capture
- * migration all keep their places. Never remove a slot from these lists. */
-export const CAMPAIGN_ISLAND_SLOTS: Readonly<Record<CampaignIslandId, readonly string[]>> = {
-  ...Object.fromEntries(CAMPAIGN_ISLANDS.map(island => [island.id, island.levelKeys])) as Record<CampaignIslandId, readonly string[]>,
+/** Published trail order before Shore Thing. These lists also fix the order
+ * of the original archipelago additions in serialized editor point arrays. */
+type IslandSlots = Readonly<Record<CampaignIslandId, readonly string[]>>;
+const PRE_SHORE_SLOTS: IslandSlots = {
+  'island-1': ['treehouse-trail','beachside-run','rumblewater-run','jungle','coastal','jungle-cup'],
+  'island-2': ['custard-creek','tribal-run','waterfall-climb','test-course','drowned-crown','crab-chief'],
+  'island-3': ['waterpark','codex-switchback','ghost-train','hollowwake-descent','slipstream','waterpark-cup'],
+  'island-4': ['carlisle-coast','country-club','rooftop-relay','maynard-course-4','maynard-course-5','maynard-boss'],
   'island-5': ['warehouse','bryce-canyon','jungle-minefield','nightworks-after-hours','nightworks','quagmire-race','quagmire-boss'],
   'hidden-shores': ['secret-1','secret-2','secret-3','secret-4','secret-5','secret-6','secret-7','secret-8'],
+};
+/** Deleted pads leave an empty position so neighbouring pads and the coastline stay put. */
+export const CAMPAIGN_ISLAND_SLOTS: IslandSlots = {
+  ...Object.fromEntries(CAMPAIGN_ISLANDS.map(island => [island.id, island.levelKeys])) as IslandSlots,
+  'island-5': PRE_SHORE_SLOTS['island-5'],
+  'hidden-shores': PRE_SHORE_SLOTS['hidden-shores'].filter(key => key !== 'secret-6'),
 };
 /** Identity kept for each deleted slot: its saved progress key and editor map point. Never a destination. */
 const DELETED_CAMPAIGN_SLOTS: Record<string, { levelId: string; name: string }> = {
@@ -350,7 +366,7 @@ const LEGACY_CAMPAIGN_MAP_HUBS: readonly CampaignLevelDefinition[] = [
   // Keep this serialized map point in place for older editor projects.
   { progressKey: "bone-yard", levelId: "bone-yard", name: "", inactive: true, placeholder: true, relicTime: 60,
     islandId: "hidden-shores", mapPath: "main", mapPosition: [322, 3, 14], unlockAfter: [] },
-  // The Uga Isles boss slot. Its durable progress key predates the fight that now fills it; the
+  // Monkey Luke's durable progress key predates the fight that now fills it. The
   // level has its own id so a saved copy of the retired encounter can never open in its place.
   { progressKey: "crab-chief", levelId: "caldera-vert", name: "Monkey Luke", relicTime: 240,
     islandId: "hidden-shores", mapPath: "main", mapPosition: [350, 2, 14], unlockAfter: [], boss: true },
@@ -367,37 +383,35 @@ const LEGACY_CAMPAIGN_MAP_HUBS: readonly CampaignLevelDefinition[] = [
 
 /** Names and backing IDs live here; geometry and save keys retain their identities. */
 const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: string }> = {
+  'shore-thing': {name:'Shore Thing',levelId:'shore-thing',tutorial:true},
   'treehouse-trail': {name:'Treehouse Trail'},
   'beachside-run': {name:'Banana Bay'},
-  jungle: {name:'Jungle Ruins'},
   'rumblewater-run': {name:'Ripcord River',relicTime:96},
+  'jungle-cup': {name:'Motu Beach Invitational',boss:false,competition:true},
+  jungle: {name:'Jungle Ruins',colouredGem:'green'},
   coastal: {name:'Beach Street'},
-  'jungle-cup': {name:'Motu Beach Invitational',boss:true,competition:true},
+  'crab-chief': {name:'Monkey Luke',previewKey:'caldera-vert',boss:true},
   'custard-creek': {name:'Sunset Safari'},
   'tribal-run': {name:'Tribal Run',levelId:'tribal-run',previewKey:'tribal-run',relicTime:185},
   'waterfall-climb': {name:'Waterfall Climb',levelId:'waterfall-climb',previewKey:'waterfall-climb',relicTime:480},
   'test-course': {name:'Uga Ambush',fallbackLevelId:undefined},
   'drowned-crown': {name:'The Merchant Wreck'},
-  'crab-chief': {name:'Monkey Luke',previewKey:'caldera-vert',boss:true},
+  'king-tide': {name:'King Tide',levelId:'king-tide',boss:true,relicTime:240},
   waterpark: {name:'Deadwater Park'},
   'codex-switchback': {name:'Haunted Hassle'},
-  // The Spooky Shores boss. The slot keeps the key of the course it first held (deleted 17 December 2026); the fight
-  // has a level id of its own, so a saved copy of that course can never open here, nor a clear of it count as a win.
-  'ghost-train': {name:'Rusty Rails',levelId:'rusty-rails',previewKey:'rusty-rails',boss:true,relicTime:240},
+  'waterpark-cup': {name:'Deadwater Cup',competition:true},
   'hollowwake-descent': {name:'Tunnelbore Tracks',levelId:'hollowwake-descent',previewKey:'hollowwake-descent',relicTime:180},
   // An ordinary course again (16 December 2026): the three-act descent from before the race that held this slot.
   slipstream: {name:'Slipstream'},
-  'waterpark-cup': {name:'Deadwater Cup',boss:true,competition:true},
+  // Keep Petra's level ID as well as the original slot key so past boss wins still match.
+  'ghost-train': {name:'Petra Fye',levelId:'rusty-rails',previewKey:'rusty-rails',boss:true,relicTime:240},
   'carlisle-coast': {name:'Carlisle Coast',levelId:'carlisle-coast',previewKey:'carlisle-coast',bonus:true,relicTime:500},
-  'country-club': {name:'Country Club Circuit',levelId:'country-club',placeholder:true,inactive:true},
+  'country-club': {name:'Pier Pressure',levelId:'pier-pressure',previewKey:'pier-pressure',bonus:false,relicTime:95},
   'rooftop-relay': {name:'Hogsworth Harbour',levelId:'rooftop-relay',previewKey:'rooftop-relay'},
-  // The Maynard Quay boss. The slot was Mayfield Mall's (deleted 17 December 2026): the mall is gone and the fields are still
-  // there. As with Rusty Rails the fight has a level id of its own, and a clear of the mall does not count as a win over Hank.
-  'maynard-course-4': {name:'The Last Straw',levelId:'the-last-straw',previewKey:'the-last-straw',boss:true,relicTime:240},
-  // The next two open slots (17 November 2026). The sixth was once reserved for the boss of this island; it holds an
-  // ordinary course, so clearing Powderkeg Peak opens Quagmire Caverns. Both keep their slot keys for saved progress.
+  // Slot names predate the current course order. The Last Straw keeps Mayfield Mall's key.
   'maynard-course-5': {name:'Cinder Sanctum',levelId:'cinder-sanctum',previewKey:'cinder-sanctum',relicTime:220},
-  'maynard-boss': {name:'Powderkeg Peak',levelId:'powderkeg-peak',previewKey:'powderkeg-peak',boss:false,relicTime:165},
+  'maynard-boss': {name:'Powderkeg Peak',levelId:'powderkeg-peak',previewKey:'powderkeg-peak',boss:false,relicTime:165,colouredGem:'blue'},
+  'maynard-course-4': {name:'The Last Straw',levelId:'the-last-straw',previewKey:'the-last-straw',boss:true,relicTime:240},
   'bryce-canyon': {name:'Dusty Road',levelId:'bryce-canyon',previewKey:'bryce-canyon',bonus:true,relicTime:210,colouredGem:'yellow'},
   'jungle-minefield': {name:'Nightmare Grove',levelId:'jungle-minefield',previewKey:'jungle-minefield'},
   'nightworks-after-hours': {name:'Guptus Eruptus'},
@@ -409,14 +423,16 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   'secret-3': {name:'The Ancient Gates',levelId:'jungle-gate-run',previewKey:'jungle-gate',secretRequirement:'medals-10'},
   'secret-4': {name:'Rolling Bones',levelId:'rolling-bones',previewKey:'rolling-bones',relicTime:118,secretRequirement:'gems-15'},
   'secret-5': {name:'The Skystream',levelId:'skystream',previewKey:'skystream',relicTime:180,secretRequirement:'medals-20'},
-  'secret-6': {name:'Coconut Cart Rally',levelId:'coconut-cart-rally',placeholder:true,inactive:true},
   'secret-7': {name:'All Clear Gems',placeholder:true,secretRequirement:'all-clear-gems'},
   'secret-8': {name:'All Gems & Medals',placeholder:true,secretRequirement:'all-rewards'},
 };
 
 /** Original coastal slots, retained for exact saved-map migration. */
-const LEGACY_MOTU_LEVEL_KEYS = ['treehouse-trail','beachside-run','jungle','rumblewater-run','coastal','jungle-cup'];
-const LEGACY_QUAGMIRE_LEVEL_KEYS = ['warehouse','jungle-minefield','nightworks-after-hours','nightworks','quagmire-race','quagmire-boss'];
+const LEGACY_ISLAND_SLOTS: IslandSlots = {
+  ...PRE_SHORE_SLOTS,
+  'island-1': ['treehouse-trail','beachside-run','jungle','rumblewater-run','coastal','jungle-cup'],
+  'island-5': ['warehouse','jungle-minefield','nightworks-after-hours','nightworks','quagmire-race','quagmire-boss'],
+};
 const LEGACY_ISLAND_PATHS: Record<CampaignIslandId, readonly (readonly [number, number, number])[]> = {
   'island-1': [[-42,2,20],[-18,2,43],[22,3,39],[46,3.8,9],[24,2.4,-31],[-18,3,-39]],
   'island-2': [[-38,2.2,32],[-47,3,0],[-22,4.5,-34],[20,3,-36],[45,2,-8],[26,3,30]],
@@ -430,10 +446,17 @@ const LEGACY_ISLAND_PATHS: Record<CampaignIslandId, readonly (readonly [number, 
 const PRE_DUSTY_ISLAND_PATHS = Object.fromEntries(Object.entries(LEGACY_ISLAND_PATHS).map(([id, path]) =>
   [id, ['island-2', 'island-3', 'island-4', 'hidden-shores'].includes(id) ? [...path].reverse() : path],
 )) as typeof LEGACY_ISLAND_PATHS;
-export const CAMPAIGN_ISLAND_PATHS: typeof LEGACY_ISLAND_PATHS = {
+const PRE_SHORE_ISLAND_PATHS: typeof LEGACY_ISLAND_PATHS = {
   ...PRE_DUSTY_ISLAND_PATHS,
   // Add a stop along the existing trail; every older hub keeps its position.
   'island-5': [PRE_DUSTY_ISLAND_PATHS['island-5'][0],[24,3.4,-39],...PRE_DUSTY_ISLAND_PATHS['island-5'].slice(1)],
+};
+export const CAMPAIGN_ISLAND_PATHS: typeof LEGACY_ISLAND_PATHS = {
+  ...PRE_SHORE_ISLAND_PATHS,
+  'hidden-shores': PRE_SHORE_ISLAND_PATHS['hidden-shores'].filter((_, i) => PRE_SHORE_SLOTS['hidden-shores'][i] !== 'secret-6'),
+  // Extend the beach before Treehouse Trail, then follow the old coast to the
+  // contest. Space the next two stops around the headland on the way to Luke.
+  'island-1': [[-45,2.2,-16],...PRE_SHORE_ISLAND_PATHS['island-1'].slice(0,4),[39,3,-22],[12,2.4,-41],[-18,3,-39]],
 };
 
 /** A pad's position comes from its frozen slot, never from its place in levelKeys. */
@@ -454,6 +477,15 @@ export const CAMPAIGN_LEVELS: readonly CampaignLevelDefinition[] = CAMPAIGN_ISLA
       mapPosition:slotMapPosition(island,key),
       unlockAfter:previous ? [previous] : [],
     };
+    const version = COURSE_VERSIONS[key];
+    if (version?.roomOnly) {
+      definition.original = { levelId: version.id, name: version.name };
+    } else if (version) {
+      definition.original = { levelId: definition.levelId, name: definition.name };
+      definition.levelId = version.id;
+      definition.name = version.name;
+      definition.relicTime = version.medalTimes?.gold ?? version.relicTime ?? definition.relicTime;
+    }
     // Unbuilt ordinary slots can be inspected along the trail. A missing boss
     // still seals the next island; no placeholder ever earns a synthetic clear.
     if (!definition.inactive && (!definition.placeholder || definition.boss)) previous = key;
@@ -476,12 +508,15 @@ function slotHub(key: string): CampaignLevelDefinition {
   };
 }
 
-/** Append only: keep every archived editor point and every old save key. */
+// The retired secret stop is gone from both the trail and the editor. Reuse
+// its point for King Tide so the other editor points keep their indices.
+const originalAdditions = CAMPAIGN_ISLANDS.flatMap(island => PRE_SHORE_SLOTS[island.id])
+  .filter(key => key !== 'bryce-canyon' && !LEGACY_CAMPAIGN_MAP_HUBS.some(legacy => legacy.progressKey === key));
 export const CAMPAIGN_MAP_HUBS: readonly CampaignLevelDefinition[] = [
   ...LEGACY_CAMPAIGN_MAP_HUBS.map(legacy => CAMPAIGN_LEVELS.find(level => level.progressKey === legacy.progressKey) ?? legacy),
-  ...CAMPAIGN_ISLANDS.flatMap(island => CAMPAIGN_ISLAND_SLOTS[island.id])
-    .filter(key => key !== 'bryce-canyon' && !LEGACY_CAMPAIGN_MAP_HUBS.some(legacy => legacy.progressKey === key)).map(slotHub),
+  ...originalAdditions.map(key => slotHub(key === 'secret-6' ? 'king-tide' : key)),
   slotHub('bryce-canyon'),
+  slotHub('shore-thing'),
 ];
 
 /** Adopt the six-island layout only for untouched old authored map captures. */
@@ -492,39 +527,38 @@ export function migrateCampaignMapPoints(points: number[][]): number[][] {
   // prefix, while preserving complete current maps and all authored edits.
   if(points.every((p,i)=>p.length===4&&p.every((v,a)=>v===current[i][a])))
     return points.length===current.length?points:current;
-  // Historical layouts use the old course-to-slot assignment. Reordering the
-  // current roster must not change what counts as an untouched saved map.
-  // Deleted courses keep their frozen slot, so old captures still line up.
-  const archivedIndex = (island: CampaignIslandDefinition, key: string) =>
-    (island.id === 'island-1' ? LEGACY_MOTU_LEVEL_KEYS : island.id === 'island-5' ? LEGACY_QUAGMIRE_LEVEL_KEYS : CAMPAIGN_ISLAND_SLOTS[island.id]).indexOf(key);
-  const slotIsland = (key: string) => CAMPAIGN_ISLANDS.findIndex(value => CAMPAIGN_ISLAND_SLOTS[value.id].includes(key));
+  // Compare old captures using their own keys and island assignments.
+  if (points.length > campaignMapPointIndex('shore-thing')) return points;
+  const archivedKeys = [...LEGACY_CAMPAIGN_MAP_HUBS.map(hub => hub.progressKey), ...originalAdditions, 'bryce-canyon'].slice(0, points.length);
+  const slotIsland = (key: string) => CAMPAIGN_ISLANDS.findIndex(value => PRE_SHORE_SLOTS[value.id].includes(key));
   // Exact original six-island captures adopt the new geography. Preserve every
   // genuinely edited point set, including a one-coordinate change.
-  const archivedArchipelago = (groundSecret: boolean, paths = LEGACY_ISLAND_PATHS) => CAMPAIGN_MAP_HUBS.slice(0,points.length).map(hub => {
-    const island = CAMPAIGN_ISLANDS[slotIsland(hub.progressKey)];
-    if (!island) { const [x,y,z]=hub.mapPosition; return [x,z,0,y]; }
-    const index=paths===CAMPAIGN_ISLAND_PATHS&&island.id==='island-5'
-      ? CAMPAIGN_ISLAND_SLOTS[island.id].indexOf(hub.progressKey) : archivedIndex(island,hub.progressKey);
+  const archivedArchipelago = (groundSecret: boolean, paths = LEGACY_ISLAND_PATHS, slots = LEGACY_ISLAND_SLOTS) => archivedKeys.map((key,i) => {
+    const island = CAMPAIGN_ISLANDS[slotIsland(key)];
+    if (!island) return current[i];
+    const index=slots[island.id].indexOf(key);
     const point=paths[island.id][index];
-    if(!point){const [x,y,z]=hub.mapPosition;return [x,z,0,y];}
+    if(!point) return current[i];
     const [x,y,z] = point;
     const centre = groundSecret && island.id === 'hidden-shores' ? [310,0,210] : island.centre;
     return [centre[0]+x,centre[2]+z,0,centre[1]+y];
   });
-  if([archivedArchipelago(false),archivedArchipelago(true),archivedArchipelago(false,PRE_DUSTY_ISLAND_PATHS),archivedArchipelago(false,CAMPAIGN_ISLAND_PATHS)].some(version =>
+  const beforeRipcord = {...PRE_SHORE_SLOTS, 'island-1': LEGACY_ISLAND_SLOTS['island-1']};
+  if([archivedArchipelago(false),archivedArchipelago(true),archivedArchipelago(false,PRE_DUSTY_ISLAND_PATHS),
+    archivedArchipelago(false,PRE_SHORE_ISLAND_PATHS,beforeRipcord),archivedArchipelago(false,PRE_SHORE_ISLAND_PATHS,PRE_SHORE_SLOTS)].some(version =>
     points.every((p,i)=>p.length===4&&p.every((v,a)=>v===version[i][a]))))
-    return CAMPAIGN_MAP_HUBS.map(({mapPosition:[x,y,z]})=>[x,z,0,y]);
+    return current;
   const straightCentres = [-95,150,395,640,885,1155];
-  const straight = CAMPAIGN_MAP_HUBS.slice(0,points.length).map(hub => {
-    const islandIndex = slotIsland(hub.progressKey);
-    if (islandIndex < 0) { const [x,y,z]=hub.mapPosition; return [x,z,0,y]; }
-    const island=CAMPAIGN_ISLANDS[islandIndex], index=archivedIndex(island,hub.progressKey);
-    if(index<0){const [x,y,z]=hub.mapPosition;return [x,z,0,y];}
-    const count=island.id==='island-5'?LEGACY_QUAGMIRE_LEVEL_KEYS.length:CAMPAIGN_ISLAND_SLOTS[island.id].length;
+  const straight = archivedKeys.map((key,i) => {
+    const islandIndex = slotIsland(key);
+    if (islandIndex < 0) return current[i];
+    const keys=LEGACY_ISLAND_SLOTS[CAMPAIGN_ISLANDS[islandIndex].id], index=keys.indexOf(key);
+    if (index < 0) return current[i];
+    const count=keys.length;
     return [straightCentres[islandIndex]+(index-(count-1)/2)*26,22,0,1.8+[0,.3,1.2,.6,.2,1.4,1,.4][index]];
   });
   if (points.every((point,index) => point.length===4 && point.every((value,axis)=>value===straight[index][axis])))
-    return CAMPAIGN_MAP_HUBS.map(({mapPosition:[x,y,z]}) => [x,z,0,y]);
+    return current;
   if (points.length > LEGACY_CAMPAIGN_MAP_HUBS.length) return points;
   const legacy = LEGACY_CAMPAIGN_MAP_HUBS.slice(0,points.length).map(({mapPosition:[x,y,z]}) => [x,z,0,y]);
   const versions = [legacy];
@@ -582,9 +616,16 @@ export const CAMPAIGN_MAP_ROUTES = CAMPAIGN_MAP_EDGES.flatMap((edge,index) => {
 
 export const CAMPAIGN_BOSSES = CAMPAIGN_LEVELS.filter(level => level.boss && !level.inactive);
 export const campaignHasCourseRewards = (level: CampaignLevelDefinition): boolean =>
-  !level.placeholder && !level.competition && !level.boss;
+  !level.placeholder && !level.competition && !level.boss && !level.tutorial;
 export const campaignHasTimeTrial = (level: CampaignLevelDefinition): boolean =>
   campaignHasCourseRewards(level) && level.timeTrial !== false;
+
+/** Map and Level Select use a status in place of reward sockets for these courses. */
+export function campaignCourseStatus(level: CampaignLevelDefinition, cleared = false) {
+  if (level.placeholder) return 'COMING SOON';
+  if (level.tutorial) return cleared ? 'COURSE CLEAR' : 'TUTORIAL';
+  if (level.boss && !level.competition) return cleared ? 'BOSS DEFEATED' : 'BOSS FIGHT';
+}
 
 /** Exploration discoveries bank immediately, including older standalone runs.
  * Keep their existing ledger authoritative and accept explicit save ownership. */
@@ -642,6 +683,12 @@ const LEVEL_BY_ID = new Map<string, CampaignLevelDefinition>();
 for (const level of CAMPAIGN_LEVELS) {
   LEVEL_BY_ID.set(level.levelId, level);
   if (level.fallbackLevelId) LEVEL_BY_ID.set(level.fallbackLevelId, level);
+}
+const PREVIOUS_BY_ID = new Map(CAMPAIGN_LEVELS.flatMap(level =>
+  level.original ? [[level.original.levelId, level] as const] : []));
+/** Debug-only originals keep their own geometry and room, with no campaign rewards. */
+export function previousCourseForId(id: string): CampaignLevelDefinition | undefined {
+  return PREVIOUS_BY_ID.get(id);
 }
 const LEVEL_BY_KEY = new Map(CAMPAIGN_LEVELS.map((level) => [level.progressKey, level]));
 
@@ -1299,7 +1346,7 @@ export class CampaignStore {
     if (definition.unlockAfter.length === 0) return true;
     const cleared = definition.unlockAfter.map(key => {
       const prerequisite = campaignLevelByKey(key), progress = this.activeValue?.levels[key];
-      if (prerequisite?.boss && prerequisite.competition) return progress?.cup === true;
+      if (prerequisite?.competition) return progress?.cup === true;
       return progress?.cleared === true;
     });
     return definition.unlockMode === "any"

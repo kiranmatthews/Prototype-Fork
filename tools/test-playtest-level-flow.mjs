@@ -1,6 +1,7 @@
 import {campaignTestModule} from './campaign-test-module.mjs';
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 import ts from "typescript";
 
 const source = await readFile(new URL("../src/main.ts", import.meta.url), "utf8");
@@ -203,14 +204,52 @@ assert.equal(
 );
 
 const medalApi = await import(`data:text/javascript;base64,${Buffer.from(await campaignTestModule()).toString('base64')}`);
+// Use the real New Game, exit and gate handlers with an isolated first-visit
+// ledger. Quitting the tutorial must leave the second stop locked.
+const introSource = await readFile(new URL('../src/firstSteps.ts', import.meta.url), 'utf8');
+const introModule = ts.transpileModule(introSource, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
+}).outputText;
+const intro = await import(`data:text/javascript;base64,${Buffer.from(introModule).toString('base64')}`);
+const campaign = new medalApi.CampaignStore();
+const host = {
+  ...intro, campaign, CAMPAIGN_LEVELS: medalApi.CAMPAIGN_LEVELS, campaignLevelById: medalApi.campaignLevelById,
+  current: { id: 'warproom' }, player: { bankFlyingFruit() {} }, shellBypass: false, bonusSession: null,
+  gameFlow: { hide() {}, transition(next) { return host.transition = next(); } },
+  guardGameplayFromMenu() {}, restoreCommittedRunRewards() {}, async prepareActivePresentationAssets() {},
+  findLevel: () => true, switchLevel(id) { host.current.id = id; return true; },
+};
+runInNewContext(compile(['startFirstAdventure', 'startNewCampaign', 'finishFirstAdventure',
+  'quitCurrentLevel', 'returnToWarpRoom'].map(functionSource).join('\n')), host);
+host.startFirstAdventure(1); await host.transition;
+assert.equal(host.current.id, 'shore-thing');
+host.quitCurrentLevel(); await host.transition;
+assert.equal(host.current.id, 'warproom');
+assert.equal(campaign.levelPlayable('treehouse-trail'), false);
+assert.equal(intro.firstSteps.done, false);
+host.startFirstAdventure(1); await host.transition;
+host.finishFirstAdventure(); await host.transition;
+assert.equal(host.current.id, 'warproom');
+assert.equal(campaign.recommendedMapLevelKey(), 'treehouse-trail');
+assert.equal(campaign.levelPlayable('treehouse-trail'), true);
+assert.equal(campaign.levelPlayable('beachside-run'), false);
+assert.equal(campaign.totals().cleared, 1);
+assert.equal(campaign.totals().crystals + campaign.totals().gems, 0);
+host.startFirstAdventure(2); await host.transition;
+assert.equal(host.current.id, 'warproom');
+assert.equal(campaign.recommendedMapLevelKey(), 'shore-thing');
+assert.equal(campaign.levelPlayable('treehouse-trail'), false);
+
 const trial = new Function('player','level','current','recordTT','campaign','campaignLevelById','presentCampaignResults','defaultMedalTimes','medalForTime','isGreyboxLevel','time','editedPlaytests',
   `${compile(functionSource('showTimeTrialResults'))}\nshowTimeTrialResults(time);`);
 for (const time of [83.75,83.751]) {
-  let award, result;
-  trial({bankFlyingFruit(){},lives:4,fruit:0,cratesBroken:0}, {relicTime:83.75,totalCrates:0}, {id:'jungle',name:'Trial'},
-    () => ({list:[]}), {levelProgress(){return null},commitTimeTrial(_id,rewards){award=rewards},updateInventory(){}},
-    () => ({name:'Jungle Ruins',relicTime:60}), value => {result=value}, medalApi.defaultMedalTimes, medalApi.medalForTime, () => false, time, new WeakSet());
+  let award, result, recorded;
+  trial({bankFlyingFruit(){},lives:4,fruit:0,cratesBroken:0}, {relicTime:83.75,totalCrates:0}, {id:course,name:'Trial'},
+    (id, seconds) => { recorded = [id, seconds]; return {list:[seconds]}; },
+    {levelProgress(){return null},commitTimeTrial(id,rewards){assert.equal(id,course);award=rewards},updateInventory(){}},
+    medalApi.campaignLevelById, value => {result=value}, medalApi.defaultMedalTimes, medalApi.medalForTime, id => id === course, time, new WeakSet());
+  assert.deepEqual(recorded,[course,time],'the current on-demand course lost its time-trial record');
   assert.equal(result.relicTarget,83.75,'trial results used the campaign fallback over level metadata');
   assert.equal(award.medal,time<=83.75?'gold':'silver','authored medal comparison is not inclusive and exact');
 }
-console.log("Playtest level flow checks passed: safe startup, normal results and authored medal thresholds.");
+console.log("PASS startup, tutorial progression, normal results and time trials on promoted courses.");

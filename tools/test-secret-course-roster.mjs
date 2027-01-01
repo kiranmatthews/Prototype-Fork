@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFile,access} from 'node:fs/promises';
 import {createServer} from 'vite';
+import {loadCampaignCourse} from './campaign-test-module.mjs';
 import * as THREE from 'three';
 const harness=await readFile(new URL('./validate-editor-roundtrip.mjs',import.meta.url),'utf8');
 new Function(harness.slice(harness.indexOf('function installHeadlessDom()'),harness.indexOf('\nfunction round('))+'\ninstallHeadlessDom();')();
-const server=await createServer({appType:'custom',logLevel:'silent',server:{middlewareMode:true,hmr:false,ws:false}});
+const server=await createServer({appType:'custom',logLevel:'silent',server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
 try{
  const api=await server.ssrLoadModule('/src/level.ts');
  const campaign=await server.ssrLoadModule('/src/campaign.ts');
@@ -16,12 +17,12 @@ try{
  const rows=campaign.CAMPAIGN_LEVELS.filter(l=>l.islandId==='hidden-shores');
  assert.deepEqual(rows.slice(0,4).map(l=>[l.levelId,l.name,l.secretRequirement]),[
   ['sky','Sky Bridge','medals-5'],['jungle-gate-run','The Ancient Gates','medals-10'],
-  ['rolling-bones','Rolling Bones','gems-15'],['skystream','The Skystream','medals-20']]);
+  ['rolling-bones-greybox','Rolling Bones','gems-15'],['skystream','The Skystream','medals-20']]);
  assert.ok(rows.slice(0,4).every(l=>!l.placeholder&&!l.boss));
- assert.equal(rows[4].inactive,true);
- assert.deepEqual(rows.slice(5).map(row=>!!row.placeholder&&!row.inactive),[true,true]);
+ assert.ok(!rows.some(row=>row.inactive));
+ assert.deepEqual(rows.slice(4).map(row=>!!row.placeholder&&!row.inactive),[true,true]);
  for(const row of rows.slice(0,4)){
-  const entry=api.findLevel(row.levelId);
+  const entry=await loadCampaignCourse(server,row);
   assert.ok(entry?.data,row.name+' has no actual course');
   assert.equal(campaign.levelAllowsCrystal(row.levelId),false);
   assert.equal(campaign.levelAllowsCrystal(row.progressKey),false);
@@ -33,7 +34,9 @@ try{
   assert.equal(level.isBossLevel,false,row.name+' was accidentally treated as a boss');
   assert.ok(level.bonusPlatform,row.name+' lost its bonus');
   assert.ok(level.clockPickup,row.name+' lost its time trial');
-  assert.ok(level.groundMeshes.some(mesh=>mesh.userData.finishPad),row.name+' lost its finish pad');
+  // Downhill courses finish across the line, without a raised pad in the road.
+  if(entry.data.downhill) assert.ok(!level.finishGlow.isEmpty(),row.name+' lost its finish line');
+  else assert.ok(level.groundMeshes.some(mesh=>mesh.userData.finishPad),row.name+' lost its finish pad');
   level.setCommittedCollectibles({crystal:true,boxGem:true});
   assert.deepEqual(level.committedCollectibleDiagnostics,{crystal:false,boxGem:true});
   level.dispose();
@@ -56,5 +59,5 @@ try{
  assert.equal(api.findLevel('bonus-jungle-terraces'),null);
  assert.equal(api.getUserLevels().length,2,'retiring Temple of Embers must not erase the archive');
  api.setUserLevels([]);
- console.log('PASS four playable secret courses, two planned slots and one inactive slot, existing previews, Ancient Gates rename and retired Descent override suppression.');
+ console.log('PASS four playable secret courses, two planned slots, existing previews, Ancient Gates rename and retired Descent override suppression.');
 }finally{await server.close();}

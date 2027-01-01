@@ -1,7 +1,7 @@
-# Tunnelbore Tracks (Grey Box)
+# Tunnelbore Tracks
 
-[Play the greybox](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=tunnelbore-tracks-greybox)
-or choose **Tunnelbore Tracks (Grey Box)** in the development MENU.
+[Play Tunnelbore Tracks](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=tunnelbore-tracks-greybox)
+or choose **Tunnelbore Tracks** in the development MENU.
 
 A stone sun seals the old railway. When the seal breaks, ride down to the
 winding house, climb through the flooded works and grind round the ore
@@ -85,8 +85,7 @@ The return is on the upper siding before the last chase.
 
 [The main JSON](../src/levels/tunnelbore-tracks-greybox.json) and
 [its bonus room](../src/levels/tunnelbore-tracks-greybox-bonus.json) are
-independent editor sources. The campaign course, its progress and its totals
-are separate. An old browser edit of the original grey bores moves aside as
+independent editor sources. An old browser edit of the original grey bores moves aside as
 its own level. Edits of the colour layout keep their slot.
 
 The [drawing](../tools/tunnelbore-tracks-greybox/build.mjs) shares the plain

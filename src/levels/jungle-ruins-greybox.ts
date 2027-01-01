@@ -1,5 +1,4 @@
-// Jungle Ruins (Grey Box): a development copy of the Jungle Ruins course and of its bonus room,
-// Fern Reliquary, for reworking their layouts, and the reference for porting those layouts to Unreal.
+// Jungle Ruins and Fern Reliquary are the campaign layouts and Unreal port references.
 //
 // jungle-ruins-greybox.json holds the whole course as plain data: one component per line, world
 // units in metres, Y up. jungle-ruins-greybox-bonus.json holds its bonus room the same way: a side-on
@@ -15,15 +14,14 @@
 // edit it by hand or replace it with an export from the in-game editor. The build script sees such an
 // edit and refuses to write over it. Never regenerate either file from the published sources.
 //
-// The campaign course places its bonus pad in code; this copy carries its own bonusplatform.
+// The archived course places its pad in code. The campaign layout carries its own bonusplatform.
 //
 // Shared game objects (crates, fruit, enemies, checkpoints, the crystal, the clock, the gate, the
 // rider) keep their own look. Scenery models draw in one grey because the level sets jungleStyle
 // 'greybox'; a surface is a flat colour because its own data says tex "solid" with that colour, so
 // new pieces need the same two fields.
 //
-// Both are registered in src/greyboxLevels.ts, which also explains how the course is opened and why
-// it records no campaign progress.
+// The campaign loads the course and its bonus together through src/greyboxLevels.ts.
 import type { CustomLevelData } from '../level';
 import level from './jungle-ruins-greybox.json';
 import bonus from './jungle-ruins-greybox-bonus.json?raw';

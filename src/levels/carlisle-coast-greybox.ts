@@ -21,9 +21,8 @@
 // began in December 2026 as a one-time copy of the published room, in flat untextured grey, without its quay pilings, spring
 // buoys and breakwaters; its boats are plain boxes that keep their travel and timing.
 //
-// Both are registered in src/greyboxLevels.ts, which also explains how the course is opened and why it records no campaign
-// progress. Both files are imported as text and parsed when the copy loads, which keeps the release build's memory down (see
-// src/levels/uga-ambush-greybox.ts).
+// The campaign loads both entries through src/greyboxLevels.ts.
+// Importing both files as text keeps memory use down during the build.
 import type { CustomLevelData } from '../level';
 import level from './carlisle-coast-greybox.json?raw';
 import bonus from './carlisle-coast-greybox-bonus.json?raw';

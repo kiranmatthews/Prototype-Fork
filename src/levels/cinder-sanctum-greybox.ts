@@ -8,8 +8,7 @@
 // the game's own warning outline. Steps in a crossing share a cycle. Copper bars
 // above each slot count its turn, starting with one. Groups follow the walk order.
 //
-// Cinder Vault is still the original greybox room. Neither file imports campaign
-// geometry. The picker loads both as text on demand (see src/greyboxLevels.ts).
+// The campaign loads the course and Cinder Vault on demand through src/greyboxLevels.ts.
 import type { CustomLevelData } from '../level';
 import level from './cinder-sanctum-greybox.json?raw';
 import bonus from './cinder-sanctum-greybox-bonus.json?raw';

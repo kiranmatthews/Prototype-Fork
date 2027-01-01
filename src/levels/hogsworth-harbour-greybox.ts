@@ -1,6 +1,6 @@
 // Independent, editable reference for the Unreal port. These two December 2026 copies
 // are maintained in the JSON files below, one component per line. Never regenerate them
-// from the campaign course or its bonus.
+// from the archived course or its bonus.
 //
 // Follow the six districts along the ordered camera lane. The copper caps mark
 // grindable folds in the solid roof meshes. The first two yellow switches have
@@ -9,7 +9,7 @@
 // Nitro loads on both routes and bursts the two racks beside the finish.
 //
 // The Storm Parlour remains a separate side-on level. The harbour places its own crystal
-// and bonus pad. Both entries are registered in src/greyboxLevels.ts outside the campaign.
+// and bonus pad. Both entries are registered in src/greyboxLevels.ts for campaign play.
 // Parsing the text on demand keeps the release build's memory use down.
 import type { CustomLevelData } from '../level';
 import level from './hogsworth-harbour-greybox.json?raw';

@@ -140,7 +140,7 @@ import {
   type GameAudioOptions,
   type GamePlayMode,
 } from "./campaign";
-import { greyboxLevelFor, greyboxParentKey, isArchivedLevel, isGreyboxLevel, loadGreyboxLevel } from './greyboxLevels';
+import { greyboxParentKey, isArchivedLevel, isGreyboxLevel, loadGreyboxLevel } from './greyboxLevels';
 import { registerBonusLevel, resolveBonusLevel } from "./levels/themed-bonuses";
 import { bonusDeparturePose, bonusAlignmentPose } from "./bonusDeparture";
 import {BonusWarpEffect} from './bonusWarp';
@@ -2069,9 +2069,6 @@ worldMapUI = new WorldMapUI(campaign, {
   onEnter: () => {
     worldMapController?.enterSelected();
   },
-  onEnterGreybox: () => {
-    worldMapController?.enterGreybox();
-  },
   onOpenSection: (section) => {
     worldMapController?.openSection(section);
   },
@@ -2081,7 +2078,6 @@ worldMapController = new WorldMapController(campaign, player, {
     worldMapUI?.setSelection(progressKey, moving, directions);
   },
   onEnterLevel: enterCampaignLevel,
-  onEnterGreybox: enterGreyboxLevel,
   onOpenSection: openWorldMapSection,
 });
 if ((current.id === "warproom" || level.isCampaignMap)) {
@@ -2458,6 +2454,12 @@ function startFirstAdventure(slot: number): void {
 /** The gate leads straight onto the map: no score sheet for a first walk on the beach. */
 function finishFirstAdventure(): void {
   player.bankFlyingFruit();
+  const firstClear = !campaign.levelProgress(current.id)?.cleared;
+  campaign.commitClear(current.id, { crystal: false, boxGem: false, comboGem: false });
+  if (firstClear) {
+    const next = CAMPAIGN_LEVELS.find(level => level.unlockAfter.includes(FIRST_LEVEL_ID));
+    if (next) campaign.setMapFocus(next.progressKey);
+  }
   campaign.updateInventory(player.lives, player.fruit);
   if (!shellBypass) firstSteps.finish(); // an inspection run leaves the player's own record alone
   guardGameplayFromMenu();
@@ -2777,11 +2779,11 @@ function showCampaignResults(): void {
 
 function showTimeTrialResults(time: number): void {
   player.bankFlyingFruit();
-  // A greybox copy is not a course of its own: its time is shown and then dropped.
-  const { list: bestTimes } = isGreyboxLevel(current.id) || editedPlaytests.has(level) ? { list: [time] } : recordTT(current.id, time);
+  const definition = campaignLevelById(current.id);
+  const standalone = !definition && isGreyboxLevel(current.id);
+  const { list: bestTimes } = standalone || editedPlaytests.has(level) ? { list: [time] } : recordTT(current.id, time);
   const savedBest = campaign.levelProgress(current.id)?.bestTime;
   if (savedBest != null && !bestTimes.includes(savedBest)) bestTimes.push(savedBest);
-  const definition = campaignLevelById(current.id);
   const relicTarget = level.relicTime;
   const medalTimes = { ...(level.medalTimes ?? defaultMedalTimes(relicTarget)) };
   const medal = medalForTime(time, medalTimes);
@@ -2816,6 +2818,16 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
   if (!forfeitCurrentRun) campaign.updateInventory(player.lives, player.fruit);
   let introLevel: Level | undefined;
   void gameFlow.transition(async () => {
+    // Both the map and Level Select open the same current course. Load its
+    // room before building the parent so its crate count is included.
+    if (isGreyboxLevel(targetId)) {
+      try {
+        await downloadGreyboxLevel(targetId);
+      } catch (error) {
+        console.error(`Could not load ${destination.name}.`, error);
+        return;
+      }
+    }
     if (!switchLevel(targetId, false, true, null, () => {
       // Commit the forfeiture only after the destination successfully builds.
       if (forfeitCurrentRun) {
@@ -2829,7 +2841,7 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
     paused = false;
     try {
       await prepareActivePresentationAssets();
-      if (current.id === "beachfront") introLevel = level;
+      if (destination.progressKey === 'beachside-run') introLevel = level;
     } catch (error) {
       // The destination is already live beneath the menu. A failed asset or
       // lazy-module load must not
@@ -2847,6 +2859,7 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
 /** Downloads a greybox copy (once) and makes it a level like any other: its bonus room is linked
  * first, because building the course counts that room's crates. */
 async function downloadGreyboxLevel(id: string): Promise<void> {
+  if (isBuiltin(id)) return;
   const { entry, bonus, bonusEntry, outdated } = await loadGreyboxLevel(id);
   if (bonus) registerBonusLevel(entry.id, bonus);
   // An edit kept in this browser wins over a level's own data. Where the slot's layout has been replaced since, an edit of
@@ -2860,35 +2873,6 @@ async function downloadGreyboxLevel(id: string): Promise<void> {
     if (findLevel(kept)?.data) restoreBuiltin(entry.id);
   }
   if (bonusEntry) registerLevelSource(bonusEntry);
-}
-
-/** Opens the greybox copy of a campaign course from the Island Map. The copy is not a campaign
- * course: its data arrives on demand and nothing from its run is committed to the save. */
-function enterGreyboxLevel(parentKey: string): void {
-  const greyboxId = greyboxLevelFor(parentKey);
-  if (!greyboxId || !campaign.levelPlayable(parentKey)) return;
-  if (level.isCampaignMap) campaignMapOriginId = current.id;
-  campaign.updateInventory(player.lives, player.fruit);
-  void gameFlow.transition(async () => {
-    try {
-      await downloadGreyboxLevel(greyboxId);
-    } catch (error) {
-      // The map is still live beneath the loading screen; the transition reveals it again.
-      console.error(`Could not download the greybox level ${greyboxId}.`, error);
-      return;
-    }
-    if (!switchLevel(greyboxId, false, true)) return;
-    campaign.setMapFocus(parentKey);
-    paused = false;
-    try {
-      await prepareActivePresentationAssets();
-    } catch (error) {
-      console.error(`Could not prepare the greybox level ${greyboxId}; returning to the Island Map.`, error);
-      if (!returnToWarpRoom(greyboxId)) throw error;
-      await prepareActivePresentationAssets();
-    }
-    gameFlow.hide();
-  });
 }
 
 let bonusTravelReviewRate=1;

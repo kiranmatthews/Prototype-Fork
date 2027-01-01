@@ -62,13 +62,24 @@ try {
  const oldMotu=['treehouse-trail','beachside-run','jungle','rumblewater-run','coastal','jungle-cup'];
  const oldQuagmire=['warehouse','jungle-minefield','nightworks-after-hours','nightworks','quagmire-race','quagmire-boss'];
  // Old captures were made from the slot lists, including slots whose courses were deleted since.
- const old=c.CAMPAIGN_MAP_HUBS.filter(h=>h.progressKey!=='bryce-canyon').map(h=>{const n=islands.findIndex(i=>c.CAMPAIGN_ISLAND_SLOTS[i.id].includes(h.progressKey));if(n<0)return[h.mapPosition[0],h.mapPosition[2],0,h.mapPosition[1]];const keys=n===0?oldMotu:n===4?oldQuagmire:c.CAMPAIGN_ISLAND_SLOTS[islands[n].id];const i=keys.indexOf(h.progressKey);return[oldCentres[n]+(i-(keys.length-1)/2)*26,22,0,1.8+[0,.3,1.2,.6,.2,1.4,1,.4][i]];});
+ const oldSlots=[oldMotu,
+  ['custard-creek','tribal-run','waterfall-climb','test-course','drowned-crown','crab-chief'],
+  ['waterpark','codex-switchback','ghost-train','hollowwake-descent','slipstream','waterpark-cup'],
+  ['carlisle-coast','country-club','rooftop-relay','maynard-course-4','maynard-course-5','maynard-boss'],
+  oldQuagmire,['secret-1','secret-2','secret-3','secret-4','secret-5','secret-6','secret-7','secret-8']];
+ const {keys:oldKeys}=JSON.parse(await readFile(new URL('./fixtures/campaign-before-dusty-road.json',import.meta.url),'utf8'));
+ const old=oldKeys.map((key,index)=>{
+  const n=oldSlots.findIndex(keys=>keys.includes(key));
+  if(n<0){const {mapPosition:[x,y,z]}=c.CAMPAIGN_MAP_HUBS[index];return[x,z,0,y];}
+  const keys=oldSlots[n],i=keys.indexOf(key);
+  return[oldCentres[n]+(i-(keys.length-1)/2)*26,22,0,1.8+[0,.3,1.2,.6,.2,1.4,1,.4][i]];
+ });
  const current=c.CAMPAIGN_MAP_HUBS.map(h=>[h.mapPosition[0],h.mapPosition[2],0,h.mapPosition[1]]);
  assert.deepEqual(c.migrateCampaignMapPoints(old),current);
  const previous=JSON.parse(await readFile(new URL('./fixtures/map-archipelago-before-horizontal.json',import.meta.url),'utf8'));
  assert.deepEqual(c.migrateCampaignMapPoints(previous),current,'Published map captures must adopt the corrected winding');
- const ground=structuredClone(previous);c.CAMPAIGN_MAP_HUBS.forEach((hub,i)=>{
-  if(c.CAMPAIGN_ISLAND_SLOTS[islands[5].id].includes(hub.progressKey)){ground[i][0]+=290;ground[i][1]+=195;ground[i][3]=Math.round((ground[i][3]-125)*10)/10;}
+ const ground=structuredClone(previous);oldKeys.forEach((key,i)=>{
+  if(oldSlots[5].includes(key)){ground[i][0]+=290;ground[i][1]+=195;ground[i][3]=Math.round((ground[i][3]-125)*10)/10;}
  });
  assert.deepEqual(c.migrateCampaignMapPoints(ground),current,'The older ground-level secret island must also migrate');
  const edited=structuredClone(previous);edited[0][0]+=.01;assert.equal(c.migrateCampaignMapPoints(edited),edited,'Edited map positions must survive');

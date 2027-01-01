@@ -1,8 +1,6 @@
-// Jungle's Edge (Grey Box) keeps its original ID for links and saved edits.
-// Independent, editable port reference. Keep the two JSON files separate
-// from the campaign and from one another. Neither is regenerated from a
-// campaign source. The loader in greyboxLevels.ts links the summit bonus pad
-// to Cold Storage without recording campaign progress.
+// Jungle's Edge keeps its original ID for links and saved edits.
+// Edit the two JSON files independently of the archived Powderkeg Peak layout.
+// The loader in greyboxLevels.ts links the summit bonus pad to Cold Storage.
 //
 // Coordinates are in metres, Y up. The gully goes north (-Z).
 // First Tracks drops to the tarn. The crystal sits across the high wire.

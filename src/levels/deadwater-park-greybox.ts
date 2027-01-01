@@ -4,7 +4,7 @@
 // The pad beside the arcade still leads to this grey box’s own Valve House.
 //
 // Both JSON files belong to the editor. Keep hand edits and never regenerate
-// either from the campaign. See docs/DEADWATER_PARK_GREYBOX.md for the route,
+// either from the archived layout. See docs/DEADWATER_PARK_GREYBOX.md for the route,
 // test rides and the guarded construction script for the main course.
 // Load the files as text to keep the mesh coordinates out of the bundler’s AST.
 import type { CustomLevelData } from '../level';

@@ -1,4 +1,4 @@
-// Every built-in level the menu offers, in menu order, with the level sources
+// The eagerly loaded courses and rooms, with the level sources
 // the toolkit and the presentation of individual built-ins read. Built-ins run
 // a hand-coded builder chosen by their id (see Level.buildEntry in level.ts) or
 // carry their source data; ids are stable slugs, never list indices.
@@ -57,7 +57,8 @@ import { BEACHFRONT_RUN_LEVEL } from "./levels/beachfront-run";
 import { SUNNY_BEACH_LEVEL, SUNNY_BEACH_OCEAN_LOOK, SUNNY_BEACH_END_Z } from './levels/sunny-beach';
 import { bananaBayWaterShore, extendBananaBayBeachSand, BANANA_BAY_OCEAN_WIDTH } from './levels/banana-bay-water';
 import { UNITY_PORT_LEVELS } from "./levels/unity-ports";
-import { BONUS_LEVEL_ENTRIES, bonusCrateCount } from "./levels/themed-bonuses";
+import { BONUS_LEVEL_ENTRIES, authoredBonusLevel, bonusCrateCount } from "./levels/themed-bonuses";
+import { CAMPAIGN_LEVELS } from "./campaign";
 import { jungleShore } from "./levels/jungle-shore";
 import { jungleRuinsDressing } from "./levels/jungle-ruins-art";
 import { jungleRuinsFinale } from "./levels/jungle-ruins-finale";
@@ -68,7 +69,7 @@ import { elevationAtZ } from './levels/desert-canyon';
 import { MOTU_STANDS, MOTU_SUN, motuStandPoint } from './levels/motu-beach-art';
 import { MOTU_SIGNS, MOTU_PALETTE } from './levels/motu-festival';
 
-export const BUILTIN_LEVELS: LevelEntry[] = [
+const sourcesAtLaunch: LevelEntry[] = [
   { id: "treehouse-trail", name: TREEHOUSE_TRAIL_LEVEL.name, data: TREEHOUSE_TRAIL_LEVEL },
   { id: "jungle", name: "Jungle Ruins" }, // enclosed corridor: pit hops, a trunk grind, a temple climb
   { id: 'cinder-sanctum', name: CINDER_SANCTUM_LEVEL.name, data: CINDER_SANCTUM_LEVEL },
@@ -76,7 +77,7 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: "sky", name: "Sky Bridge", data: SKY_BRIDGE_LEVEL },
   { id: 'skystream', name: SKYSTREAM_LEVEL.name, data: SKYSTREAM_LEVEL },
   { id: 'slipstream-descent', name: SLIPSTREAM_LEVEL.name, data: SLIPSTREAM_LEVEL }, // forest dirt road under the original ribbon loop
-  {id:"test",name:CARLISLE_COAST_LEVEL.name,data:CARLISLE_COAST_LEVEL},
+  {id:"test",name:"Uga Ambush",data:CARLISLE_COAST_LEVEL},
   {id:'carlisle-coast',name:CARLISLE_TIDAL_RELAY_LEVEL.name,data:CARLISLE_TIDAL_RELAY_LEVEL},
   {id:"custard-creek",name:CUSTARD_CREEK_LEVEL.name,data:CUSTARD_CREEK_LEVEL},
   {id:'tribal-run',name:TRIBAL_RUN_LEVEL.name,data:TRIBAL_RUN_LEVEL},
@@ -123,6 +124,21 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: "wallplant-lab", name: WALLPLANT_LAB_LEVEL.name, data: WALLPLANT_LAB_LEVEL }, // wall kick / wallplant practice stations
   GOURAUD_VORTEX,
 ];
+
+// Carry the picker labels into pause, results and direct playtest links.
+// Keep the underlying source data intact for the editor.
+const previousNames = new Map<string, string>();
+for (const { original } of CAMPAIGN_LEVELS) {
+  if (!original) continue;
+  previousNames.set(original.levelId, `${original.name}-old version`);
+  const room = authoredBonusLevel(original.levelId);
+  const bonus = room && BONUS_LEVEL_ENTRIES.find(entry => entry.data === room);
+  if (bonus) previousNames.set(bonus.id, `${original.name} Bonus-old version`);
+}
+export const BUILTIN_LEVELS: LevelEntry[] = sourcesAtLaunch.map(entry => {
+  const name = previousNames.get(entry.id);
+  return name ? { ...entry, name } : entry;
+});
 
 // What the toolkit and the presentation modules read once this is attached.
 const sources = {
