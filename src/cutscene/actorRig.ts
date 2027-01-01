@@ -269,6 +269,7 @@ export class CutsceneActorInstance {
   private readonly sampleGroundY?: (x: number, z: number, fallbackY: number) => number;
   private readonly initialScale = new THREE.Vector3();
   private readonly blockingOrigin?: {position:THREE.Vector3; rotation:THREE.Quaternion};
+  private readonly restoreStormHead: boolean = false;
   /** The hero's own head design, to put back when the sequence lets go of it. */
   private heroHeadDesign: StormHeadDesign | null = null;
 
@@ -295,6 +296,11 @@ export class CutsceneActorInstance {
           this.player.setStormHeadDesign(opts.spec.appearance.stormSculpt);
         }
         this.player.setCharacterHeadStyle('storm', false);
+      } else if (opts.spec.appearance.head === 'skull' && this.player.characterHeadStyle === 'storm') {
+        // A skull role can be played while testing Storm. Borrow the
+        // skull for this shot without changing the saved head choice.
+        this.restoreStormHead = true;
+        this.player.setCharacterHeadStyle('skull', false);
       }
       const rig = this.player.enterAnimationPreview();
       if (opts.spec.transformKeys?.length) {
@@ -348,7 +354,7 @@ export class CutsceneActorInstance {
       this.initialScale.copy(this.player.group.scale);
     }
     if (this.board && this.spec.proceduralActing?.deckStance) {
-      this.stance = new DeckStance(this.player.animationRig.root, this.player.group);
+      this.stance = new DeckStance(this.player.animationRig.root, this.player.group, opts.scene);
     }
   }
 
@@ -632,6 +638,7 @@ export class CutsceneActorInstance {
       }
       this.player.group.scale.copy(this.initialScale);
       this.player.exitAnimationPreview();
+      if (this.restoreStormHead) this.player.setCharacterHeadStyle('storm', false);
       if (this.heroHeadDesign) this.player.setStormHeadDesign(this.heroHeadDesign);
     }
   }

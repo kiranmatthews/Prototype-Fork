@@ -472,6 +472,7 @@ export class CoastPostRenderer {
    */
   suspendForGameFlow(): void {
     this.renderPass.setFrozen(null);
+    this.renderPass.setSmoothInk(false);
     if (this.disposed || this.suspendedForGameFlow) return;
     this.suspendedForGameFlow = true;
     this.configureComposer(1, 1, 1);
@@ -629,6 +630,10 @@ export class CoastPostRenderer {
   }
 
   setFrozenScene(key:string|null):void {this.renderPass.setFrozen(key);}
+
+  setPortraitInk(enabled:boolean):void {
+    this.renderPass.setSmoothInk(enabled && !this.liteState && this.resolutionMode === 'native' && this.active);
+  }
 
   setRain(amount:number,time:number):void {this.rainLensPass.setWeather(this.liteState?0:amount,time);}
 

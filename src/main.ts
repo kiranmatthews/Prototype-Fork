@@ -1181,6 +1181,7 @@ function drawPrimaryScene(
       const frozenCup=competition&&!competition.simulating&&competition.phase!=="countdown"&&
         (!gameFlow.blocksGameplay||preparingCompetitionPresentation())&&!gameFlow.developerChromeVisible&&!editor.active;
       coastPost.setFrozenScene(frozenCup?`${level.pickRoot.uuid}:${competition!.phase}:${competition!.runNumber}`:null);
+      coastPost.setPortraitInk(!TOUCH_PRESENTATION && !!stormCutscene && lastStormSequence === 'coconut-joe');
       coastPost.render(dt, preCrtOverlay, sceneRender);
     }
     else if (!sceneRender?.(renderer, scene, camera, renderer.getRenderTarget()))
@@ -3792,6 +3793,8 @@ async function openStormDialogue(
     stormCutscene = startStormCutscene({
       player, scene, camera, binding: playerAnimationBinding,
       take, compare, sequence, cameraMode,
+      stageMark: sequence === 'coconut-joe' && current.id === 'beachfront'
+        ? { position: owner.spawnPos.clone(), yaw: Math.PI } : undefined,
       sampleGroundY: (x, z, fallbackY) => {
         groundOrigin.set(x, fallbackY + 2.5, z);
         groundRay.set(groundOrigin, groundDown);
@@ -3805,6 +3808,7 @@ async function openStormDialogue(
       volume: gameAudioOptions.sfxVolume,
       onFinish(restart) {
         stormCutscene = null;
+        if (sequence === 'coconut-joe') coastPost?.setPortraitInk(false);
         if (!restart || level !== owner) return;
         if (sequence === 'coconut-joe') {
           // This optional scene borrows the current run, including the

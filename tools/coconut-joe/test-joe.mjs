@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { Texture } from 'three';
+import { Box3, Ray, Texture, Triangle, Vector3 } from 'three';
 import { createServer } from 'vite';
 
 const file = path => readFileSync(new URL('../../public/characters/' + path, import.meta.url));
@@ -18,12 +18,15 @@ try {
   const { resolveFace } = await load('controls');
   const { validateCutsceneSequence } = await server.ssrLoadModule('/src/cutscene/schema.ts');
 
-  // The game's cutscene and the face lab share the exact line and clock.
+  // Same spoken line and clock. The game also carries surf and the launch cue.
   const seq = JSON.parse(file('coconut-joe/one-little-pop.json'));
   assert.deepEqual(validateCutsceneSequence(seq), []);
   assert.equal(seq.metadata.duration, TAKES.dialogue.duration);
   assert.equal(seq.metadata.fps, 60);
-  assert.equal('characters/coconut-joe/' + seq.audio.find(a => a.masterClock).src, VOICE);
+  assert.ok(file(VOICE.replace(/^characters\//, '')).length);
+  const master = seq.audio.find(a => a.masterClock);
+  assert.equal(master.start, 0);
+  assert.ok(file('coconut-joe/' + master.src).length);
   assert.deepEqual(seq.subtitles.map(c => [c.start, c.end, c.text]), CAPTIONS);
   for (const a of seq.actors.filter(a => a.appearance.head === 'coconut-joe')) {
     assert.equal(a.role, 'spawnable');
@@ -116,6 +119,77 @@ try {
     joe.apply(pose);
     check(name);
   }
+  // On a compressed inward glance, the inner bulb of the raised brow
+  // used to dip through the small bevel around the eye. Test the moving
+  // triangles in both directions, including intersections inside a face.
+  const triangles = r => {
+    const faces = [];
+    for (let i = r.indexOffset; i < r.indexOffset+r.indexCount; i += 3) {
+      const point = k => new Vector3().fromArray(p, 3*indices[k]);
+      const tri = new Triangle(point(i), point(i+1), point(i+2));
+      const corners = [tri.a, tri.b, tri.c];
+      faces.push({tri, corners, box: new Box3().setFromPoints(corners)});
+    }
+    return faces;
+  };
+  const ray = new Ray(), contact = new Vector3();
+  function crosses({corners}, {tri}) {
+    return corners.some((a,i) => {
+      const b = corners[(i+1)%3];
+      ray.origin.copy(a);
+      ray.direction.subVectors(b,a).normalize();
+      return ray.intersectTriangle(tri.a,tri.b,tri.c,false,contact) &&
+        contact.distanceToSquared(a) < a.distanceToSquared(b);
+    });
+  }
+  for (const side of ['Left', 'Right']) {
+    const name = side.toLowerCase();
+    for (const compression of [0,1]) for (const down of [0,1]) {
+      joe.apply({['eyeLookIn'+side]: 1, ['browOuterUp'+side]: 1-down,
+        ['browDown'+side]: down, mouthPucker: 1}, {compression});
+      const brow = triangles(region(name+' brow'));
+      for (const part of [' cut',' interior']) {
+        for (const a of triangles(region(name+' socket'+part))) for (const b of brow) {
+          if (a.box.intersectsBox(b.box)) assert.ok(!crosses(a,b) && !crosses(b,a), name+' brow collision');
+        }
+      }
+    }
+  }
+  // Check the tapered ends against the whole of each neighbouring lock.
+  // Below the pin the roots all grow together. On a hard reverse bend
+  // the shorter curve used to cross a longer one for just three frames.
+  function checkCrest(label) {
+    const locks = regions.filter(r => r.name.startsWith('plume ')).map(r => {
+      const faces = triangles(r);
+      const bounds = new Box3();
+      for (const face of faces) bounds.union(face.box);
+      const ends = faces.slice(Math.floor(faces.length * .72));
+      return { name: r.name, faces, bounds, ends };
+    });
+    for (const a of locks) for (const b of locks) {
+      for (const end of a.ends) {
+        if (!end.box.intersectsBox(b.bounds)) continue;
+        for (const face of b.faces) {
+          if (!end.box.intersectsBox(face.box)) continue;
+          if (a === b && end.corners.some(p => face.corners.some(q => p.equals(q)))) continue;
+          if (crosses(end, face) || crosses(face, end)) {
+            assert.fail(label + ' crossed ' + a.name + ' and ' + b.name);
+          }
+        }
+      }
+    }
+  }
+  for (const sway of [-1,1]) for (const bend of [-1,1]) for (const recoil of [-1,1]) {
+    for (const lift of [0,1]) {
+      joe.apply({ eyeWideLeft: lift, eyeWideRight: lift, browInnerUp: lift,
+        browOuterUpLeft: lift, browOuterUpRight: lift }, {sway,bend,recoil});
+      checkCrest(JSON.stringify({sway,bend,recoil,lift}));
+    }
+  }
+  for (const frame of [195,196,197,359]) {
+    performJoe(joe, 'reactions', frame / 60);
+    checkCrest('Reaction ' + frame);
+  }
   // The lip seal overrides even an open laugh. Look at the actual row of
   // vertices surrounding the black cavity, not only the channel value.
   const cavity = region('mouth interior');
@@ -127,6 +201,11 @@ try {
     const upper = center + 3 * cavity.rows * (cavity.cols + 1);
     assert.ok(Math.abs(p[center+1]-p[upper+1]) < .02, 'Unclosed ' + key);
   }
+  // A moving seal can turn the shading normal through a right angle
+  // while the rolled edge itself travels just a few millimetres.
+  const lip = region('lips');
+  const lipNormals = normals.subarray(3 * lip.first, 3 * (lip.first + lip.count));
+  const lastLipNormals = lipNormals.slice();
   let frames = 0;
   for (const [take, { duration }] of Object.entries(TAKES)) {
     const end = Math.round(duration * 60), sample = Math.floor(end * .381);
@@ -140,6 +219,12 @@ try {
       else for (let i = 0; i < p.length; i++) {
         if (Math.abs(p[i] - previous[i]) > .16) assert.fail(label + ' jumped at position ' + i);
       }
+      if (frame) for (let i = 0; i < lipNormals.length; i += 3) {
+        const dot = lastLipNormals[i] * lipNormals[i] + lastLipNormals[i+1] * lipNormals[i+1]
+          + lastLipNormals[i+2] * lipNormals[i+2];
+        if (dot < .5) assert.fail(label + ' lip normal turned over 60 degrees at vertex ' + i/3);
+      }
+      lastLipNormals.set(lipNormals);
       if (frame === sample) pose = p.slice();
       previous.set(p);
       frames++;
@@ -148,6 +233,26 @@ try {
     performJoe(joe, take, sample / 60);
     assert.deepEqual(p, pose, take + ' depends on playback history');
   }
+  const { readTake } = await server.ssrLoadModule('/src/coconutJoeLab/transfer.ts');
+  const data = {
+    character:'Coconut Joe', format:'take', version:1, frames:2, fps:60, label:'Turn',
+    channels:{ Pose_Welcome:[0,1], jawOpen:[.4,.8], compression:[-.5,.5],
+      qy:[0,1], qw:[1,0], x:[0,1] },
+  };
+  const imported = readTake(data);
+  const midpoint = imported.apply(joe,.5/60,{mouthClose:.8});
+  assert.ok(Math.abs(midpoint.jawOpen-(.6+poses.Welcome.jawOpen*.5))<1e-6);
+  assert.equal(midpoint.mouthClose,.8);
+  assert.equal(joe.pivot.position.x,.5);
+  assert.ok(Math.abs(joe.pivot.quaternion.y-Math.SQRT1_2)<1e-6);
+  imported.apply(joe,imported.duration+1);
+  const end = p.slice();
+  joe.apply({...poses.Welcome,jawOpen:.8+poses.Welcome.jawOpen},{compression:.5});
+  for (let i=0;i<p.length;i++) assert.ok(Math.abs(end[i]-p[i])<1e-5);
+  for (const bad of [{jawOpen:[.1,2]}, {nose:[1,0]}, {qx:[0,1]}, {x:[0,Infinity]}, {y:[1]}]) {
+    assert.throws(()=>readTake({...data,channels:bad}));
+  }
+  assert.throws(()=>readTake({...data,pcm16:'AAAA'}));
   joe.dispose();
 
   // Foldovers are easier to catch before wrapping the chart onto the shell.
@@ -171,6 +276,11 @@ try {
     tests++;
   }
   for (const a of CONTROLS) for (const b of CONTROLS) if (a < b) winding({ [a]: 1, [b]: 1 });
+  // Check the high, rolled edge of a round vowel under an asymmetric shrug.
+  for (const side of ['Left','Right']) winding({
+    ['jaw'+side]: 1, ['mouthUpperUp'+side]: 1, viseme_E: 1, viseme_G: 1, mouthPucker: 1,
+    Face_Smirk: 1, Face_Scared: 1, mouthShrugUpper: 1, mouthShrugLower: 1,
+  });
   // A near-closed asymmetric smile can compress the first lip ring
   // against the cheek ceiling. Sweep through it in both directions.
   for (const side of ['Left', 'Right']) {

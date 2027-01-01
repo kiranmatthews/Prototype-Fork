@@ -18,7 +18,7 @@ function addBrows(mesh: Surface, husk: Husk) {
       for(let j=0; j<=frames; j++) {
         const t = .5-.5*cos(PI*j/frames);
         const u = sign*(.144 - .05*f.knit + .84*t + .017*side.lookX);
-        const v = .715 + .155*sin(t*PI) - .266*t*t
+        const v = .728 + .14*sin(t*PI) - .266*t*t
           + mix(.111*side.inner,.189*side.outer,smooth(0,1,t))
           + .035*side.wide - .07*side.down*(1-t) + .025*side.lookY;
         husk.point(centers[j],pose,u,v,.027*(1-smooth(.57,1,t))+.005);
@@ -33,7 +33,7 @@ function addBrows(mesh: Surface, husk: Husk) {
         const size = .137*sqrt(front*(2-front)*(1-t**11))*(1-.19*t)*(1-.78*t**3.5);
         for (let i=0; i<=slices; i++) {
           const angle = TAU*i/slices;
-          point.copy(center).addScaledVector(outward,size*.89*cos(angle)).addScaledVector(up,size*sin(angle)*(1-.10*side.wide));
+          point.copy(center).addScaledVector(outward,size*.89*cos(angle)).addScaledVector(up,size*sin(angle)*(1-.10*side.wide)*(1-pose.squash));
           put(i,j,point.x,point.y,point.z,i/slices,t,.93+.07*sin(angle),sin(angle),sign);
         }
       }
@@ -44,9 +44,9 @@ function addBrows(mesh: Surface, husk: Husk) {
 /** Cubic centreline with a tapering elliptical cross section. Coir grain
  * goes along each lock. Bend is weighted to the ends, never to the pin. */
 function lock(mesh: Surface, index: number, angle: number, dr: number, dy: number, a: number, b: number,
-  c: number, d: number, radius: number, depth: number, y0: number, start=.067) {
+  c: number, d: number, radius: number, depth: number, left: number, right: number, tip: number) {
   const steps = 22, slices = 10;
-  const sx = sin(angle), sz = cos(angle), lockDepth = depth;
+  const sx = sin(angle), sz = cos(angle), start = .067, y0 = 1.156;
   const curve = (u: number,v: number,t: number, end: number) =>
     3*(1-t)*(1-t)*t*u + 3*(1-t)*t*t*v + t*t*t*end;
   const speed = (u: number,v: number,t: number,end: number) =>
@@ -55,25 +55,40 @@ function lock(mesh: Surface, index: number, angle: number, dr: number, dy: numbe
     const t = j/steps, reach = speed(a,c,t,dr), rise = speed(b,d,t,dy);
     const r = start+curve(a,c,t,dr), y = y0+curve(b,d,t,dy);
     const w = radius * (1-t**1.95)**.98 * (.66+.47*sin(PI*t));
-    const h = w/Math.hypot(reach,rise);
-    return {r,y,width:w*lockDepth, lift:reach*h, slope:-rise*h,
-      factor:t*t*(1+.15*sin(index*12))};
+    // Orthonormal frame along a swept lock. The height vector stays in
+    // the radial plane. Bank the breadth along the transverse tangent.
+    const s = curve(left,right,t,tip), across = speed(left,right,t,tip);
+    const along = Math.hypot(reach,rise), length = Math.hypot(along,across);
+    const h = w/along, bank = -depth*h*across/length;
+    const factor = t*t*(1+.15*sin(index*12));
+    const points = Array.from({length:slices+1},(_,i)=>{
+      const q = TAU*i/slices;
+      const radial = r - rise*h*cos(q) + bank*reach*sin(q);
+      const side = s+w*depth*along/length*sin(q);
+      const x = radial*sx+side*sz, z = radial*sz-side*sx;
+      const height = y+reach*h*cos(q)+bank*rise*sin(q);
+      // Loose ends can slide independently. In a hard bend a pair
+      // touching at the same point must move together, even if that
+      // point lies further down the shorter of the two curves.
+      const distance = sqrt(.811*(x*x+z*z)+(height-1.125)**2);
+      const shared = 0.88*smooth(0.19,1.31,distance);
+      return {x, y:height, z, flex:(height-1.04)*.94, delta:shared-factor, normal:cos(q)};
+    });
+    return {t,factor,points};
   });
   mesh.patch('plume '+index,slices,steps,Paint.Hair,(pose,put) => {
+    const load = 0.78*smooth(0.12,0.3,Math.hypot(pose.sway,pose.bend));
     for (let j=0; j<=steps; j++) {
-      const t = j/steps, k = frame[j];
-      const fx = pose.sway*k.factor;
-      const fz = pose.bend*k.factor;
-      const extension = pose.spring*k.factor;
+      const {t,factor,points} = frame[j];
       for (let i=0; i<=slices; i++) {
-        const q = TAU*i/slices;
-        const r = k.r+k.slope*cos(q);
-        const side = k.width*sin(q);
-        const x = r*sx+side*sz, y = k.y+k.lift*cos(q), z = r*sz-side*sx;
-        const flex = (y-1.04)*.94;
+        const {x,y,z,flex,delta,normal} = points[i];
+        const weight = factor + load*delta;
+        const fx = pose.sway*weight;
+        const fz = pose.bend*weight;
+        const extension = pose.spring*weight;
         put(i,j,x+fx*flex+extension*x*.24,
           y - pose.squash + pose.face.knotLift*(1-.976*t) + extension*.42 - (fx*x+fz*z)*.58,
-          z+fz*flex, i/slices,t,.62+.38*smooth(.02,.48,t),cos(q),index*.216);
+          z+fz*flex, i/slices,t,(.62+.38*smooth(.02,.48,t))*(index<2?.74:1),normal,index*.216);
       }
     }
   },true);
@@ -128,9 +143,9 @@ function tie(mesh: Surface) {
           const b = TAU*j/m;
           const twist = 10*a - 2*b + sy*1.9;
           const strand = 1-.041*(1-cos(twist))**2;
-          const radius = .238 + .082*strand*cos(b);
+          const radius = .238 + (.084+.012*sin(3*a+sy*.53))*strand*cos(b);
           const x = radius*sin(a), z = radius*cos(a);
-          const y = KNOT + sy*.070 + .087*strand*sin(b) + .009*x;
+          const y = KNOT + sy*.065 + .091*strand*sin(b) + .009*x + .01*sy*sin(a+.23)*sin(a);
           put(i,j,x,y,z,i/n,j/m,1,cos(twist),sy);
         }
       }
@@ -145,8 +160,8 @@ function tie(mesh: Surface) {
     [.4,.073,.077,.398],[.432,.086,.084,.427],[.451,.11,.093,.452],
     [.470,.140,.102,.472],[.495,.164,.109,.492],[.52,.18,.113,.524],
     [.543,.185,.115,.561],[.562,.18,.113,.6],[.579,.163,.105,.63],
-    [.591,.139,.096,.655],[.601,.104,.08,.668],[.607,.074,.063,.667],
-    [.610,.043,.044,.645],[.611,.023,.025,.623],[.6118,.010,.012,.614],
+    [.591,.139,.096,.654],[.601,.110,.083,.671],[.607,.081,.067,.669],
+    [.610,.048,.046,.653],[.611,.023,.025,.626],[.6118,.010,.012,.614],
     [.612,0,0,.612],
   ];
   const half = sections.length-1, slices = 20;
@@ -155,8 +170,8 @@ function tie(mesh: Surface) {
       const [length,h,d,edge] = sections[Math.abs(j-half)];
       for(let i=0;i<=slices;i++) {
         const a = TAU*i/slices;
-        const x = Math.sign(j-half)*(mix(length,edge,cos(a)**2));
-        const y = KNOT + .009*x + h*cos(a), z = d*sin(a)-.01;
+        const x = 1.105*Math.sign(j-half)*mix(length,edge,cos(a)**2);
+        const y = KNOT + .009*x + .007*sin(7*x)*smooth(.32,.55,length) + h*cos(a), z = d*sin(a)-.01;
         put(i,j,x,y,z,x,i/slices,.45+.55*smooth(.24,.43,length),cos(a),h*cos(a));
       }
     }
@@ -171,9 +186,12 @@ function wisp(mesh:Surface,husk:Husk,k:number,side:number,
   const point = new Vector3();
   // Each fibre grows across the sphere from a buried base. Keep
   // the curl from becoming a ridge along the longitude of a seam.
+  // Stop following the shell's meridians as the tip lifts free.
+  // Carry the fibres at the root down the taper of the same blade.
   const chart = Array.from({length:n+1},(_,j)=>{
     const t = j/n, a = sin(.5*PI*t)+.027*sin(PI*t);
-    const u = side*(start+sweep*(.30*t+.70*a));
+    const along = .30*t+.70*a;
+    const u = side*(start+sweep*along);
     const v = lat-span*(.78*t+.22*t*t);
     const w = .745*width*(1-t**1.58);
     const height = -.073*(1-smooth(.029,.612,t)) + .69*lift*t**2.52;
@@ -198,22 +216,22 @@ export function addTuft(mesh: Surface,husk: Husk) {
   addBrows(mesh,husk);
   tie(mesh);
   // Azimuth, tip and two Bezier handles in the lock's radial plane,
-  // thickness and breadth. Short front curls frame the taller crown.
+  // thickness, breadth, then two transverse handles and the tip.
   const locks = [
-    [-2.763,.717,1.045,.044,.857,.282,1.079,.100,1.19],
-    [2.591,.780,1.044,.021,.833,.336,1.108,.111,1.17],
-    [-1.477,.756,.165,.073,.461,.675,.728,.105,1.23],
-    [2.816,.896,.545,.075,.715,.68,.972,.154,1.21],
-    [1.381,.823,.241,.054,.459,.744,.693,.096,1.29],
-    [-1.921,1.076,.079,.10,.611,1.087,.904,.147,1.38],
-    [1.959,1.097,.076,.177,.634,1.117,.868,.159,1.38],
-    [-1.069,.916,.787,.003,.668,.476,1.121,.16,1.27],
-    [-2.374,.899,.625,.034,.674,.71,.988,.138,1.26],
-    [-.978,1.045,.529,.068,.474,.695,.886,.134,1.22],
-    [1.067,1.036,.496,.068,.523,.79,.874,.141,1.16],
-    [.915,1.052,.766,-.064,.574,.502,1.177,.165,1.17],
+    [-2.718,.504,1.089,.011,.681,.256,1.221,.088,1.27, -.068,-.16,.08],
+    [2.897,.889,1.146,-.115,.719,.415,1.19,.116,1.144, .012,.099,-.069],
+    [-1.378,.799,.339,.121,.448,.686,.717,.092,1.21, -.062,.012,.04],
+    [2.816,.896,.545,.075,.715,.68,.972,.154,1.21, .035,.10,-.069],
+    [1.218,.733,.318,.047,.431,.681,.709,.091,1.23, -.043,.042,.069],
+    [-1.903,1.129,.451,.045,.634,.866,.976,.148,1.34, -.142,-.07,-.03],
+    [1.967,1.228,.123,.176,.607,1.289,.924,.157,1.22, -.068,.063,.021],
+    [-1.176,.903,.908,.014,.697,.479,1.217,.146,1.23, .052,-.161,.039],
+    [-2.362,.849,.712,.056,.691,.619,1.012,.123,1.29, .017,-.197,.146],
+    [-1.034,1.165,.205,-.049,.737,.871,.927,.142,1.32, .142,-.01,.077],
+    [1.071,.991,.428,.068,.616,.824,.914,.136,1.22, -.032,.009,-.082],
+    [.896,1.136,.785,-.085,.612,.644,1.35,.164,1.19, -.24,.033,.115],
   ];
-  locks.forEach(([angle,r,y,a,b,c,d,w,h],i) => lock(mesh,i,angle,r,y,a,b,c,d,w,h,1.156));
+  locks.forEach(([angle,r,y,a,b,c,d,w,h,l,m,t],i) => lock(mesh,i,angle,r,y,a,b,c,d,w,h,l,m,t));
   // Short, fanned temple strokes, then progressively longer curls
   // on the flanks. The same outline breaks differently on either side.
   const fibres = [
@@ -231,6 +249,8 @@ export function addTuft(mesh: Surface,husk: Husk) {
     [2.29,.96,.50,.83,.186,.078],
     [2.24,.77,.45,.89,.152,.057],
     [2.57,.67,.26,.99,.149,.059],
+    [1.19,.591,.267,.48,.116,.089],
+    [1.62,.268,.225,.52,.091,.063],
   ];
   fibres.forEach(([u,v,dx,dy,w,h], i)=>{
     for (const side of [1,-1]) {

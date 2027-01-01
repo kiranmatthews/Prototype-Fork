@@ -19,7 +19,7 @@ export type Control = typeof CONTROLS[number];
 export type Weights = Partial<Record<Control, number>>;
 
 export const poses = {
-  Welcome: {Face_Smile: .82, jawOpen: .119, browInnerUp: .24, mouthSmileRight: .14, browOuterUpLeft: .19},
+  Welcome: {Face_Smile: .82, jawOpen: .184, browInnerUp: .24, mouthSmileRight: .14, browOuterUpLeft: .19},
   Listening: {Face_Smirk: .8, browOuterUpRight: .7, eyeSquintLeft: .28, eyeLookUpLeft: .2, eyeLookUpRight: .2},
   Concern: {Face_Concerned: 1, browInnerUpRight: .45, mouthFrownRight: .4, eyeWideRight: .13},
   Doubt: {Face_Annoyed: .8, browOuterUpRight: 1, mouthFrownRight: .56, mouthDimpleLeft: .93, jawLeft: .49},

@@ -3,6 +3,7 @@ import type { AnimationClip, RigBinding } from '../animation';
 import {
   startCutsceneSequence,
   type CutsceneHandle,
+  type StartCutsceneSequenceOptions,
 } from '../cutscene';
 import type { Player } from '../player';
 import { STORM_TAKES, type StormTake } from './takes';
@@ -29,6 +30,7 @@ interface CutsceneContext {
   binding: RigBinding;
   idle?: AnimationClip;
   sampleGroundY?: (x: number, z: number, fallbackY: number) => number;
+  stageMark?: StartCutsceneSequenceOptions['stageMark'];
   volume: number;
   take: StormTake;
   compare: boolean;
@@ -45,6 +47,7 @@ export function startStormCutscene({
   binding,
   idle,
   sampleGroundY,
+  stageMark,
   volume,
   take,
   compare,
@@ -64,6 +67,7 @@ export function startStormCutscene({
     binding,
     idleClip: idle,
     sampleGroundY,
+    stageMark,
     volume,
     compare: compare && !joe,
     useGameLanguage: sequence === 'rusty-rails' && !compare,

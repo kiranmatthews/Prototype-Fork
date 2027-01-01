@@ -17,6 +17,35 @@ try{
  read.setSize(540,960);pass.render(renderer,write,read);assert.equal(world,3);assert.equal(retired,1);assert.equal(pass.snapshot.width,540);
  pass.snapshot.addEventListener('dispose',()=>retired++);pass.setFrozen(null);assert.equal(retired,2);assert.equal(pass.snapshot,null,'gameplay cannot retain the frozen target');
  pass.render(renderer,write,read);pass.render(renderer,write,read);assert.equal(world,5,'normal gameplay must render every frame');
+ // Fine moving ink can use its own temporary scene target. The rest of
+ // the composer sees the original texture and gets it back on every exit.
+ const context={RGBA16F:1,DEPTH_COMPONENT24:2,getInternalformatParameter:()=>new Int32Array([4])};
+ renderer.getContext=()=>context;
+ const regular=read.texture;
+ const ocean=new THREE.DepthTexture(read.width,read.height,THREE.UnsignedIntType);
+ read.depthTexture=ocean;
+ let sceneTarget;
+ pass.sceneRender=(_renderer,_scene,_camera,target)=>{sceneTarget=target;return true;};
+ pass.setSmoothInk(true);pass.render(renderer,write,read);
+ const ink=sceneTarget;
+ assert.notEqual(ink,read);
+ assert.equal(ink.depthTexture,null);assert.equal(ink.depthBuffer,true);
+ assert.equal(ink.samples,4);assert.equal(ink.texture.type,read.texture.type);
+ assert.equal(read.texture,regular);assert.equal(read.samples,0);
+ let released=0;ink.addEventListener('dispose',()=>released++);
+ pass.render(renderer,write,read);
+ assert.equal(sceneTarget,ink);assert.equal(released,0);
+ read.setSize(960,540);pass.render(renderer,write,read);
+ assert.equal(sceneTarget.width,960);assert.equal(sceneTarget.height,540);assert.equal(released,1);
+ pass.setSmoothInk(false);assert.equal(released,2);
+ pass.render(renderer,write,read);assert.equal(sceneTarget,read);
+ assert.equal(read.depthTexture,ocean,'the ocean retains its own reusable depth map');
+ const fallback=new FrozenScenePass(scene,camera);
+ context.getInternalformatParameter=(_target,format)=>new Int32Array(format===1?[4]:[]);
+ fallback.sceneRender=pass.sceneRender;
+ fallback.setSmoothInk(true);fallback.render(renderer,write,read);
+ assert.equal(sceneTarget,read,'both attachments must support four samples');
+ fallback.dispose();
  assert.equal(renderer.autoClear,true);pass.dispose();read.dispose();write.dispose();
  console.log('PASS frozen-scene identity, full-resolution HDR storage, phase/resize invalidation, normal live rendering and GPU target retirement.');
 }finally{await server.close();}

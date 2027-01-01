@@ -22,7 +22,8 @@ export function frontU(face: Face, column: number) {
   const wide = p.wide*(1-p.blink);
   const shut = mix(p.squint*.88,1,p.blink);
   const cx = .339 + .05*p.lookX + .02*wide - .029*face.knit + .033*p.crescent;
-  const rx = Math.min(cx-.035,.218 + .032*wide + .008*shut + .064*p.crescent);
+  const slim = .011*(1-wide)*(1-shut)*(1-face.round);
+  const rx = Math.min(cx-.035,.218 + .032*wide + .008*shut + .064*p.crescent - slim);
   if (k<EYE_START) return sign*(cx-rx)*k/EYE_START;
   if (k>EYE_START+EYE_WIDTH) return sign*mix(cx+rx,FRONT,(k-EYE_START-EYE_WIDTH)/(TOP-EYE_START-EYE_WIDTH));
   return sign*(cx-rx*cos((k-EYE_START)*PI/EYE_WIDTH));
@@ -87,7 +88,7 @@ export class Husk {
     // A hanging lower jaw and a resilient upper shell have different
     // centres of compression. The knot is pinned at the north pole.
     const sideScale = 1 + squash*(.56-.26*sv) - jaw*.058;
-    out.x = (1.065*(r+roundness)*cv*su + .42*relief*su)*sideScale + .42*face.shove*under;
+    out.x = (1.109*(r+roundness)*cv*su + .42*relief*su)*sideScale + .42*face.shove*under;
     // The lips roll forward in a flatter plane. Bending the whole
     // cushion along the jaw produces a pointed lower edge in profile.
     const vertical = .43*relief - (lip ? .348*Math.max(0,relief-.014) : 0);

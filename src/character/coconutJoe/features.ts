@@ -10,7 +10,7 @@ const {abs, sin, cos, PI, pow, sqrt} = Math;
 function arc(p: Side, f: Face, u: number, s: number, c: number) {
   const wide = p.wide*(1-p.blink), shut = mix(p.squint*(.88-.108*p.crescent), 1, p.blink);
   const tilt = (.106*p.down + .027*p.outer - .024*p.inner + .035*p.lookX)*s;
-  const base = .236 - .092*p.crescent + .036*wide - .009*shut + .048*p.lookY + .047*f.round;
+  const base = .245 - .092*p.crescent + .036*wide - .009*shut + .048*p.lookY + .047*f.round;
   const low = divider(f,u) + .014;
   const center = Math.max(low+.016,base+tilt+(1-shut)*Math.max(0,low+.043-base-tilt));
   const cheek = clamp(.57 + .7*p.cheek + .62*p.squint - .99*wide - .33*p.down);
@@ -19,15 +19,16 @@ function arc(p: Side, f: Face, u: number, s: number, c: number) {
   if (c>0) {
     // Ease the upper arc into the space below the physical brow. Limit
     // its reach before drawing the arc so wide eyes keep a round top.
-    const limit = .602 + .086*p.inner + .014*wide + .024*p.lookY
-      + .022*p.outer - .056*p.down + (.036+.027*p.outer)*s + .071*s*s;
-    const lift = .428 + .015*wide - .075*p.down - .04*f.round - .018*s*(1-wide);
+    const limit = .644 + .086*p.inner + .014*wide + .024*p.lookY
+      + .007*p.outer - .088*p.down - .024*Math.max(0,-p.lookX)
+      + (.036+.034*p.outer)*s + .071*s*s;
+    const lift = .463 + .015*wide - .075*p.down - .04*f.round - .018*s*(1-wide);
     const reach = clamp(limit-lid,.046,lift);
-    return Math.min(.81, lid + mix(reach*pow(c,1.091), .015*c, shut));
+    return Math.min(.81, lid + mix(reach*pow(c,1.059), .015*c, shut));
   }
   const reach = .253-.058*wide;
   const lower = reach*pow(-c,.65+.35*wide);
-  const curl = .258*cheek*pow(-c,2.6);
+  const curl = .253*cheek*pow(-c,2.33);
   const depth = clamp((center-low-.007)/Math.max(.132,reach-.195*cheek));
   return Math.max(low,lid + mix(depth*(curl-lower),.02*c,shut));
 }
@@ -126,11 +127,12 @@ function eyes(mesh: Surface, shell: Husk, sign: number) {
       }
     }
   },sign>0);
-  mesh.patch(name+' interior', EYE_WIDTH, 5, Paint.Void,(pose,put) => {
+  const lining = 4;
+  mesh.patch(name+' interior', EYE_WIDTH, lining, Paint.Void,(pose,put) => {
     for (let i=0; i<=EYE_WIDTH; i++) {
       const u = inside[i], low = floor[i], high = roof[i];
-      for(let j=0; j<=5; j++) {
-        const a = j/5, recess = sin(PI*a);
+      for(let j=0; j<=lining; j++) {
+        const a = j/lining, recess = sin(PI*a);
         const v = mix(low,high,a);
         shell.point(point,pose,u,v,-.015 - Math.min(.09,(high-low)*.48)*recess);
         put(i,j,point.x,point.y,point.z,i/EYE_WIDTH,a,1,recess);
@@ -152,9 +154,9 @@ const around = Array.from({length:ring},(_,i) => {
   // A hook carved into the outside of the roll. One continuous ribbon
   // runs through the crease and back into the cheek, even on a wink.
   const curl = across.map(({r}) => {
-    const fold = r-.26+.53*c-(c>=0?.52:3.86)*c*c;
-    const hood = .089*Math.exp(-9*(fold-.34)**2-6*(c-.082)**2)
-      -.029*Math.exp(-42*fold*fold-3*c*c);
+    const fold = r-.304+.46*c-(c>=0?.65:1.59)*c*c;
+    const hood = .070*Math.exp(-9*(fold-.294)**2-6*(c-.041)**2)
+      -.022*Math.exp(-39*fold*fold-3*c*c);
     return hood*smooth(0,.18,r)*(1-smooth(.72,1,r));
   });
   return {s,c,curl};
@@ -173,20 +175,11 @@ class LipChart {
   sample(pose: Deformation, shell: Husk) {
     const {face} = pose;
     const pucker = smooth(.095,.59,face.round);
-    const seal = smooth(.21,.91,face.seal);
+    const seal = face.seal;
     const { x, y, edge } = this;
     for (let i=0; i<ring; i++) {
       this.section(face,i);
       if (pucker > 0) this.pucker(pose,shell,i,pucker);
-      if (seal) {
-        // Bring the line of contact out to the pads instead of leaving
-        // a deep open cleft when the jaw has already shut.
-        const crest = this.z[i+steps/2*ring];
-        for (let j=0; j<steps/2; j++) {
-          const k = j*ring+i, r = across[j].r;
-          this.z[k] = mix(this.z[k],crest, .78*seal*(1-smooth(0,.52,r)));
-        }
-      }
       boundary(edge,face,i);
       const k = steps*ring+i;
       const inside = y[k]-divider(face,x[k]), outside = edge.y-divider(face,edge.x);
@@ -194,6 +187,22 @@ class LipChart {
         const a = j/loops, r = .28*a + .72*a*a, b = k+j*ring;
         x[b] = mix(x[k],edge.x,r);
         y[b] = divider(face,x[b])+mix(inside,outside,r);
+      }
+    }
+    if (seal) {
+      // The top and bottom pads roll out to a shared line of contact.
+      // At each commissure the two arches are already joined. Taper
+      // the roll away so that the fine crease keeps its orientation.
+      const row = steps/2*ring;
+      for (let i=0; i<ring; i++) {
+        const other = (3*ring/2-i)%ring;
+        const a = this.z[row+i], b = this.z[row+other];
+        const crest = .5*(a+b)-.37*(sqrt((a-b)**2+.0001)-.01);
+        const weight = .807*seal*(1-smooth(.44,.977,abs(around[i].s)));
+        for (let j=0; j<steps/2; j++) {
+          const k = j*ring+i, r = across[j].r;
+          this.z[k] = mix(this.z[k],crest, weight*(1-smooth(0,.52,r)));
+        }
       }
     }
     this.keepWinding();
@@ -211,7 +220,7 @@ class LipChart {
     const press = mix(face.right.press,face.left.press,smooth(-1,1,s));
     const roll = (c>0 ? face.rollTop : face.rollBot)*abs(c);
     const depth = 1.159 + .46*face.push + .016*face.round - .04*press
-      - .026*face.seal - .028*roll - .018*s*s + .012*c;
+      - .026*face.seal - .028*roll - .094*s*s*(1+.2*c*c) + .026*c;
     const adjust = Math.max(.082-this.z[k],depth-center.z/(1+.32*pose.squash));
     for (let j=0; j<=steps; j++) this.z[i+j*ring] += amount*adjust*across[j].bulb;
   }
@@ -265,15 +274,20 @@ class LipChart {
     const distance = abs(c);
     const lift = mix(right.lift,left.lift,core);
     const joy = smooth(.122,.259,lift);
-    const bowl = curve*mix(1,curve,.44*jaw*(upper?0:1));
+    const bowl = curve*mix(1,curve,.29*jaw*(upper?0:1));
     const shrug = .037*face.shrugUpper + .035*face.shrugLower + .026*face.bite;
-    const seam = -.269 + lift*bowl + .012*joy*curve**5*aperture - .014*joy*ease + shrug*(1-.86*curve) - .031*jaw*curve - .018*press*ease;
+    // Reserve extra corner lift for an open grin. A closed mouth needs
+    // this clearance when the jaw shifts into a one-sided smile.
+    const grin = .012*smooth(.24,.53,jaw);
+    const seam = -.269 + lift*bowl + joy*curve*aperture*(.012*curve**4+grin)
+      - .014*joy*ease + shrug*(1-.86*curve) - .031*jaw*curve - .018*press*ease;
     const height = .016*aperture + (.521-.048*jaw+.458*round*(1-jaw))*jaw*(1-.59*press);
-    const open = (.52*round+.286*(1-round));
+    const open = .455*round+.286*(1-round);
     const shape = pow(distance, mix(upper?1.44:1.02,.96,round));
     const sideOpen = aperture*shape*(upper ? mix(right.upper,left.upper,core) : mix(right.lower,left.lower,core));
     const desired = seam + (height*shape+.011*distance)*(upper ? open : open-1)
-      + (upper ? .085 : -.121)*sideOpen;
+      + (upper ? .085 : -.121)*sideOpen
+      - (upper ? .032*ease**4*joy*smooth(.11,.52,jaw)*(1-round)*aperture : 0);
     const roof = divider(face,u)-.024-.076*distance;
     const clearance = clamp(1-abs(roof-desired)/.052);
     const inner = upper ? Math.min(roof,desired)-.013*clearance*clearance : desired;
@@ -281,29 +295,30 @@ class LipChart {
     // exactly the same profile. Rolling a lip in affects only its arc.
     const roll = (upper ? face.rollTop : face.rollBot)*distance;
     const scale = (1 - .19*jaw - .28*roll - .16*press)*(.98+.12*round);
-    const fat = upper ? .251 : .319-.031*round;
+    const fat = upper ? .251+.025*(1-round) : .325-.037*round;
     // As the corners stretch toward the ears there is less room for
     // the rolled seam. Keep the last cheek rows clear of the temples.
     const reach = 1-smooth(.679,.817,side.width);
     const corner = .126 + .085*round + .014*side.dimple + .077*round*curve*(1-curve)*smooth(0,.39,-c) +
-      (.018+.048*Math.exp(-14*(c+.12)**2))*joy*(1-round)*reach;
+      (.021+.052*Math.exp(-14*(c+.136)**2))*joy*(1-round)*reach;
     // Two soft peaks and a central notch stay legible at rest. The
     // upper cushion loses the notch as it rolls into an O or a whistle.
     const cupid = upper ? Math.exp(-37*(abs(s)-.22)**2) : 0;
-    const bow = upper ? (.025 - .089*Math.exp(-s*s*47) + .061*cupid
+    const bow = upper ? (.019 - .068*Math.exp(-s*s*38) + .064*cupid
       - .021*Math.exp(-47*(abs(s)-.49)**2))*ease*(1-round) : 0;
     const hook = (1-round)*smooth(.029,.175,side.lift+.062*side.dimple);
-    const dimple = (.067*curve**4+(upper?.59:.29)*hook*curve**5*ease + .067*hook*curve**7)*(1-round)*(1+.12*side.dimple-.32*face.rollTop-.13*press);
+    const dimple = (.064*curve**4+(upper?.496:.34)*hook*curve**5*ease + .097*hook*curve**7)*(1-round)*(1+.12*side.dimple-.32*face.rollTop-.13*press);
     // Start tangent to the seal. A fixed corner tilt crumples the first
     // loop of a closed, asymmetrical frown. Ease off at the outer cheek.
-    const slope = 2*curve*(lift+.014*joy-.031*jaw-.86*shrug+.018*press)
+    const slope = 2*curve*(lift+joy*(.014+grin*aperture)-.031*jaw-.86*shrug+.018*press)
       + .75*s*ease*(curve*(left.lift-right.lift)-.018*ease*(left.press-right.press));
     const push = face.push*(.24+.76*ease) + .018*face.trill*distance;
     const tuck = .062*pow(curve,2.1)*(1-round);
     // As the jaw opens, the lower arc travels down a convex shell. Roll
     // the cushion out with it so the chin doesn't swallow the lower lip.
     const carry = upper ? (.049*cupid-.02)*ease*(1-round) : (.014+.063*jaw)*ease**1.45*(1-.72*roll)*(1-.34*round);
-    const protrude = .094 + .072*ease + .044*round - .052*roll - .024*face.seal - tuck + carry;
+    const bevel = .027*joy*(1-round)*smooth(.14,.56,jaw)*ease*ease;
+    const protrude = .094 + .072*ease + .044*round - .052*roll - .024*face.seal - tuck + carry - bevel;
     // On an O, keep an elliptical top. Set the thickness from the
     // available room at the centre, then carry it around the rim.
     // Flattening each column at its limit would square both corners.
@@ -316,7 +331,10 @@ class LipChart {
     for (let j=0; j<=steps; j++) {
       const {r,bulb} = across[j], k = i+j*ring;
       const x = this.x[k] = u + r*s*corner;
-      const offset = mix(slope,(.67-.56*hook)*curve*(lift-.031*jaw),r)*corner/side.width;
+      // In a circle the corner fans out radially. A smile's tangent
+      // here would curl a pinched O back over itself on a high shrug.
+      const tilt = mix(slope,(.67-.54*hook)*curve*(lift-.031*jaw),r);
+      const offset = tilt*(1-.87*round*smooth(.14,.55,c)*smooth(.22,.68,jaw))*corner/side.width;
       const target = inner + offset + rim*c;
       const cap = divider(face,x)-.022-.013*distance*distance;
       const blend = clamp(1-abs(cap-target)/.046);
@@ -341,7 +359,7 @@ export function addFeatures(mesh: Surface, shell: Husk) {
   eyes(mesh,shell,-1);
   eyes(mesh,shell,1);
   const point = new Vector3();
-  const lining = 4;
+  const lining = 3;
   const chart = new LipChart();
   const {x,y,z} = chart;
   mesh.patch('mouth interior',2*n,lining,Paint.Void,(pose,put) => {

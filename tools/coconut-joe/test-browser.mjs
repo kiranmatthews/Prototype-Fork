@@ -17,7 +17,7 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   page.on('response', r => { if (r.status() >= 400) errors.push(r.url()); });
   const scene = await readFile(new URL('../../public/characters/coconut-joe/one-little-pop.json',import.meta.url));
-  const { subtitles, metadata } = JSON.parse(scene);
+  const { subtitles, metadata, audio } = JSON.parse(scene);
   const lab = new URL('coconut-joe.html', base);
   await page.goto(lab.href, {waitUntil: 'domcontentloaded'});
   await page.waitForFunction(() => !!window.__coconutJoe);
@@ -28,6 +28,28 @@ try {
   });
   assert.equal((await api()).clip, 'dialogue');
   assert.ok((await api()).triangles <= 30_000);
+
+  // Decode the distributed MP3s with the same browser. Encoder padding,
+  // a shifted mix or a stale voice take would move the lip closures.
+  const sources = ['one-little-pop.mp3', audio.find(a => a.masterClock).src];
+  const files = await Promise.all(sources.map(async name =>
+    (await readFile(new URL('../../public/characters/coconut-joe/' + name,import.meta.url))).toString('base64')));
+  const alignment = await page.evaluate(async data => {
+    const context = new OfflineAudioContext(1, 1, 48000);
+    const [dry, bay] = await Promise.all(data.map(s =>
+      context.decodeAudioData(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer)));
+    const a = dry.getChannelData(0), b = bay.getChannelData(0);
+    let aa = 0, bb = 0, ab = 0;
+    for (let i = 0; i < a.length; i++) {
+      aa += a[i] * a[i];
+      bb += b[i] * b[i];
+      ab += a[i] * b[i];
+    }
+    return {dry: dry.duration, bay: bay.duration, correlation: ab / Math.sqrt(aa * bb)};
+  }, files);
+  assert.ok(Math.abs(alignment.dry - metadata.duration) < .001, JSON.stringify(alignment));
+  assert.equal(alignment.bay, alignment.dry);
+  assert.ok(alignment.correlation > .96, JSON.stringify(alignment));
   const slider = page.locator('#scrub');
   assert.equal(Number(await slider.getAttribute('max')), Math.round(metadata.duration * metadata.fps));
   for (const cue of subtitles) {
@@ -60,6 +82,39 @@ try {
   await page.locator('#preset').selectOption('Neutral');
   const driver = page.locator('#Face_Smile');
   await driver.fill('0.82');
+  await frame();
+  // The handles use the actual animated surface. Exercise picking after
+  // a zoom, a mirrored closure, a one-sided edit and gesture-level undo.
+  await page.locator('#handles').click();
+  await page.locator('#closer').click();
+  await page.locator('#mirror').click();
+  const lid = page.locator('#pins [data-side=Left][data-part=lid]');
+  const blink = side => page.locator('#eyeBlink'+side).inputValue();
+  const box = await lid.boundingBox();
+  assert.ok(box);
+  const x = box.x + box.width/2, y = box.y + box.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x,y+121,{steps:5});
+  await page.mouse.up();
+  await frame();
+  assert.deepEqual(await Promise.all(['Left','Right'].map(blink)), ['1','1']);
+  await page.locator('#undo').click();
+  await frame();
+  assert.deepEqual(await Promise.all(['Left','Right'].map(blink)), ['0','0']);
+  await page.locator('#redo').click();
+  await frame();
+  await page.locator('#mirror').click();
+  await lid.press('Shift+ArrowUp');
+  await frame();
+  assert.deepEqual(await Promise.all(['Left','Right'].map(blink)), ['0.99','1']);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await page.locator('[data-angle="90"]').click();
+  await frame();
+  assert.equal(await lid.isHidden(),true);
+  await page.locator('#fit').click();
+  await page.locator('#handles').click();
   await frame();
   const download = page.waitForEvent('download');
   await page.locator('#save').click();
@@ -110,6 +165,35 @@ try {
   assert.equal((await api()).time, metadata.duration);
   const gameLink = await page.locator('#scene').evaluate(a => new URL(a.href).searchParams.get('cutscene'));
   assert.equal(gameLink, 'coconut-joe');
+
+  // Native rig takes may include a local mono mix. Keep the last good
+  // performance and the artist's overrides on a failed import.
+  const frames = 31;
+  const take = {
+    character:pose.character, version:1, format:'take', label:'Hold', fps:60, frames,
+    channels:{Face_Smile:Array.from({length:frames},(_,i)=>i/(frames-1))},
+    pcm16:Buffer.alloc((frames-1)*1600).toString('base64'),
+  };
+  const open = data => page.locator('#pose-file').setInputFiles({
+    name:'acting.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data)),
+  });
+  await page.locator('#rig').click();
+  await open(take);
+  await page.waitForFunction(() => window.__coconutJoe.clip==='custom');
+  await page.evaluate(() => window.__coconutJoe.renderFrame(15));
+  assert.equal(await driver.inputValue(),'0.5');
+  await driver.fill('0.33');
+  await open({...take, frames:17});
+  await page.waitForFunction(() => document.getElementById('guide').textContent.startsWith('Unable'));
+  assert.equal(await driver.inputValue(),'0.33');
+  assert.equal((await api()).time,.25);
+  await page.locator('#release').click();
+  await page.locator('#close').click();
+  await page.locator('#play').click();
+  await page.waitForFunction(() => !window.__coconutJoe.playing);
+  assert.equal((await api()).time,.5);
+  await page.locator('[data-take="dialogue"]').click();
+  assert.equal((await api()).time,0);
   for (const [width,height] of [[320,568],[390,844],[667,375],[1024,768],[1366,768]]) {
     await page.setViewportSize({width,height});
     await frame();
@@ -134,7 +218,7 @@ try {
     await page.locator('#close').click();
   }
   assert.deepEqual(errors, []);
-  console.log('Coconut Joe Face Lab passed voice, subtitles, transport, override, pose round trip, still and viewport checks.');
+  console.log('Coconut Joe Face Lab passed voice, subtitles, transport, override, pose, Blender take, still and viewport checks.');
 } finally {
   await browser.close();
 }

@@ -11,6 +11,7 @@
     <main>
       <div id="stage">
         <canvas id="model" aria-label="Coconut Joe. Drag to orbit and scroll to zoom." tabindex="0"></canvas>
+        <div id="pins" role="group" aria-label="Pose Joe by dragging" hidden></div>
         <p id="loading" role="status">Loading Joe…</p>
       </div>
       <header>
@@ -45,6 +46,7 @@
         <div class="takes" role="group" aria-label="Performance">
           <button data-take="dialogue" aria-pressed="true">Dialogue</button>
           <button data-take="reactions" aria-pressed="false">Reactions</button>
+          <button data-take="custom" aria-pressed="false" hidden>Custom</button>
         </div>
         <section class="transport" aria-label="Playback">
           <button id="play" disabled title="Play (Space)" aria-label="Play">
@@ -81,12 +83,23 @@
         <select id="preset" aria-label="Isolate a pose"></select>
         <button id="release">Reset</button>
         <input id="pose-file" type="file" accept=".json,application/json" hidden>
-        <button id="load" title="Load pose from JSON" aria-label="Load pose">
+        <button id="load" title="Open a pose or Blender take from JSON" aria-label="Load pose or take">
           <svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>
         </button>
         <button id="save" title="Save current pose as JSON" aria-label="Save pose">
           <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>
         </button>
+      </div>
+      <div class="tools" role="group" aria-label="Posing tools">
+        <button id="handles" aria-pressed="false" title="Drag the controls on Joe’s face">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M2 12h4m12 0h4M12 2v4m0 12v4"/></svg>
+          Handles
+        </button>
+        <button id="mirror" aria-label="Link both sides" aria-pressed="false" title="Move paired handles together" disabled>
+          <svg viewBox="0 0 24 24"><path d="M12 2v4m0 12v4m0-12v4M3 16V7l5 9ZM21 16V7l-5 9Z"/></svg>
+        </button>
+        <button id="undo" title="Undo pose edit" aria-label="Undo pose edit" disabled><svg viewBox="0 0 24 24"><path d="M4 10h9a6 6 0 0 1 6 6v3M9 5l-5 5 5 5"/></svg></button>
+        <button id="redo" title="Redo pose edit" aria-label="Redo pose edit" disabled><svg viewBox="0 0 24 24"><path d="M20 10h-9a6 6 0 0 0-6 6v3m10-14 5 5-5 5"/></svg></button>
       </div>
       <p id="guide" role="status"></p>
       <div id="channels"></div>

@@ -26517,3 +26517,25 @@ high switch still left 42/45.
 TypeScript and the crate jump checks passed. The [tower fixture](../tools/test-crate-jump-parity.mjs)
 also checks that a box keeps its bounce gravity after the wooden arrow
 breaks and returns to ordinary gravity on reset.
+
+## 2027-01-01 — Banana Bay · Coconut Joe
+
+The first interactive face was ready 64 minutes after the brief.
+The first playable cutscene followed at 76 minutes.
+[Coconut Joe](COCONUT_JOE.md) includes Face Lab, the voice take,
+a silent double take and the packed Blender rig. Open either test
+from Character Lab. The optional scene leaves the course, movement
+settings and player saves alone.
+
+Joe acts through two empty sockets and an empty mouth. Cut edges,
+brows, lips, cheek volume and the tied crest respond to 65 facial
+controls and the shared elasticity settings. The mesh uses 29,902
+triangles. Close review covered lip closures, a rolling laugh, the
+surprised vowel in profile, the brow seam and the swept tips at
+maximum bend. Both performances can move between Blender and Face Lab.
+
+In One Little Pop the board settles onto the sand. Bone Man bends
+his knees, taps the tail and shoots out of frame. The shoe fit follows
+the curved grip through the launch. Checks covered the stance, the
+voice and caption timing, the full game at native resolution, and the
+return to the run on finish and on skip.

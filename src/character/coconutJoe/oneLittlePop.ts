@@ -4,9 +4,9 @@ import type { Control, Weights } from './controls';
 export const VOICE = 'characters/coconut-joe/one-little-pop.mp3';
 export const DIALOGUE_LENGTH = 16.6;
 export const CAPTIONS = [
-  [.61,2.56,'Easy, Bone Man.'],
+  [.61,2.46,'Easy, Bone Man.'],
   [2.95,4.16,'Breathe.'],
-  [4.81,6.79,'Bend your knees,'],
+  [4.81,6.63,'Bend your knees,'],
   [7.06,9.69,'and give the board a little pop.'],
   [10.46,11.38,'Oh!'],
   [12.24,13.05,'[chuckles]'],
@@ -49,7 +49,7 @@ const articulate = layer([
   [2.026,{...eh,viseme_D:.41}], [2.108,uh], [2.245,n],
   [2.38,rest], [2.715,{mouthClose:.30}], [2.884,{viseme_E:.24,mouthClose:.38}],
   // Breathe. The second half is the airy unvoiced release.
-  [3.027,B], [3.137,B], [3.212,{viseme_H:.61,viseme_F:.39}],
+  [2.973,B], [3.046,B], [3.146,{viseme_H:.67,viseme_F:.33}],
   [3.324,air], [3.485,{...air,jawOpen:.043}], [3.602,{...air,mouthFunnel:.14}],
   [3.701,{...ell,viseme_H:.55,viseme_B:.45}], [3.82,n], [4.088,rest],
   [4.44,{mouthClose:.17}], [4.728,rest],

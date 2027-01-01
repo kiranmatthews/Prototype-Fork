@@ -4,6 +4,10 @@ import { CAPTIONS, VOICE } from '../character/coconutJoe/oneLittlePop';
 import { clamp } from '../character/coconutJoe/controls';
 import { makeStage } from './stage';
 import { rigPanel } from './controls';
+import { faceHandles } from './handles';
+import type { ArtistTake } from './transfer';
+
+type Clip = Take | 'custom';
 
 const element = <T extends HTMLElement = HTMLElement>(id:string) => document.getElementById(id) as T;
 const button = (id:string) => element<HTMLButtonElement>(id);
@@ -18,14 +22,18 @@ async function start() {
   const scrub = element<HTMLInputElement>('scrub');
   const tabs = document.querySelectorAll<HTMLButtonElement>('[data-take]');
   const args = new URLSearchParams(location.search);
-  const audio = new Audio(import.meta.env.BASE_URL+VOICE);
-  audio.preload = 'auto';
-  let clip:Take = args.get('take')==='reactions'?'reactions':'dialogue';
+  const dialogue = new Audio(import.meta.env.BASE_URL+VOICE);
+  dialogue.preload = 'auto';
+  let custom:ArtistTake | undefined;
+  let customAudio:HTMLAudioElement | undefined;
+  let clip:Clip = args.get('take')==='reactions'?'reactions':'dialogue';
+  const audioFor = () => clip==='dialogue' ? dialogue : clip==='custom' ? customAudio : undefined;
   let t = 0, last = 0, painted = -1;
   let playing = false, looping = false, showCaptions = true;
   let scheduled = false, revision = 0;
   let message = '';
-  const length = () => TAKES[clip].duration;
+  const current = () => clip==='custom' ? custom! : TAKES[clip];
+  const length = () => current().duration;
   function request() {
     if (scheduled) return;
     scheduled = true;
@@ -38,8 +46,9 @@ async function start() {
     // interactive canvas free of preserveDrawingBuffer overhead.
     draw();
     return canvas;
-  });
+  },openTake);
   const {joe} = stage;
+  const placeHandles = faceHandles(joe,stage.camera,canvas,panel,request);
   function draw() {
     const isolated = panel.isolated;
     if (isolated) {
@@ -47,10 +56,14 @@ async function start() {
       joe.pivot.position.set(0,0,0);
       joe.apply(isolated);
       panel.sync(isolated);
+    } else if (clip==='custom') {
+      panel.sync(custom!.apply(joe,t,panel.pinned));
     } else {
+      joe.pivot.position.set(0,0,0);
       panel.sync(performJoe(joe,clip,t,panel.pinned).weights);
     }
     stage.draw();
+    placeHandles();
     const frame = Math.round(t*60);
     scrub.value = String(frame);
     scrub.style.setProperty('--value', (100*t/length())+'%');
@@ -74,7 +87,7 @@ async function start() {
   }
   function pause() {
     revision++;
-    audio.pause();
+    audioFor()?.pause();
     if (playing) status(false);
   }
   function seek(seconds:number) {
@@ -91,7 +104,8 @@ async function start() {
     const id = ++revision;
     last = performance.now();
     status(true);
-    if (clip!=='dialogue') return;
+    const audio = audioFor();
+    if (!audio) return;
     audio.currentTime = t;
     audio.playbackRate = Number(speed.value);
     try {
@@ -107,7 +121,30 @@ async function start() {
     t=length();
     if (looping) void startPlaying();
   }
-  audio.onended = () => { if (playing && clip==='dialogue') complete(); };
+  function ended(e:Event) {
+    if (playing && e.currentTarget===audioFor()) complete();
+  }
+  dialogue.onended = ended;
+  function releaseVoice() {
+    if (!customAudio) return;
+    customAudio.pause();
+    customAudio.onended = null;
+    URL.revokeObjectURL(customAudio.src);
+    customAudio = undefined;
+  }
+  function openTake(take:ArtistTake) {
+    pause();
+    releaseVoice();
+    custom = take;
+    if (take.sound) {
+      customAudio = new Audio(URL.createObjectURL(take.sound));
+      customAudio.onended = ended;
+    }
+    const tab = document.querySelector<HTMLButtonElement>('[data-take="custom"]')!;
+    tab.hidden = false;
+    tab.title = take.label;
+    select('custom');
+  }
   function togglePlay() {
     if (playing) pause();
     else void startPlaying();
@@ -118,7 +155,8 @@ async function start() {
     if (playing) {
       const dt = Math.max(0,(now-last)*.001)*Number(speed.value);
       last = now;
-      if (clip==='dialogue') {
+      const audio = audioFor();
+      if (audio) {
         // Keep the voice as master. Absorb the small staircase in media
         // time between audio buffers but never run ahead through a stall.
         const voice = audio.currentTime;
@@ -135,13 +173,14 @@ async function start() {
     }
     if (!playing || painted!==t) draw();
   }
-  const select = (take:Take) => {
+  const select = (take:Clip) => {
+    if (take==='custom' ? !custom : !Object.hasOwnProperty.call(TAKES,take)) return;
     pause();
     message = '';
     clip = take;
     seek(0);
     scrub.max = String(Math.round(length()*60));
-    element('title').textContent = TAKES[clip].label;
+    element('title').textContent = current().label;
     captions.disabled = clip!=='dialogue';
     for (const tab of tabs) tab.setAttribute('aria-pressed',String(tab.dataset.take===take));
   };
@@ -152,7 +191,7 @@ async function start() {
   };
   for (const tab of tabs) tab.onclick = () => {
     const resume = playing;
-    select(tab.dataset.take as Take);
+    select(tab.dataset.take as Clip);
     if (resume) void startPlaying();
   };
   button('prev').onclick = () => step(-1);
@@ -172,7 +211,10 @@ async function start() {
     captions.setAttribute('aria-pressed',String(showCaptions));
     request();
   };
-  speed.onchange = () => { audio.playbackRate = Number(speed.value); };
+  speed.onchange = () => {
+    const audio = audioFor();
+    if (audio) audio.playbackRate = Number(speed.value);
+  };
   scrub.onpointerdown = pause;
   scrub.oninput = () => seek(scrub.valueAsNumber/60);
 
@@ -193,7 +235,10 @@ async function start() {
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) pause(); });
   window.addEventListener('pagehide',e=>{
     pause();
-    if (!e.persisted) stage.dispose();
+    if (!e.persisted) {
+      releaseVoice();
+      stage.dispose();
+    }
   });
   element('loading').hidden = true;
   play.disabled = false;

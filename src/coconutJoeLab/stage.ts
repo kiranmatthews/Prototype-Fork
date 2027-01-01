@@ -56,12 +56,12 @@ export async function makeStage(canvas:HTMLCanvasElement, redraw:()=>void) {
     }
   };
   canvas.onlostpointercapture = e=>{ pointers.delete(e.pointerId); };
-  canvas.onwebglcontextrestored = redraw;
+  canvas.addEventListener('webglcontextrestored',redraw);
   new ResizeObserver(redraw).observe(canvas);
   window.addEventListener('resize',redraw);
   view(0);
   return {
-    joe, view, fit, zoomBy,
+    joe, camera, view, fit, zoomBy,
     draw() {
       if (!canvas.clientWidth || !canvas.clientHeight) return;
       if (width!==canvas.clientWidth || height!==canvas.clientHeight || renderer.getPixelRatio()!==devicePixelRatio) {
@@ -71,17 +71,25 @@ export async function makeStage(canvas:HTMLCanvasElement, redraw:()=>void) {
         renderer.setSize(width,height,false);
         camera.aspect = width/height;
       }
-      // Allow for the full recoil of the knot. Bias a close-up toward
-      // the mouth so a scroll wheel can take the face to full frame.
-      const y = .552/Math.max(1,magnification**1.9);
-      const fit = Math.min(1,camera.aspect*1.28);
+      // Orbit the centre of the full silhouette, moving down to the
+      // lips as we zoom. At an oblique tilt a swept lock can travel well
+      // past the side of the shell. Reserve that room from the view angle
+      // alone, so the camera never pumps along with Joe's acting.
+      const y = .675/Math.max(1,magnification**1.9);
+      joe.root.position.set(0,-y,0).applyQuaternion(joe.root.quaternion);
+      joe.root.position.y += y;
+      const slope = Math.abs(tilt);
+      const vertical = 1-.106*MathUtils.smoothstep(slope,3,32);
+      const extent = Math.min(1,2*Math.sin(degToRad(slope)));
+      const fit = Math.min(vertical,camera.aspect*(1.28-.404*extent));
       camera.zoom = magnification*fit;
-      camera.position.set(0,y,12.46);
+      camera.position.set(0,y,12.91);
       camera.lookAt(0,y,0);
       camera.updateProjectionMatrix();
       renderer.render(scene,camera);
     },
     dispose() {
+      canvas.removeEventListener('webglcontextrestored',redraw);
       joe.dispose();
       renderer.dispose();
     },

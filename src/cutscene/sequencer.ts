@@ -71,6 +71,8 @@ export interface StartCutsceneSequenceOptions {
   readonly binding: RigBinding;
   readonly idleClip?: AnimationClip;
   readonly sampleGroundY?: (x: number, z: number, fallbackY: number) => number;
+  /** Fixed origin for staged root motion. Unset scenes follow the hero. */
+  readonly stageMark?: { position: THREE.Vector3; yaw: number };
   readonly volume: number;
   readonly compare?: boolean;
   readonly useGameLanguage?: boolean;
@@ -519,6 +521,14 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
       ? options.framingTakeId
       : activeTakeId;
     const primaryFace = heads[0];
+    // A replay can start from anywhere on the warp pad, facing either
+    // direction. Frame the same bit of beach every time. Only actors
+    // with root keys capture and restore their original transform.
+    if (options.stageMark && primaryActor.spec.transformKeys?.length) {
+      const group = primaryActor.player.group;
+      group.position.copy(options.stageMark.position);
+      group.rotation.set(0, options.stageMark.yaw, 0);
+    }
     const tmpStage: StageFrame = {
       origin: primaryActor.player.group.position.clone(),
       quaternion: new THREE.Quaternion(),

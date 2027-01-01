@@ -1,5 +1,6 @@
 import { CONTROL_GROUPS, CONTROLS, poses, type Weights, type Control } from '../character/coconutJoe';
 import { clamp } from '../character/coconutJoe/controls';
+import { readTake, type ArtistTake } from './transfer';
 
 function download(blob:Blob, name:string) {
   const link = document.createElement('a');
@@ -9,9 +10,7 @@ function download(blob:Blob, name:string) {
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 
-async function readPose(file:File):Promise<Weights> {
-  if (file.size>65536) throw new Error('Pose data too large');
-  const pose = JSON.parse(await file.text());
+function readPose(pose:Record<string,unknown>):Weights {
   if (pose?.character!=='Coconut Joe' || pose.version!==1 ||
     !pose.weights || typeof pose.weights!=='object' || Array.isArray(pose.weights)) {
     throw new Error('Not a Coconut Joe pose');
@@ -30,18 +29,59 @@ const label = (id:string) => id.replace('Face_','').replace('viseme_', 'Viseme '
 
 /** The sliders are a layer over the live take. Only edits are pinned.
  * A preset instead isolates one still and stops the performance clock. */
-export function rigPanel(redraw:()=>void, pause:()=>void, snapshot:()=>HTMLCanvasElement) {
+export function rigPanel(redraw:()=>void, pause:()=>void, snapshot:()=>HTMLCanvasElement,
+  openTake:(take:ArtistTake)=>void) {
   const preset = document.querySelector<HTMLSelectElement>('#preset')!;
   const channels = document.querySelector<HTMLDivElement>('#channels')!;
   const panel = document.getElementById('controls')!;
   const toggle = document.getElementById('rig')!;
   const guide = document.getElementById('guide')!;
   const chooser = document.querySelector<HTMLInputElement>('#pose-file')!;
+  const undo = document.querySelector<HTMLButtonElement>('#undo')!;
+  const redo = document.querySelector<HTMLButtonElement>('#redo')!;
   let revision = 0;
   const rows: {key: Control; slider:HTMLInputElement; output:HTMLOutputElement}[] = [];
   let overrides:Weights = {};
   let current:Weights = {};
   const presets:Record<string,Weights> = {Neutral:{},...poses};
+  let active = '';
+  // An imported pose can be replaced by the next import. Keep its
+  // immutable base too, so undo brings back the exact previous drawing.
+  const state = () => ({active, base:presets[active], pins:{...overrides}});
+  type Edit = ReturnType<typeof state>;
+  const past:Edit[] = [], future:Edit[] = [];
+  function historyButtons() {
+    undo.disabled = !past.length;
+    redo.disabled = !future.length;
+  }
+  function remember() {
+    past.push(state());
+    if (past.length > 80) past.shift();
+    future.length = 0;
+    historyButtons();
+  }
+  function restore(from:Edit[],to:Edit[]) {
+    const edit = from.pop();
+    if (!edit) return;
+    pause();
+    revision++;
+    to.push(state());
+    active = preset.value = edit.active;
+    if (active==='Imported') presets.Imported = edit.base;
+    overrides = edit.pins;
+    historyButtons();
+    updateGuide();
+    redraw();
+  }
+  undo.onclick = () => restore(past,future);
+  redo.onclick = () => restore(future,past);
+  window.addEventListener('keydown',e=>{
+    if (panel.hidden || document.body.classList.contains('clean') || !(e.ctrlKey||e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key!=='z' && key!=='y') return;
+    e.preventDefault();
+    (key==='y' || e.shiftKey ? redo : undo).click();
+  });
 
   function open(show:boolean) {
     panel.hidden = !show;
@@ -53,15 +93,21 @@ export function rigPanel(redraw:()=>void, pause:()=>void, snapshot:()=>HTMLCanva
   }
 
   function updateGuide() {
+    if (document.getElementById('handles')!.getAttribute('aria-pressed')==='true') {
+      guide.textContent = 'Drag a ring or use the arrow keys. Turn Joe toward you to see the handles.';
+      return;
+    }
     guide.textContent = preset.value
       ? 'Isolated pose. Play or scrub to return to the take.'
       : 'Edits hold through playback. Double-click a slider to release it.';
   }
-  function choose(name:string) {
+  function choose(name:string, imported?:Weights) {
     revision++;
     if (name) pause();
+    if (name!==active || imported || Object.keys(overrides).length) remember();
+    if (imported) presets.Imported = imported;
     overrides = {};
-    preset.value = name;
+    active = preset.value = name;
     updateGuide();
     redraw();
   }
@@ -96,13 +142,21 @@ export function rigPanel(redraw:()=>void, pause:()=>void, snapshot:()=>HTMLCanva
     chooser.value = '';
     const id = ++revision;
     try {
-      const weights = await readPose(file);
+      if (file.size>12*1024*1024) throw new Error('Take data too large');
+      const doc = JSON.parse(await file.text());
       if (id!==revision) return;
+      if (doc?.format==='take') {
+        const take = readTake(doc);
+        choose('');
+        openTake(take);
+        return;
+      }
+      if (file.size>65536 || doc?.format!==undefined) throw new Error('Invalid pose');
+      const weights = readPose(doc);
       if (!presets.Imported) preset.add(new Option('Imported','Imported'));
-      presets.Imported = weights;
-      choose('Imported');
+      choose('Imported',weights);
     } catch {
-      if (id===revision) guide.textContent = 'Unable to read that pose. Choose a Coconut Joe JSON file.';
+      if (id===revision) guide.textContent = 'Unable to open this file. Choose a Coconut Joe pose or take.';
     }
   };
 
@@ -126,12 +180,18 @@ export function rigPanel(redraw:()=>void, pause:()=>void, snapshot:()=>HTMLCanva
       field.append(label(key),slider,output);
       section.append(field);
       rows.push({key,slider,output});
+      let sliding = false;
       slider.oninput = () => {
+        if (!sliding) remember();
+        sliding = true;
         revision++;
         overrides[key]=slider.valueAsNumber;
         redraw();
       };
+      slider.onchange = slider.onblur = () => { sliding = false; };
       field.ondblclick = () => {
+        if (!(key in overrides)) return;
+        remember();
         revision++;
         delete overrides[key];
         redraw();
@@ -141,10 +201,26 @@ export function rigPanel(redraw:()=>void, pause:()=>void, snapshot:()=>HTMLCanva
   }
   updateGuide();
   return {
+    updateGuide,
     get isOpen() { return !panel.hidden; },
     close: () => open(false),
     get isolated() { return preset.value ? {...presets[preset.value],...overrides} : null; },
     get pinned() { return overrides; },
+    // One history entry for a whole gesture. Always work from the
+    // pointer-down pose so that moving back retraces the same path.
+    beginDrag() {
+      pause();
+      const pose = {...current,...overrides}, pins = {...overrides};
+      let token = revision, moved = false;
+      return {pose, set(values:Weights) {
+        if (token !== revision) return;
+        if (!moved) remember();
+        moved = true;
+        token = ++revision;
+        overrides = {...pins,...values};
+        redraw();
+      }};
+    },
     resume() { if (preset.value) choose(''); },
     sync(weights:Weights) {
       current = weights;
