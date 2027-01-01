@@ -1111,6 +1111,7 @@ export interface CustomComponent {
   // In a side-on zone a vert does not need the flag to be one: ANY straight vertramp standing in it with its section along the line (yaw 0 or 180, arc 90, no outerBank) is seen across its section and rides the same analytic profile, a quarter (one wall, the flat open on the other side) as much as a half, with its `lipRise` and its `deck`. Outside such a zone the flag is what says so, on the same shapes; and it is what lets a half carry a per-wall shape (`wallRise`, `wallDeck`).
   // SIDE-ON ZONE (east/west `zone`): the stretch is played on ONE line. A board there cannot carve a U-turn in depth, so its heading stays on the travel axis and the stick held against travel is the pull-back brake.
   sideOn?: boolean;
+  fatalOnFoot?: boolean; // side-on halfpipe: require the board below the coping, leaving the decks walkable
   wallRise?: [number, number]; // side-on vertramp: transition radius of the wall on the -cross / +cross side (yaw 0: west / east), overriding `rise` per wall; 0 leaves that side open so the flat rolls straight out
   wallDeck?: [number, number]; // side-on vertramp: deck depth behind the -cross / +cross coping, overriding `deck` per wall
   depthBias?: number; // render-only coplanar layering; positive values put an underlay behind ride surfaces
@@ -3179,7 +3180,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "minefieldTrap", "drive", "settle", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "walkableTop", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment", "glide",
   "ledgeGrab", "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
-  "lit", "fire", "cold", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
+  "lit", "fire", "cold", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "fatalOnFoot", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
@@ -3645,7 +3646,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     ...(migrate ? [...RETIRED_SURFACES.keys(), ...RETIRED_ROOM_PICTURES] : []),
   ]);
   const booleanKeys: (keyof CustomComponent)[] = [
-    "artProxy", "fog", "hangLock", "sideOn", "laneTurn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder", "walkableTop",
+    "artProxy", "fog", "hangLock", "sideOn", "fatalOnFoot", "laneTurn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder", "walkableTop",
     "slip", "closed", "vert", "lit", "cold", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment", "glide",
     "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
     "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraCutaway", "ledgeGrab", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "burns", "skateCamera", "outOfBounds", "loopSide",
@@ -3924,6 +3925,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       const turn=(component.vkind??'quarter')==='half'&&(component.lipRise??0)===0?90:180;
       if((((component.yaw??0)%turn)+turn)%turn!==0)return null;
     }
+    if (component.fatalOnFoot !== undefined &&
+        (component.t !== 'vertramp' || !component.sideOn || component.vkind !== 'half')) return null;
     for(const key of ['wallRise','wallDeck'] as const){
       const pair=component[key];
       if(pair===undefined)continue;
@@ -5137,6 +5140,7 @@ export class Level {
   get plainBlockSamples(): THREE.Mesh[] { return this.plainBlockBatch?.samples ?? []; }
   rails: Rail[] = [];
   halfpipes: Halfpipe[] = []; // dedicated smooth transitions ridden by the pipe physics
+  private readonly boardOnlyPipes: Halfpipe[] = [];
   // Travel zones: rectangular regions where the course itself runs along X
   // instead of -Z (a real right-angle turn in the path). The camera never
   // yaws — the turned path is what makes those stretches side-scrolling.
@@ -5373,6 +5377,17 @@ export class Level {
   private poolWater={heightAt:(x:number,z:number)=>this.swimmingSurfaceAt(x,z)??0};
   private lethalWaterRay=new THREE.Raycaster();
   private lethalWaterHits:THREE.Intersection[]=[];
+  /** Use the actual lips and ride surface. Halfpipe.contains includes slack behind the coping. */
+  insideBoardOnlyPipe({ x, y, z }: THREE.Vector3): boolean {
+    for (const pipe of this.boardOnlyPipes) {
+      const along = pipe.alongCoord(x, z);
+      if (along < Math.min(pipe.l0, pipe.l1) || along > Math.max(pipe.l0, pipe.l1)) continue;
+      const cross = pipe.crossCoord(x, z), side = cross - pipe.cross;
+      if (Math.abs(side) < pipe.lipXOf(side) && y < pipe.lipYOf(side) && pipe.isRideSide(cross, y)) return true;
+    }
+    return false;
+  }
+
   /** The surface found last by `lethalWaterSurfaceAt` is lava (`burns`), not water. */
   lethalWaterBurns=false;
   /** Query the actual sloping/curved water triangles, not a world-wide sea plane. (A boss's tide is a plane, and its own.) */
@@ -18205,6 +18220,7 @@ export class Level {
         hp.object.traverse(part => { part.userData.solidDynamic = true; });
       }
       this.halfpipes.push(hp);
+      if (c.fatalOnFoot) this.boardOnlyPipes.push(hp);
       this.root.add(hp.object);
       for (const wm of hp.walls) {
         wm.userData.vert = c.vert !== false; // the flag rides the analytic path too

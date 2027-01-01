@@ -126,6 +126,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     { t: 'vertramp', p: [0, 0, 0], vkind: 'half', wallRise: [3, 5] }, // per-wall shape without sideOn
     { t: 'vertramp', p: [0, 0, 0], sideOn: true, vkind: 'half', wallRise: [0, 0] }, // no wall at all
     { t: 'platform', p: [0, 0, 0], sideOn: true }, // not a pipe
+    { t: 'platform', p: [0, 0, 0], fatalOnFoot: true },
+    { t: 'vertramp', p: [0, 0, 0], vkind: 'half', sideOn: true, fatalOnFoot: 'yes' },
     { t: 'platform', p: [0, 0, 0], pickupLift: true },
     { t: 'mover', p: [0, 0, 0], axis: 'z', pickupLift: true },
     { t: 'mover', p: [0, 0, 0], axis: 'y', pickupLift: true, vertices: [0,0,0,0,1,0,1,0,0] },
@@ -1224,6 +1226,33 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   }
 
   level.dispose();
+
+  // Two otherwise identical bowls in one room. Only one requires the board below its lips.
+  {
+    const pipe = { t: 'vertramp', vkind: 'half', sideOn: true, w: 5, len: 6, rise: 4, wallRise: [3, 4], wallDeck: [3, 3] };
+    const data = normalizeCustomLevelData({ v: 1, name: 'Pipe interiors', spawn: [-10, 3.1, 0], killY: -20, components: [
+      { ...pipe, p: [0, 0, 0], fatalOnFoot: true }, { ...pipe, p: [26, 0, 0] },
+      { t: 'gate', p: [36, 4, 0], yaw: 90 },
+    ] });
+    assert.ok(data);
+    const fixture = new Level(scene, { id: '__pipe_interiors', name: data.name, data });
+    scene.updateMatrixWorld(true);
+    const place = (x, y, onFoot = true) => {
+      p.respawn(fixture, true);
+      p.resetPosition(fixture, new THREE.Vector3(x, y, 0), new THREE.Vector3(1, 0, 0), onFoot);
+      p.step(CONST.fixedStep, makeInput(), fixture);
+      return p.state;
+    };
+    assert.equal(place(26, 0), 'ride', 'ordinary pipe still permits walking');
+    assert.equal(place(-10, 3), 'ride', 'approach deck stays walkable');
+    assert.equal(place(0, 4.5), 'air', 'jumping above the coping is safe');
+    assert.equal(place(0, 2), 'dead', 'on-foot fall below the coping');
+    assert.equal(place(0, 0), 'dead', 'on-foot standing on the flat');
+    assert.equal(place(0, 0, false), 'ride', 'a stopped board is safe');
+    for (let i = 0; i < 60 && p.freeSkate; i++) p.step(CONST.fixedStep, makeInput({ grabHeld: true }), fixture);
+    assert.equal(p.state, 'dead', 'stepping off the board inside the pipe is fatal');
+    fixture.dispose();
+  }
   const waited = [...run.waits.values()].reduce((a, b) => a + b, 0);
   // The numbers docs/SIDE_ON_PIPES.md quotes, printed by every run.
   const carry = q => f1(run.exits.get(q.name).x - q.eastLip);

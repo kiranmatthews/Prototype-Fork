@@ -24078,6 +24078,17 @@ Skipping the TNT left 16/25. The 107-component validator check passed.
 Chromium at MAX (1600 × 900) cleared 25/25 in 20.63 seconds with all
 three switches, no deaths and no console errors.
 
+**Board required inside both craters.** The first playable change took
+about two and a half minutes. Only the rope crater and the deep crater
+use `fatalOnFoot`. Entering below a lip on foot or stepping off the board
+inside costs the attempt. The decks, air above the rims and stopped
+boards stay safe. Each wall uses its own lip height.
+
+Both craters passed checks on their floors, curves, decks and dismounts.
+The same pipes without the flag allowed walking. After testing on-foot
+falls in Chromium at MAX (1600 × 900), a fresh run took 20.32 seconds
+to clear 25/25 with all three switches, no deaths and no console errors.
+
 ## 2027-01-01 — Sky Bridge Bonus · Cloudtop Lockers
 
 About **15 minutes from the prompt to the first 22/22 clear**. Sky Bridge

@@ -22029,6 +22029,10 @@ export class Player {
   }
 
   private collide(level: Level, ledgeOnly = false, dt = CONST.fixedStep): void {
+    if (!ledgeOnly && !this.boardCombat && (this.state === 'ride' || this.state === 'air') && level.insideBoardOnlyPipe(this.pos)) {
+      this.die('pit');
+      return;
+    }
     if(!ledgeOnly&&this.checkpointTrip(level))return;
     if (!ledgeOnly && this.returnPortalCoolT <= 0) {
       const portal = level.returnPortalAt(
