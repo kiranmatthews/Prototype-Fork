@@ -41,6 +41,7 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   await addTab.click();
   for (const [query,key] of [['moving platforms','mover'],['withdrawing platforms','slotstep'],
       ['vanishing platforms','phasepad'],['withdrawing wall','withdrawWall'],['rising platform','arrivalPlatform'],
+      ['yellow switch','switchCrate'],['outline platform','switchPlatform'],['nitro switch','nitroSwitch'],
       ['temporary platform','temporaryPlatform'],['breakaway floor','burstFloor'],['triggered boulder','routedStone'],
       ['follow camera','cameraView'],['camera turn','cameraTurn'],['sticky floors','sticky'],['loops','loop'],['ropes','ropeswing'],['ladders','ropeladder']]) {
     await filter.fill(query);
@@ -294,6 +295,64 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   await change(lake.index,{waterUse:'deadly'});
   console.log('PASS sloping wall and breakable controls, return destination and deadly water');
 
+  const buttonBox = await add('switchCrate',490);
+  const bridge = await add('switchPlatform',500,{width:8,height:1.5,depth:4,yaw:30,surface:'sticky',pace:2});
+  assert.ok(bridge.fields.outline && bridge.fields.solidSides && bridge.fields.solidCollision);
+  assert.deepEqual(bridge.switchLinks.switches,[buttonBox.index]);
+  await api('view','3d');
+  await api('inspect',buttonBox.index,true);
+  assert.ok(await page.evaluate(()=>__game.editor.motionGuide?.geometry.attributes.position.count>0));
+  await button('Select 1 linked target').click();
+  assert.deepEqual((await api('context')).selection,[bridge.index,buttonBox.index]);
+  if (process.env.EDITOR_SCREENSHOT) {
+    await page.keyboard.press('f');
+    await page.waitForFunction(()=>!__game.editor.focusAnim);
+    await frame();
+    await page.screenshot({path:process.env.EDITOR_SCREENSHOT.replace(/\.png$/,'-switch.png')});
+  }
+  await api('view','player');
+  const green = await api('create',{type:'crate',kind:'nitrobang',x:510,y:0,z:-10},id);
+  assert.equal(green.preset,'nitroSwitch');
+  const models = await page.evaluate(async () => {
+    const switches = __game.getLevel().crates.filter(c=>c.bang||c.nitroBang);
+    await Promise.all(switches.map(c=>c.art.ready));
+    return switches.filter(c=>c.art.sculpted && c.art.shell.material.map?.isTexture &&
+      c.art.shell.geometry.attributes.uv?.count).map(c=>c.art.kind).sort();
+  });
+  assert.deepEqual(models,['bang','nitrobang'],'the production build must load both textured metal switches');
+  assert.ok(green.options.kind.includes('wood'));
+  assert.equal((await change(green.index,{kind:'wood'})).kind,'wood');
+  assert.ok((await change(green.index,{strapped:true})).fields.strapped);
+  await assert.rejects(change(green.index,{kind:'nitro'}));
+  await change(green.index,{strapped:false});
+  await change(green.index,{kind:'nitro'});
+  assert.equal((await change(green.index,{concealed:true,y:-.5})).fields.concealed,true);
+  const group = [buttonBox.index,bridge.index];
+  await assert.rejects(api('group',group,id+'-old'),/Course changed/);
+  await assert.rejects(api('group',[bridge.index,bridge.index],id));
+  const paired = await api('group',group,id);
+  assert.deepEqual(paired.groupIndices,group);
+  assert.ok(paired.selectedPieces.every(p=>p.group===paired.group && p.group!==undefined));
+  assert.deepEqual((await api('inspect',buttonBox.index)).switchLinks.targets,[bridge.index]);
+  await assert.rejects(api('ungroup',[bridge.index],id),/every member/);
+  await assert.rejects(api('group',[buttonBox.index,green.index],id),/every member/);
+  assert.deepEqual((await api('ungroup',group,id)).groupIndices,[]);
+  await api('undo');
+  assert.deepEqual((await api('inspect',buttonBox.index)).groupIndices,group);
+  await api('redo');
+  assert.deepEqual((await api('inspect',buttonBox.index)).groupIndices,[]);
+  await api('group',group,id);
+  const active = () => page.evaluate(()=>__game.getLevel().outlinedSurfaces[0].active);
+  assert.equal(await active(),false);
+  await page.evaluate(()=>{
+    const level=__game.getLevel();
+    level.triggerBang(level.crates.find(c=>c.bang));
+  });
+  assert.equal(await active(),true);
+  await change(1,{finishStyle:'doorway',width:8,yaw:45});
+  assert.equal(await active(),true,'an unrelated edit must preserve the bridge');
+  console.log('PASS editor switches, native bridge activation, protected grouping, history and crate variants');
+
   await api('inspect',0,true);
   await choose('floor type').selectOption('sticky');
   await frame();
@@ -338,6 +397,9 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.deepEqual(components[pipe.index].wallRise,[3,5]);
   assert.equal(components[swing.index].travelSign,-1);
   assert.equal(components[0].groundSpeedLimit,1.8);
+  assert.equal(components[1].w,8);
+  assert.equal(components[bridge.index].grp,components[buttonBox.index].grp);
+  assert.ok(components[bridge.index].outline && components[green.index].invisible);
   assert.notEqual(components[water.index].tide.id,components[tide.index].tide.id);
   assert.deepEqual(components[raft.index].drift,{pool:tide.tideId,stops:[[3,0],[1,-2]]});
   assert.equal(components[gem.index].gemColour,'green');
@@ -359,6 +421,13 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   await api('view','player');
   await page.reload({waitUntil:'domcontentloaded'});
   await ready();
+  assert.equal(await active(),false,'a fresh course rearms the switch');
+  const wired = await api('inspect',bridge.index);
+  assert.deepEqual(wired.groupIndices,group);
+  assert.deepEqual(wired.switchLinks.switches,[buttonBox.index]);
+  assert.equal(wired.fields.width,8);
+  assert.equal((await api('inspect',1)).fields.finishStyle,'doorway');
+  assert.equal((await api('inspect',green.index)).fields.concealed,true);
   const restored = await api('inspect',loop.index);
   assert.equal(restored.preset,'sideLoop');
   assert.deepEqual(await api('minefields'),traps);
