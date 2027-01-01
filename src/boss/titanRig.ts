@@ -917,7 +917,12 @@ export class TitanRig {
         _v.set(0,acting.shoulders*3.61+shrug*2.43,shrug*3.7)
           .multiplyScalar(this.size*this.amplitude.torso).addScaledVector(_u,.72).applyQuaternion(_q2.copy(clavicle.quaternion).invert());
         upper.position.add(_v);
-        lower.position.sub(_v.applyQuaternion(_q2.copy(upper.quaternion).invert()));
+        // On a successful flick the open hand has its own target.
+        // Let the elbow follow the shoulder as it rolls back. Pinning
+        // it here would carry the hidden wrist's twist into the cuff.
+        const free = side === 'l' && acting.gesture.flickFollow >= 0
+          ? acting.gesture.flickWeight*THREE.MathUtils.smoothstep(acting.gesture.flickTime,.57,.86) : 0;
+        lower.position.sub(_v.multiplyScalar(1-free).applyQuaternion(_q2.copy(upper.quaternion).invert()));
       }
     }
     this.object.updateMatrixWorld(true);

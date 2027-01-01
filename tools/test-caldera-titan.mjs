@@ -516,6 +516,7 @@ await withBlockworksRuntime(async r => {
   /** One fixed step, with everything the fight did in it written down and its standing rules checked. */
   const step = sample => {
     const before = boss.diagnostics;
+    const aim = boss.rig.body.lookWeight;
     const leaving = before.move === 'intro' && before.moveT > 3.4 ||
       before.move === 'brood' && before.beat === 2 && boss.move.x > 0;
     const exit = leaving && p.state !== 'dead' && measureExit();
@@ -543,6 +544,8 @@ await withBlockworksRuntime(async r => {
     }
     checkActing(before,d);
     checkClimb(d);
+    if (p.state !== 'dead' && (before.move === 'idle' || d.move === 'idle'))
+      assert.ok(Math.abs(boss.rig.body.lookWeight-aim) < .034, 'no neck snap between the lift and the wipe');
     if (d.move === 'flick') checkFlick(before,d);
     if (d.move === 'punch' && d.moveT > d.windup+.05 && d.moveT < d.windup+.47) {
       // His wrist stops against the pipe. The elbow should keep
@@ -895,6 +898,10 @@ await withBlockworksRuntime(async r => {
   p.respawn(l);
   p.cam = camera;
   let flight, onGlass = 0, flash = 0, lockedFov, revealFov = 0;
+  const release = ['head', 'lowerarm_l', 'hand_l'].map(id => ({
+    joint: boss.rig.bone(id), prior: arm.clone(), limit: id === 'lowerarm_l' ? .166 : .105,
+  }));
+  let turns = 0;
   const onDeath = p.onDeath;
   p.onDeath = () => {
     assert.equal(boss.diagnostics.move, 'flick');
@@ -918,6 +925,16 @@ await withBlockworksRuntime(async r => {
       }
       if (flight.elapsed < 3) assert.equal(camera.fov, lockedFov, 'no zoom while the skull is on the lens');
       else if (flight.elapsed < flight.watchSeconds) revealFov = camera.fov;
+      // The flick ends while the glass covers most of Luke. Track
+      // the elbow too. The wrist can hold still while the cuff flips.
+      if (flight.elapsed > .81 && flight.elapsed < 1.8) {
+        for (const { joint, prior, limit } of release) {
+          joint.getWorldQuaternion(arm);
+          if (turns) assert.ok(arm.angleTo(prior) < limit, `${joint.name} jolted behind the glass at ${flight.elapsed}s`);
+          prior.copy(arm);
+        }
+        ++turns;
+      }
       if (flight.elapsed > 1.87 && flight.elapsed < 3.81) {
         // Bone Man slides down the glass. Both brow arches need to
         // stay on screen through the wink and the first big laugh.
@@ -945,6 +962,7 @@ await withBlockworksRuntime(async r => {
     p.restoreRenderPose();
     if (flight && p.state !== 'dead') break;
   }
+  assert.ok(turns > 50, 'check the arm through the handover to laughter');
   assert.ok(revealFov > 27, 'return to the laugh after the slide');
   assert.ok(flash > 2, 'show the contact as the flick launches the rider');
   assert.ok(onGlass >= 28, 'skull visible throughout the hold');

@@ -373,6 +373,7 @@ export class TitanEncounter implements BossEncounter {
   private roundOver = false;
   private riderDead = false;
   private lostAt = -Infinity;
+  private lostLook = 1;
   private lostSide = 1;
   private lostToLens = false;
   private swept = false;
@@ -1047,7 +1048,9 @@ export class TitanEncounter implements BossEncounter {
     this.impactHold = this.squeezeTime = 0;
     this.volleyHits = 0;
     this.rig.glow.maw = 0; this.rig.glow.rage = this.finale ? .3 : 0;
-    this.faceControl = 0; this.faceLean = 0; this.jawWant = 0; this.lookOn = 0; this.pitchWant = 0;
+    this.faceControl = 0; this.faceLean = 0; this.jawWant = 0; this.pitchWant = 0;
+    // Carry the aim from the last frame of the lift into the pause.
+    if (settle) this.lookOn = 0;
     this.loiter = 0; this.lift = 0;
     this.floating = false; this.flying = false; this.feltLimit = PSEUDO_LIMIT; this.tumbleDue = 0;
     this.stageVel.x = this.stageVel.y = 0;
@@ -1187,6 +1190,7 @@ export class TitanEncounter implements BossEncounter {
   private riderDown(): void {
     if (!this.riderDead) {
       this.lostAt = this.time;
+      this.lostLook = this.rig.body.lookWeight;
       this.lostSide = this.riderPos.x < 0 ? -1 : 1;
       this.lostToLens = this.move.kind === 'flick';
       if (!this.defeated) this.acting.laugh(this.lostToLens);
@@ -1695,8 +1699,12 @@ export class TitanEncounter implements BossEncounter {
     if (this.lookOn > 0) body.lookWeight = this.lookOn;
     else {
       this.toWorld(this.riderPos.x, this.riderPos.y + 1.2, 0, this.lookWant);
-      body.lookWeight = this.riderDead ? .3 : this.defeated ? 1-.15*collapse : .85;
+      body.lookWeight = this.defeated ? 1-.15*collapse : .85;
     }
+    // Follow the launch with his chin, then give the laugh control
+    // of the neck. The attack can end halfway through this turn.
+    if (this.riderDead)
+      body.lookWeight = THREE.MathUtils.lerp(this.lostLook,.3,smoother((this.time-this.lostAt-.125)/.714));
     body.breath = 1-.7*collapse;
     // Each step a move asks again.
     this.faceControl = 0; this.lookOn = 0; this.jawWant = 0; this.pitchWant = 0; this.bodyForced = false;
@@ -1831,7 +1839,12 @@ export class TitanEncounter implements BossEncounter {
   }
 
   private stepIdle(m: Move): void {
-    if (!this.riderDead && m.t > m.windup) this.next();
+    if (this.riderDead) return;
+    // Relax in the middle of the hold, then pick the rider up again
+    // before the wipe. Both adjacent moves use the full neck turn.
+    this.lookOn = 1-.15*smoother(Math.min(m.t,m.windup-m.t)/.267);
+    this.toWorld(this.riderPos.x, this.riderPos.y + 1.2, 0, this.lookWant);
+    if (m.t > m.windup) this.next();
   }
 
   // Round 1 -----------------------------------------------------------------------------------

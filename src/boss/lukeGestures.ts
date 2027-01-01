@@ -533,9 +533,15 @@ export class LukeGestures {
   /** Sight along the finger. Hold the narrow eye until the thumb
    * releases, then watch the space the skater escapes into. */
   flick(p: LukePose, t: number, elapsed: number, aiming: boolean): void {
+    // After a hit he has time to enjoy it. Keep the palm open while
+    // his shoulder rolls back. Releasing onto the idle arm mid-roll
+    // can send the fingers round the long side of the wrist.
+    const glass = this.flickFollow >= 0;
+    const end = glass ? 1.732 : 1.271;
+    if (t >= end) return;
     const peel = p.recovery === 'flick' && p.slap < .8;
     const enter = aiming ? ease(elapsed,peel ? .091 : 0,peel ? .268 : .184) : 1;
-    this.flickWeight = enter*(1-ease(t,1.084,1.271));
+    this.flickWeight = enter*(1-ease(t,glass ? 1.242 : 1.084,end));
     this.flickTime = t;
     const effort = (1-p.face.y)*enter*ease(p.slap,.542,.942);
     const sizeUp = effort*pulse(t,-1.836,-1.223,-1.137,-.528);

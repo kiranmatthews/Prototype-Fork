@@ -26574,7 +26574,7 @@ The wipe carries slime from his nose to his knuckles. On a phone the
 camera rises above the lip, keeping the skater in view as he jumps in
 front of the cuff. Green shots flatten against a spin during the hit
 pause and stretch as they leave.
-The final catch closes his teeth on the shot before he spits it back.
+He closes his teeth on the last catch before spitting the shot back.
 His hands come off the pipe in sequence, reach for his face, then flail
 as he hits the water. The wave breaks into patches of foam and the
 dock torches bend in the gust.
@@ -26583,8 +26583,14 @@ On a flick, Bone Man reaches for the glass and blinks as his face
 flattens. One glove holds as the other slips. The fracture stays where
 his nose hit, including on an upright phone. Luke leans into the opening
 for a wink. Both brows stay in shot as he throws his head back to
-laugh. On the return from the introduction and the slime waves,
-the camera now matches the playing shot’s speed as well as its aim.
+laugh. When the introduction and slime waves end, the camera now
+matches the speed and aim of the usual gameplay shot.
+
+At 60 frames per second, Luke’s head snapped 18° in one frame as he
+turned from the flick into the laugh. Easing his neck into the turn
+and letting the elbow follow his shoulder removed the snap and a
+second twist at his cuff. I checked the release at quarter-frame
+intervals on seven hits across both decks and the bowl.
 
 The input replay through all three rounds matched the original 57
 events over 11,534 fixed steps. Checks also covered dodging the centre

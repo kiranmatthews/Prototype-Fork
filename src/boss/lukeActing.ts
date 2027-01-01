@@ -411,7 +411,7 @@ export class LukeActing {
       pose.gesture.gloat(pose, gloat, time-this.breathAt, this.call === 'cackle', t, open, chest, lag);
     }
     const flickTime = move.kind === 'flick' ? shown-move.windup : time-this.flickAt;
-    if (flickTime < 1.279) pose.gesture.flick(pose,flickTime,shown,move.kind === 'flick');
+    pose.gesture.flick(pose,flickTime,shown,move.kind === 'flick');
     if (time-this.liftAt < 1.06) pose.gesture.liftFist(time-this.liftAt,this.lifted);
     return pose;
   }
