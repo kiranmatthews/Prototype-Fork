@@ -323,6 +323,7 @@ export type ClamberSurfaces = Pick<ParkSurfaceIndex, "nearby" | "blocksBody">;
 export interface Crate {
   mesh: THREE.Mesh;
   art?: CrateArt;
+  straps?: THREE.Group;
   explosiveBundle?: ExplosiveBundle; // TNT/Nitro visual; the original cube owns contacts
   woodCrate?: WoodCrate; // shared Meshy art; the original cube still owns contact
   carton?: MilkCarton; // plain wood's visual replacement; the existing box owns all contact
@@ -13016,6 +13017,7 @@ export class Level {
   }
 
   private syncCrateArt(c: Crate): void {
+    if (c.straps) c.straps.visible = !c.pending;
     if (c.art) setCrateArtState(c.art, { pending: c.pending, used: c.bangUsed,
       hits: c.hitsRemaining, fuse: c.fuse, timeSecs: c.timeSecs, boost: c.boost, run: c.ttOrigMap !== undefined });
   }
@@ -20229,7 +20231,8 @@ export class Level {
     };
     if (opts?.strapped) {
       entry.strapped = entry.metal = true;
-      mesh.add(crateStraps(size));
+      entry.straps = crateStraps(size);
+      mesh.add(entry.straps);
       this.strappedCrates.push(entry);
     }
     mesh.visible = !concealed || EDITOR_BUILD;

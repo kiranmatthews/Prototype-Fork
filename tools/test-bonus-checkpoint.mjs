@@ -75,7 +75,7 @@ await withSkateRuntime(async ({ THREE, Level, Player, scene, server }) => {
       { t: 'checkpoint', p: [0, 0, -4] },
       { t: 'crate', p: [-2, 0, -8], kind: 'wood' },
       { t: 'crate', p: [2, 0, -8], kind: 'multihit' },
-      { t: 'crate', p: [-2, 0, -24], kind: 'wood', outline: true },
+      { t: 'crate', p: [-2, 0, -24], kind: 'wood', outline: true, strapped: true },
       { t: 'crate', p: [2, 0, -24], kind: 'bang' },
       { t: 'spinbridge', p: [0, 0, -28], s: [3, .36, 1.2] },
       { t: 'bonusplatform', p: [4, 0, -16], to: [0, .1, -20] },
@@ -91,8 +91,16 @@ await withSkateRuntime(async ({ THREE, Level, Player, scene, server }) => {
     const milk = parent.crates.find(crate => crate.multiHit), outline = parent.crates.find(crate => crate.wasOutline);
     const bang = parent.crates.find(crate => crate.bang);
     assert.ok(wood && milk && outline && bang);
+    const straps = outline.mesh.getObjectByName('crate-straps');
+    function checkOutline(pending) {
+      assert.equal(outline.pending, pending);
+      assert.equal(outline.ghostEdges.visible, pending);
+      assert.equal(straps.visible, !pending, 'iron straps should only appear on a solid crate');
+    }
+    checkOutline(true);
     parent.breakCrate(wood); player.cratesBroken = 2;
-    milk.hitsRemaining = 3; parent.setCratePending(outline, false); bang.bangUsed = true;
+    milk.hitsRemaining = 3; parent.triggerBang(bang);
+    checkOutline(false);
     parent.spinBridges[0].restore(true);
     player.lives = 4; player.fruit = 90; player.points = 150;
     const parentState = player.captureRunState(), returnPoint = parent.bonusReturnPoint();
@@ -134,13 +142,14 @@ await withSkateRuntime(async ({ THREE, Level, Player, scene, server }) => {
     assert.equal(campaign.listSlots()[0].levels.jungle.cleared, false, 'bonus clear finishes the parent level');
     for (let death = 0; death < 2; death++) {
       wood.alive = true; milk.hitsRemaining = 1; parent.setCratePending(outline, true); bang.bangUsed = false;
+      checkOutline(true);
       parent.spinBridges[0].restore(false); player.cratesBroken = 99; player.points = 900;
       player.bonusCrates = 1; player.lives = 5 - death; player.fruit = 20 + death;
       player.respawn(parent, false, true);
       assert.equal(parent.activeCheckpoint, banked);
       assert.deepEqual(player.pos.toArray(), returnPoint.toArray());
       assert.equal(wood.alive, false); assert.equal(milk.hitsRemaining, 3);
-      assert.equal(outline.pending, false); assert.equal(bang.bangUsed, true);
+      checkOutline(false); assert.equal(bang.bangUsed, true);
       assert.equal(parent.spinBridges[0].activated, true);
       assert.equal(player.cratesBroken, 2); assert.equal(player.bonusCrates, 1);
       assert.equal(player.points, 150);
@@ -148,6 +157,7 @@ await withSkateRuntime(async ({ THREE, Level, Player, scene, server }) => {
       assert.equal(parent.bonusRoundCompleted, true, 'death reopened an already paid bonus');
     }
     player.respawn(parent, true, true);
+    checkOutline(true);
     assert.equal(parent.activeCheckpoint, null); assert.equal(parent.bonusRoundCompleted, false);
     assert.equal(player.bonusCrates, 0); assert.deepEqual(player.pos.toArray(), parent.spawnPos.toArray());
     assert.equal(wood.alive, true); assert.equal(parent.spinBridges[0].activated, false);

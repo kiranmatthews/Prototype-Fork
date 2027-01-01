@@ -24575,6 +24575,14 @@ arrow together while braking. The MENU run took 70 seconds and cleared
 all 36 without a death, bail or console error. The saved replay repeated
 the clear after the collision adjustment.
 
+**Reinforced outlines.** About one minute from the report to a playable
+fix. The iron bands now follow the same switch as the wood. The five
+wharf crates and three loft crates start as plain outlines. The four
+starting crates keep their bands. The [checkpoint test](../tools/test-bonus-checkpoint.mjs)
+checks activation, two checkpoint restores and a fresh run. In Chromium
+at MAX, the reported 6,945-frame replay and a separate clear both reached
+36/36 without showing any bands on inactive crates.
+
 ## 2027-01-01 — Tribal Run (Grey Box) Bonus · The Resonance Vault
 
 About **11 minutes from prompt to the first playable 52-box clear**.
