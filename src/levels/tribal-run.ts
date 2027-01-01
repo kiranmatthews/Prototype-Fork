@@ -153,7 +153,7 @@ for(const s of [41,61,137,162,181,271,291,385,418,434,514,544,657,676,763,778,84
  if(TRIBAL_RUN_CROSSINGS.some(c=>c.kind==='rail'&&s>c.b&&s<c.b+20))continue;
  const r=TRIBAL_RUN_ROADS.find(r=>s>r.a+6&&s<r.b-6);if(!r)continue;
  const d=tangent(s),patrolYaw=Math.abs(d[0])>Math.abs(d[2])?90:0;
- C.push({t:'enemy',foe:'grunt',p:point(s,tribalHeight(s),tribalOffset(s)+(enemies%2?2.2:-2.2)),range:2,speed:2.2+(enemies%3)*.3,yaw:patrolYaw,
+ C.push({t:'enemy',foe:'grunt',p:point(s,tribalHeight(s),tribalOffset(s)+(enemies%2?2.2:-2.2)),range:s===1926?1.75:2,speed:2.2+(enemies%3)*.3,yaw:patrolYaw,
   terrainSupports:true,grp:group(s),nm:'Island walker '+(++enemies)});
 }
 export const TRIBAL_RUN_AMBUSHES=[[168,1],[388,-1],[674,1],[931,-1],[1400,1],[1620,-1],[1774,1],[2020,-1]];

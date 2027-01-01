@@ -9,7 +9,7 @@ const levelEntry={id:'roadblock-test',name:'Board blocker',data:{
     {t:'gate',p:[0,0,-100]},
   ]}};
 const vitePlugins=[{name:'no-hmr',config:()=>({server:{hmr:false,ws:false}})}];
-await withSkateRuntime(async ({THREE:T,level,player:p,step,server,CONST})=>{
+await withSkateRuntime(async ({THREE:T,scene,Level,level,player:p,step,server,CONST})=>{
   const {enemyFacing}=await server.ssrLoadModule('/src/enemies/direction.ts');
   const {enemyAttackHits}=await server.ssrLoadModule('/src/enemies/combat.ts');
   const [actor]=level.enemies,dt=CONST.fixedStep,q=level.playerPos;
@@ -202,6 +202,41 @@ await withSkateRuntime(async ({THREE:T,level,player:p,step,server,CONST})=>{
     p.collide(level);
     if(covered)level.walls.pop();
     assert.equal(actor.alive,covered,'spin respects cover');
+  }
+
+  // In a side view the guides can be narrower than the folded bar or
+  // trolley. The same invisible walls without containment remain solid.
+  for(const containment of [true,false]){
+    const side=new Level(scene,{id:'profile-test',name:'Side view',data:{
+      v:1,name:'Side view',spawn:[-42,.1,0],killY:-12,components:[
+        {t:'platform',p:[0,-.5,0],s:[96,1,6]},
+        {t:'zone',p:[0,0,0],s:[96,1,8],sideOn:true,dir:'E'},
+        ...[-1,1].map(sign=>({t:'wall',p:[0,0,.83*sign],s:[96,6,.6],invisible:true,containment})),
+        {t:'enemy',p:[-20,0,0],foe:'roadblock',yaw:270,range:0,speed:0},
+        {t:'rail',p:[20,.8,0],len:36,yaw:90},
+        {t:'enemy',p:[20,.8,0],foe:'railRider'},
+        {t:'gate',p:[44,0,0],yaw:90},
+      ]}});
+    try{
+      scene.updateMatrixWorld(true);
+      side.enemyTargetLive=side.enemyTargetBoard=true;
+      side.enemyBoardVelocity.set(12,0,0);
+      for(const e of side.enemies){
+        const grind=e.kind==='railRider';
+        side.enemyGrindRail=grind?side.rails.find(r=>r.closestDistance(e.homePosition)<.01):null;
+        let hit=false;
+        for(let i=0;i<80;i++){
+          side.playerPos.copy(e.homePosition);
+          side.playerPos.x+=12*dt*i-14;
+          if(grind)side.playerPos.y+=CONST.railRideHeight;
+          side.time+=dt;
+          side.updateEnemies(dt);
+          box.setFromCenterAndSize(centre.copy(side.playerPos).setY(side.playerPos.y+.46),size);
+          hit||=enemyAttackHits(e,box,0,undefined,side);
+        }
+        assert.equal(hit,containment,e.kind+' respects profile guides and real walls');
+      }
+    }finally{side.dispose();}
   }
   function atBar(){
     reset();

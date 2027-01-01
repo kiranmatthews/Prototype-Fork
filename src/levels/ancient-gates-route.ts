@@ -169,7 +169,8 @@ run.section('Two Rivers', 'ember');
   const forge = run.pipe('Forge', 8, 4, 10, [0, 6]);
   run.cache(forge.cross, forge.floor, 'Forge tribute', 'crown', true);
   const merge = run.flat('Confluence', 28);
-  sentry(run, merge + 10, run.y, 'roadblock', 'The ferryman');
+  // Both approaches ride east. Face west and hold the centre of the play plane.
+  run.add({ t: 'enemy', p: [merge + 10, run.y, 0], foe: 'roadblock', yaw: 270, range: 0, speed: 0, nm: 'The ferryman' });
   run.cache(merge + 19, run.y, 'Both rivers', 'arch');
 }
 run.pipe('Steam vent', 3, 8, 6, [4, 6]);

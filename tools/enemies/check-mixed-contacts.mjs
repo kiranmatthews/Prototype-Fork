@@ -29,6 +29,7 @@ await withSkateRuntime(async({THREE:T,level,player:p,step,server,CONST,TUNING})=
   const {SHOVER}=await server.ssrLoadModule('/src/enemies/shover.ts');
   const dt=CONST.fixedStep;
   const [spring,spiker,solo,grunt,push,fuse,wallPush,boxPush,shutters,intercept,duelist,guard]=level.enemies;
+  const springTop=solo.box.max.y, springEdge=solo.box.max.x, walkerTop=grunt.box.max.y, spikeTop=spiker.box.max.y;
   // A higher spring is reached only by the last 2 cm of the shoe after
   // the lower platform was already underfoot. Resolve the actual contact,
   // including when both are placed in the opposite order in the editor.
@@ -81,13 +82,53 @@ await withSkateRuntime(async({THREE:T,level,player:p,step,server,CONST,TUNING})=
     close(p.pos.y,actor.shell.box.max.y+.02,'landing on raised plate');
     close(p.pos.x,x,'no sideways ejection');
   }
+
+  // Approach the back of the guard so the live plates do not mask the
+  // body test. A diagonal graze misses even inside the old corner. A
+  // closer approach must still hurt or shove. Stomp reach stays square.
+  for(const e of [grunt,shutters,duelist,guard]){
+    for(const action of ['graze','touch','stomp']){
+      reset(0,0,6);
+      const body=e.mind.contactBox, pos=e.group.position;
+      const radius=body.max.x-pos.x+hurtAt(new T.Vector3()).max.x;
+      const inset=e===duelist?.12:.01;
+      const d=action==='touch'?radius-inset:radius+.12;
+      p.pos.copy(pos).addScaledVector(new T.Vector3(1,0,-1).normalize(),d);
+      assert.ok(body.intersectsBox(hurtAt(p.pos)),e.kind+' missed the broad phase');
+      p.prevPos.copy(p.pos);
+      const bumps=p.bumps;
+      if(action==='stomp'){
+        p.prevPos.y=e.box.max.y+.1;
+        p.pos.y=e.box.max.y-.18;
+        air((p.pos.y-p.prevPos.y)/dt);
+        p.spinTimer=.2;
+      }
+      p.collide(level);
+      const hit=action==='touch',label=e.kind+' '+action;
+      assert.equal(p.state==='dead',hit&&e!==guard,label);
+      assert.equal(p.bumps-bumps,hit&&e===guard?1:0,label);
+      assert.equal(e.alive,action!=='stomp',label);
+      if(action==='stomp')assert.ok(p.vVel===TUNING.crateBounce&&!p.airJumpUsed,label);
+    }
+  }
+  // The counter fighter's glove side retains its normal body reach.
+  // Only the thinner rear half is inset, including after a turn.
+  reset(0,0,6);
+  const centre=duelist.group.position;
+  const r=duelist.mind.contactBox.max.x-centre.x+hurtAt(new T.Vector3()).max.x;
+  for(const yaw of [0,.7,-Math.PI/2,Math.PI]){
+    duelist.group.rotation.y=yaw;
+    const axis=new T.Vector3(Math.sin(yaw),0,Math.cos(yaw));
+    const at=d=>enemyBodyHits(duelist,hurtAt(centre.clone().addScaledVector(axis,d)));
+    assert.ok(at(r-.01)&&at(.16-r)&&!at(.08-r),'thin back, full front at '+yaw);
+  }
   for(const reverse of [false,true]){
     if(reverse)level.enemies.reverse();
     for(const crown of [false,true]){
-      const x=crown?.7:.45, y=crown?1.18:.98;
+      const x=crown?.7:.45, y=crown?spikeTop+.02:springTop+.08;
       reset(x,y,0);
       tick();
-      close(spring.group.position.x,.04,'spring movement');
+      close(spring.group.position.x,spring.speed*dt,'spring movement');
       const end=p.pos.clone().setY(.55);
       assert.ok(crossesEnemyTop(spring,p.pos,end));
       assert.equal(crossesEnemyTop(spiker,p.pos,end),crown);
@@ -116,13 +157,13 @@ await withSkateRuntime(async({THREE:T,level,player:p,step,server,CONST,TUNING})=
 
   // 5 cm above a lid is already a landing. 5.7 cm enters the spin
   // padding first. 6.6 cm is still clear of both contacts.
-  for(const [actor,y,spin] of [
-    [solo,.949,true],[solo,.957,true],[solo,.966,true],[solo,.957,false],[grunt,1.157,true],
+  for(const [actor,clearance,spin] of [
+    [solo,.049,true],[solo,.057,true],[solo,.066,true],[solo,.057,false],[grunt,.057,true],
   ]){
-    const springHit=actor===solo,start=springHit?1.131:1.331;
+    const springHit=actor===solo,start=(springHit?springTop:walkerTop)+.231;
     reset(.112,start,actor.homePosition.z);
     tick();
-    const top=actor.box.max.y;
+    const top=actor.box.max.y,y=top+clearance;
     air((y-start)/dt+TUNING.fallGravity*dt);
     const attack=makeInput({spinHeld:spin,spinPressed:spin});
     step(attack);
@@ -142,9 +183,9 @@ await withSkateRuntime(async({THREE:T,level,player:p,step,server,CONST,TUNING})=
 
   // A lateral spin at the same padded height converts immediately.
   // Only another spin can send the stationary pad flying.
-  reset(1.55,1.131,-12);
+  reset(1.55,springTop+.231,-12);
   tick();
-  air((.957-1.131)/dt+TUNING.fallGravity*dt);
+  air((.057-.231)/dt+TUNING.fallGravity*dt);
   const spin=()=>makeInput({spinPressed:true,spinHeld:true});
   step(spin());
   assert.ok(solo.shell&&solo.shell.lastSpin===p.debrisSpinToken&&p.vVel<0);
@@ -153,8 +194,10 @@ await withSkateRuntime(async({THREE:T,level,player:p,step,server,CONST,TUNING})=
   step(spin());
   assert.equal(solo.state,'shell-flung');
 
-  // After 48 board ticks the feet are at .91 m, with one tick left
-  // to cross the plate and reach the ordinary .05 m floor tolerance.
+  // After 48 board ticks the sole is just outside the moving spring and
+  // already 15 cm below its top. It has 2 cm of the late catch left before
+  // reaching the ordinary .05 m floor tolerance in the same step.
+  const boardSpeed=TUNING.maxSpeed, approach=48;
   function boardDrop(x,y){
     reset(x,y,-12);
     air(0);
@@ -162,17 +205,18 @@ await withSkateRuntime(async({THREE:T,level,player:p,step,server,CONST,TUNING})=
     p.airPeakY=y;
     p.freeSkate=p.airFromSkate=true;
     p.axisF.set(-1,0,0);p.axisL.set(0,0,1);
-    p.speed=23;
+    p.speed=boardSpeed;
   }
   for(const offset of [0,1]){
-    boardDrop(21.425+offset,22.698656);
+    const clearance=.485+offset;
+    boardDrop(springEdge+clearance+dt*(boardSpeed*approach+solo.speed*(approach-1)),22.698656);
     const coast=makeInput();
-    for(let i=0;i<48;i++)step(coast);
+    for(let i=0;i<approach;i++)step(coast);
     close(p.pos.y,.91,'approach height');
-    close(p.pos.x-solo.mind.previousBox.max.x,.495+offset,'previous clearance');
+    close(p.pos.x-solo.mind.previousBox.max.x,clearance,'previous clearance');
     assert.equal(p.vVel,-CONST.maxFallSpeed);
     assert.ok(p.freeSkate&&p.state==='air'&&solo.alive);
-    const end=p.pos.clone().addScaledVector(new T.Vector3(-23,p.vVel,0),dt);
+    const end=p.pos.clone().addScaledVector(new T.Vector3(-boardSpeed,p.vVel,0),dt);
     assert.ok(end.y>0&&end.y<.05);
     assert.equal(crossesEnemyTop(solo,p.pos,end),!offset);
     step(coast);
@@ -235,6 +279,9 @@ await withSkateRuntime(async({THREE:T,level,player:p,step,server,CONST,TUNING})=
   // reuses the Crate instances, so a stale run exempts those very boxes.
   for(const shove of [false,true]){
     reset(-.576,1.4,-61);
+    // Bait the shove before mounting. A rider already moving across
+    // both boxes will have left the platform by the end of the wind-up.
+    if(shove)until(boxPush,'strike');
     air(-2);
     p.speed=5;p.freeSkate=p.airFromSkate=true;p.airGrav='board';
     const grind=makeInput({grindPressed:true,grindHeld:true});
@@ -243,7 +290,7 @@ await withSkateRuntime(async({THREE:T,level,player:p,step,server,CONST,TUNING})=
     assert.ok(p.state==='grind'&&rail&&p.grindCrate===boxes[1]);
     assert.ok(p.grindRun.size===2&&boxes.every(c=>p.grindRun.has(c)));
     if(shove){
-      until(boxPush,'strike',10);
+      tick(7);
       const bumps=p.bumps;
       step(grind);
       assert.ok(p.bumps===bumps+1&&p.state==='air'&&p.vVel===SHOVER.lift);

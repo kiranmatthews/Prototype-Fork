@@ -48,7 +48,7 @@ await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
   const {ENEMY_ROSTER:roles}=await server.ssrLoadModule('/src/enemies/catalog.ts');
   const [walker,phased,bot,carrier,live,fuse]=level.enemies;
   const editor=Object.assign(Object.create(Editor.prototype),{
-    data:structuredClone(data),targetId:level.id,getLevel:()=>level,
+    data:structuredClone(data),targetId:level.id,getLevel:()=>level,hooks:{},
     sel:[data.components.findIndex(c=>c.foe==='fuse'&&c.wake)],selVtxs:new Set(),resizeIdx:-1,
     controls:{target:new T.Vector3()},camera:new T.PerspectiveCamera(),onPointerCancel(){},
     numberGetters:new WeakMap(),viewBtns:{},injectStyle(){},commit(){return true;},
@@ -170,6 +170,12 @@ await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
     for(const kind of ['sentry','burst']){
       const gun=foe(kind,0);
       inspect(gun);
+      const reach=field('fire reach (m)');
+      assert.equal(Number(reach.value),kind==='sentry'?18:20);
+      for(const [value,stored] of [[12.5,12.5],[50,32],[1,8],[0,undefined]]){
+        reach.value=String(value);reach.dispatch('change');
+        assert.equal(gun.fireRange,stored);
+      }
       const aim=field('360° aim');
       assert.ok(aim&&!aim.checked);
       aim.checked=true;aim.dispatch('change');
@@ -179,6 +185,7 @@ await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
     }
     const patrol=foe('striker',0);
     inspect(patrol);
+    assert.ok(!field('fire reach (m)'));
     editor.propsEl.children.find(b=>b.textContent==='Patrol along X').dispatch('click');
     assert.equal(patrol.yaw,90);
     assert.equal(Number(field('chase radius (m)').value),roles.striker.range);

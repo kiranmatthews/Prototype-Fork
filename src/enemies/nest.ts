@@ -12,6 +12,7 @@ type World=Pick<Level,'playerPos'|'enemyTargetLive'|'zoneAt'|'cameraDirAt'|'proj
 const {clamp,lerp,damp}=T.MathUtils;
 const HATCH=.50, CHASE=2.65, ARC=.65, LOCK=.37, DIVE=.40, FOLD=.23, REST=1.4;
 const RANGE=18, LEASH=19.5, SPEED=8.5, ACCEL=38, ORBIT=2.38, PARK=.77, HOVER=2.02;
+export { RANGE as NEST_SIGHT };
 const HEIGHT=.44, RADIUS=.34, EPS=1e-6;
 const forward=new T.Vector3(), goal=new T.Vector3(), next=new T.Vector3(), delta=new T.Vector3();
 const impact=new T.Vector3(), hit=new T.Vector3(), ray=new T.Ray(), bounds=new T.Box3(), sweep=new T.Box3();

@@ -9,6 +9,7 @@ import type { EnemyAnimationFrame } from './types';
 
 type World=Pick<Level,'playerPos'|'nearbyFloorY'|'projectilePathBlocked'|'walls'|'crates'>;
 const {size:[w,h]}=ENEMY_ROSTER.runner;
+export const RUNNER_SIGHT=8.7;
 const NOTICE=.5, TURN=.35, REST=1.25, MAX_RUN=9, CELL=.25, SOLE=.34, EDGE=.6, EPS=1e-6;
 
 // A reset replaces EnemyMind and therefore drops the sampled strip too.
@@ -123,7 +124,7 @@ export function stepRunner(e:Enemy,world:World,dt:number){
     const dx=p.x-player.x,dz=p.z-player.z,range=Math.hypot(dx,dz);
     if(range>4)m.firstPass=true;
     const closing=dx*m.playerVelocity.x+dz*m.playerVelocity.z;
-    if(!m.cooldown&&e.speed>0&&e.x1>e.x0&&(closing>.45*range||m.firstPass&&range<=3)&&sees(e,world,8.7)){
+    if(!m.cooldown&&e.speed>0&&e.x1>e.x0&&(closing>.45*range||m.firstPass&&range<=3)&&sees(e,world,RUNNER_SIGHT)){
       // The glance gives away the choice. Crossing behind cannot flip it.
       e.dir=Math.sign(p[k]-player[k])||Math.sign(m.playerVelocity[k])||e.dir;
       const budget=Math.min(MAX_RUN,1.55*e.speed);

@@ -6,14 +6,14 @@ import { enemyElasticPulse, flex } from './elasticity';
 import { isMeleeLive, MELEE_WINDOW } from './highPunch';
 import { ease } from './motion';
 import { frame, metal, pad, tool, type Joints, type Joint, type Part, type Solve } from './proxy';
-import { reach } from './tactics';
+import { reach, SHOVE_HAND } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
-const {size:[w,h]}=ENEMY_ROSTER.shover;
-const width=.36*w, height=.34*h, depth=.19, spread=.345;
-const resting=.405,raised=.671,loaded=.504;
+const {size:[,h]}=ENEMY_ROSTER.shover;
+const {width,depth,spread,loaded}=SHOVE_HAND;
+const height=.34*h,resting=.405,raised=.671;
 const sides=['Right','Left'] as const;
-export const SHOVER={halfWidth:spread+width/2,reach:1.43,lift:4.2} as const;
+export const SHOVER={halfWidth:spread+width/2,reach:SHOVE_HAND.reach,lift:4.2} as const;
 
 /** The hand socket is the centre of the open palm. The wrist bears its
  * heel and the thumb and fingers fold independently of the forearm. */
@@ -51,7 +51,7 @@ export function createShover(group:Group,j:Joints,arm:number,solve:Solve){
     const release=ease((clock-MELEE_WINDOW.end)/(beat.active-MELEE_WINDOW.end+duration*.72));
     const open=brace?ease(t*beat.wind/(wind*beat.track)):strike||rest?1-release:0;
     const load=brace?ease((t/wind-.12)/.82):open;
-    const coil=load*(1-ease(clock/.13)),drive=load*ease(clock/.16);
+    const coil=load*(1-ease(clock/.13)),drive=load*ease(clock/SHOVE_HAND.drive);
     const peel=4*release*(1-release),curl=1-open;
     const rebound=rest?enemyElasticPulse(t,duration):0;
     const idle=Math.sin(f.time*3.6)*(1-open);

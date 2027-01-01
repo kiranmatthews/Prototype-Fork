@@ -9,9 +9,10 @@ import { enter } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
 type World=Pick<Level,'rails'|'enemyGrindRail'|'enemyTargetLive'|'enemyTargetBoard'|'enemyBoardVelocity'|
-  'playerPos'|'walls'|'crates'|'projectilePathBlocked'>;
+  'playerPos'|'walls'|'crates'|'projectilePathBlocked'|'isLaneGuide'>;
 const {clamp}=MathUtils;
 const LOCK=.5, RUN=.48, TRAVEL=3.4, WITHDRAW=.2, RETURN=.72, EPS=1e-6;
+export { TRAVEL as RAIL_TRAVEL };
 const TUBE=.09, ROLLER=.105, BUFFER=.16, SEAT=.34;
 const ends=['Front','Rear'] as const, sides=['Left','Right'] as const;
 const from=new Vector3(),to=new Vector3(),point=new Vector3(),sweep=new Box3();
@@ -42,7 +43,8 @@ function blocked(world:World,a:Vector3,b:Vector3){
   sweep.set(a,a).expandByPoint(b).expandByScalar(.85);
   sweep.min.y=Math.min(a.y,b.y)-.14;
   sweep.max.y=Math.max(a.y,b.y)+.96;
-  for(const wall of world.walls)if(wall.intersectsBox(sweep))return true;
+  // A side-view guide confines the rider to the line through the carriage.
+  for(const wall of world.walls)if(wall.intersectsBox(sweep)&&!world.isLaneGuide(wall))return true;
   for(const c of world.crates)if(c.alive&&!c.pending&&c.box.intersectsBox(sweep))return true;
   return world.projectilePathBlocked(from.copy(a).setY(a.y+.34),to.copy(b).setY(b.y+.34));
 }

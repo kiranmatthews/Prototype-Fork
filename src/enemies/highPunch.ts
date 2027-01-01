@@ -3,7 +3,7 @@ import type { Enemy, Level } from '../level';
 import { ENEMY_ROSTER } from './catalog';
 import { enemyElasticPulse, flex } from './elasticity';
 import { ease } from './motion';
-import { enter, faceYaw, sees, withinPost } from './tactics';
+import { enter, faceYaw, PlayerApproach, sees, withinPost } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
 export const MELEE_WINDOW = { start:.055, end:.26 } as const;
@@ -13,7 +13,7 @@ export function isMeleeLive(state:string,time:number):boolean {
 
 export const STRIKER={
   sight:10, notice:.2, memory:.7, wind:.6, strike:.35, rest:.84,
-  reach:1.75, halfWidth:.55, glove:.26, flank:3.2,
+  reach:1.75, commit:1.92, halfWidth:.55, glove:.26, flank:3.2,
 } as const;
 const {size:[w,h]}=ENEMY_ROSTER.striker;
 const EPS=1e-6,CELL=.28;
@@ -21,7 +21,14 @@ const wind=(time?:number)=>Math.max(STRIKER.wind,time??0);
 const rest=(time?:number)=>Math.max(.58,time??STRIKER.rest);
 const distance=(p:Vector3,q:Vector3)=>Math.hypot(p.x-q.x,p.z-q.z);
 const leash=(e:Enemy)=>(e.x1-e.x0)/2;
-type World=Pick<Level,'enemyTime'|'playerPos'|'enemyTargetLive'|'enemies'|'walls'|'crates'|'projectilePathBlocked'|'nearbyFloorY'>;
+// At board cruise the player covers another 2.7 m during notice and
+// wind-up. Keep the extra look-ahead capped so a charged pass can escape.
+function sight(e:Enemy,player:Vector3){
+  const p=e.group.position,v=e.mind.playerVelocity;
+  const closing=((p.x-player.x)*v.x+(p.z-player.z)*v.z)/Math.max(EPS,distance(p,player));
+  return STRIKER.sight+Math.max(0,closing-9)*.95;
+}
+type World=Pick<Level,'enemyTime'|'playerPos'|'enemyTargetLive'|'enemyTargetBoard'|'enemyTargetGrounded'|'enemyBoardVelocity'|'enemies'|'walls'|'crates'|'projectilePathBlocked'|'nearbyFloorY'>;
 
 /** Checkpoint resets replace the mind, including its place in the pack
  * and the trail of supported steps from its last patrol. */
@@ -40,6 +47,7 @@ class Patrol {
     this.trail.push(p.clone());
   }
 }
+const approach=new PlayerApproach();
 const patrols=new WeakMap<Enemy['mind'],Patrol>();
 const hull=new Box3(),goal=new Vector3(),dir=new Vector3(),trial=new Vector3(),centre=new Vector3();
 function obstacle(world:World,p:Vector3,next:Vector3){
@@ -106,6 +114,7 @@ function plan(e:Enemy,world:World,r:Patrol){
 function travel(e:Enemy,world:World,r:Patrol,dt:number,pace:number){
   const p=e.group.position,m=e.mind;
   if(!e.speed||distance(p,goal)<EPS){
+    r.stuck=0;
     m.velocity.setScalar(0);
     r.next.copy(p);
     return;
@@ -123,6 +132,15 @@ function travel(e:Enemy,world:World,r:Patrol,dt:number,pace:number){
   e.baseY=p.y;
 }
 
+// Use the board's actual travel. The smoothed movement estimate tops
+// out at cruise and would predict a punch after a fast pass.
+function intercept(e:Enemy,world:World){
+  const p=e.group.position,player=world.playerPos;
+  const velocity=approach.read(e,world);
+  trial.copy(player).addScaledVector(velocity,approach.leadTime(wind(e.windup)+.11));
+  return (trial.x-p.x)*(player.x-p.x)+(trial.z-p.z)*(player.z-p.z)>0;
+}
+
 /** A committed punch owns the opening through the first part of recovery.
  * Then the closest pursuer advances. Credit time holding a flank to rotate
  * the lead, and yield it as soon as cover or a ledge stalls the chase. */
@@ -134,7 +152,13 @@ function leader(world:World){
     if(a.state!=='chase'&&a.state!=='flank'&&a.state!=='notice'||a.mind.lost)continue;
     const r=patrols.get(a.mind)!;
     const d=distance(a.group.position,world.playerPos);
-    if(r.stuck>.3||!a.speed&&d>1.92)continue;
+    if(r.stuck>.3)continue;
+    // A sentry on a short post can see the player but may have no way
+    // to land a punch. Let it hold a flank instead of starving the pack.
+    // Still give it a turn if the approach enters its reach.
+    const home=a.speed?a.homePosition!:a.group.position;
+    const limit=(a.speed?leash(a):0)+STRIKER.commit;
+    if(distance(home,world.playerPos)>limit&&(!intercept(a,world)||distance(home,trial)>limit))continue;
     // Use the common simulation clock. Counting wait ticks per actor can
     // make two equally distant flankers both defer to the other forever.
     const cost=d+r.queuedAt*1.4-(a.state==='chase'?1:0);
@@ -165,10 +189,10 @@ function update(e:Enemy,world:World,r:Patrol,dt:number){
   const p=e.group.position,m=e.mind,player=world.playerPos,home=e.homePosition!;
   e.stateT+=dt;
   if(e.state==='patrol'){
-    const v=m.playerVelocity;
-    const closing=((p.x-player.x)*v.x+(p.z-player.z)*v.z)/Math.max(EPS,distance(p,player));
-    const lead=Math.max(0,closing-9)*.65;
-    if(!m.cooldown&&distance(home,player)<=leash(e)+1.9&&sees(e,world,STRIKER.sight+lead)){
+    // A small island limits the boots, not the eyes. Authored wake and
+    // opaque cover still take precedence over radial detection.
+    const view=sight(e,player);
+    if(!m.cooldown&&distance(home,player)<=Math.max(view,leash(e)+STRIKER.commit)&&sees(e,world,view)){
       r.next.copy(p);
       r.trail.length=r.stuck=0;
       r.queuedAt=world.enemyTime;
@@ -213,7 +237,10 @@ function update(e:Enemy,world:World,r:Patrol,dt:number){
     enter(e,'flank');
     r.queuedAt=world.enemyTime;
   }
-  const visible=distance(home,player)<=leash(e)+1.95&&sees(e,world,STRIKER.sight+2);
+  // Do not extend attention another full sight radius past the end of
+  // the patrol. Walking away from its territory should end a pursuit.
+  const view=sight(e,player);
+  const visible=distance(home,player)<=Math.max(view+1,leash(e)+2)&&sees(e,world,Math.max(STRIKER.sight+2,view));
   if(visible){m.target.copy(player);m.lost=0;}
   else m.lost+=dt;
   if(!world.enemyTargetLive||m.lost>=STRIKER.memory-EPS||r.stuck>1||r.trail.length>160){
@@ -240,14 +267,12 @@ function update(e:Enemy,world:World,r:Patrol,dt:number){
   // An oncoming runner can cover six metres during the warning. Predict
   // only a line entering fist range, never steer once the glove goes up.
   goal.copy(m.target);
-  let ready=d<=1.92;
-  if(!ready&&visible){
-    trial.copy(player).addScaledVector(m.playerVelocity,Math.min(.85,wind(e.windup)+.11));
-    if(distance(p,trial)<=1.96&&(trial.x-p.x)*(player.x-p.x)+(trial.z-p.z)*(player.z-p.z)>0){
-      goal.copy(trial);ready=true;
-    }
+  let ready=false;
+  if(visible&&intercept(e,world)){
+    goal.copy(trial);
+    ready=distance(p,trial)<=STRIKER.commit;
   }
-  const aim=ready&&d>.01?Math.atan2(goal.x-p.x,goal.z-p.z):yaw;
+  const aim=distance(p,goal)>.01?Math.atan2(goal.x-p.x,goal.z-p.z):yaw;
   faceYaw(e,aim,dt,11);
   if(ready&&visible&&d>.75&&Math.abs(p.y-player.y)<1&&Math.cos(aim-e.group.rotation.y)>1-EPS){
     m.origin.copy(p);
@@ -259,6 +284,9 @@ function update(e:Enemy,world:World,r:Patrol,dt:number){
   }
   if(d<1.1)goal.set(-Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(1.45).add(m.target);
   else if(ready)goal.copy(p);
+  // Hold at the boundary facing the approach. A hold is a valid stance,
+  // distinct from a chase obstructed by a crate or missing floor.
+  withinPost(e,goal);
   travel(e,world,r,dt,1);
 }
 

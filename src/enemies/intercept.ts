@@ -10,6 +10,7 @@ import type { EnemyAnimationFrame } from './types';
 
 type World=Pick<Level,'playerPos'|'nearbyFloorY'|'projectilePathBlocked'|'walls'|'crates'>;
 const {size:[w,h]}=ENEMY_ROSTER.intercept;
+export const CUT_SIGHT=12.2;
 const STEP=.2, LOAD=.3, CUT=.4, PLANT=.65, REST=.85, EPS=1e-6;
 const EDGE=w/2, SHOE=.34, CROSS=.31, SAMPLE=.24;
 // The bent elbows need a little more clearance than the live crossbar.
@@ -79,7 +80,7 @@ function plan(e:Enemy,world:World,destination:number,state:'mirror'|'load'|'retu
 function readLane(e:Enemy,world:World,depth:number){
   const {side:k,forward,sign}=enemyFacing(e);
   const m=e.mind,player=world.playerPos,home=e.homePosition!;
-  const visible=depth>1.15&&depth<=12.2&&player[k]>e.x0-1.3&&player[k]<e.x1+1.3&&sees(e,world,15);
+  const visible=depth>1.15&&depth<=CUT_SIGHT&&player[k]>e.x0-1.3&&player[k]<e.x1+1.3&&sees(e,world,15);
   if(!visible){
     if(e.state==='mirror')plan(e,world,home[k],'return');
     else m.cooldown=.1;

@@ -87,7 +87,7 @@ const fruitRow = (x0: number, x1: number, y: number, n: number): void => {
 const checkpoint = (x: number, top: number, nm: string): void =>
   add({ t: 'checkpoint', p: [r(x), r(top), 0], grp: GR.floor, nm });
 const foe = (kind: NonNullable<CustomComponent['foe']>, x: number, top: number, range: number, speed: number, nm: string): void =>
-  add({ t: 'enemy', foe: kind, yaw:kind==='sentry'?270:undefined, p: [r(x), r(top), 0], range, speed, grp: GR.enemies, nm });
+  add({ t: 'enemy', foe: kind, yaw:kind==='sentry'?270:undefined, fireRange:kind==='sentry'?32:undefined, p: [r(x), r(top), 0], range, speed, grp: GR.enemies, nm });
 /** Two boxes and a cap, standing in the lane of a floor that is walked: spin through. */
 const pyramid = (x: number, top: number, cap: Kind, nm: string): void => {
   crate(x, top, 'wood', nm);
@@ -551,7 +551,7 @@ const tiki = (x: number, top: number, phase: number, amp: number, nm: string): v
 
 { // ---- THE TURRET: it fires down the line at what it can see; steel hides you, and so does a hole in the floor
   const { a, t, mark } = begin('turret', 'The turret', STONE);
-  // An orb flies 0.7 m over the floor at 10.5 m/s, one every 2.7 s, and the turret sees 32 m. On one line
+  // An orb aims 0.7 m over the floor at 10.5 m/s, one every 2.7 s, and the turret sees 32 m. On one line
   // anything that stands between you and it hides you all the way back, so cover along the way is a HOLE:
   // 1.6 m down you are out of its sight (its muzzle is a metre up: against the wall nearest it, always),
   // and the orb in flight passes over your head. The holes are 7 m apart (out of one as an orb passes over
@@ -565,8 +565,7 @@ const tiki = (x: number, top: number, phase: number, amp: number, nm: string): v
   floor(S - 6, S - 3, t - HOLE, 'A second hole, at its feet');
   floor(S - 3, a + 50, t, 'Turret: its end of the corridor');
   foe('sentry', S, t, 0, 1, 'Ember Sentry: an orb every 2.7 s at what it can see');
-  // (it sees behind itself as well as before: a wall at its back, taller than its muzzle, keeps the next
-  // station's checkpoint out of its sight. A tap jump clears it.)
+  // A tap jump clears the wall that separates this firing line from the next station.
   block(S + 2.2, S + 2.8, t, t + 1.5, 'The wall at the turret\'s back', { color: STONE_DARK });
   mark('cover', S - 25); mark('hole1', S - 16); mark('hole1End', S - 13); mark('hole2', S - 6); mark('hole2End', S - 3); mark('sentry', S); mark('backWall', S + 2.2);
   end(a + 50, t);

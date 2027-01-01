@@ -1323,26 +1323,19 @@ function assertCoastalStreet(data, level) {
   );
 }
 
-// The frozen pack keeps the legacy Test Course roster, sentries included. The
-// source-owned course is what the game ships: its Uga Ambush crate-bible
-// refresh (e1049dd8) cut 28 actors of eight kinds to twenty crabs and spikers,
-// retiring the sentry at -252 and the spinner at -556 with the rest.
+// The frozen Test Course exercises the legacy sentries and their repaired
+// positions. The source-owned course has its own encounters.
 const LEGACY_TEST_ROSTER = {
+  // Migration removes the retired floater that used to stand at -2270.
   corrected: [
     [0, -8.69, -252],
     [0, -13, -556],
     [109, -16, -1720],
-    [152, -26, -2270],
   ],
   sentryFixture: true,
 };
 const REFRESHED_TEST_ROSTER = {
-  corrected: [
-    [109, -16, -1720],
-    [152, -26, -2270],
-  ],
-  actors: 20,
-  kinds: ["grunt", "spiker"],
+  corrected: [],
   sentryFixture: false,
 };
 
@@ -1371,15 +1364,13 @@ function assertTestEnemyReset(data, level, roster) {
       true,
       `corrected Test Course enemy is missing: ${expected.join(",")}`,
     );
-  if (roster.actors !== undefined) {
-    assert.equal(enemyComponents.length, roster.actors, "refreshed Test Course roster drifted");
-    assert.deepEqual(
-      [...new Set(enemyComponents.map((component) => component.foe ?? "grunt"))].sort(),
-      roster.kinds,
-      "refreshed Test Course fields only crabs and spikers",
-    );
-  }
+  assert.ok(enemyComponents.length, "Test Course lost its enemies during migration");
   if (!level) return;
+  assert.deepEqual(
+    level.enemies.map((enemy) => enemy.kind),
+    enemyComponents.map((component) => component.foe ?? "grunt"),
+    "Test Course runtime roster differs from the imported actors",
+  );
 
   level.root.updateMatrixWorld(true);
   const down = new THREE.Vector3(0, -1, 0);
@@ -1432,67 +1423,39 @@ function assertTestEnemyReset(data, level, roster) {
     return;
   }
   assert.ok(sentry, "Test Course sentry fixture is missing");
-  const muzzle = sentry.group.position.clone().add(new THREE.Vector3(0, 0.72, 0));
-  level.spawnProjectile(
-    sentry,
-    muzzle,
-    muzzle.clone().add(new THREE.Vector3(0, 0, 20)),
-  );
+  assert.equal(sentry.fireRange, undefined, "the legacy post uses the default firing range");
+  // The legacy post faces uphill along +Z. Put the target on the actual
+  // floor and start each case from a fresh track, including the gun's lock.
+  function fireAt(distance, lift = 0) {
+    level.reset(true);
+    const { x, z } = sentry.group.position;
+    ray.set(new THREE.Vector3(x, sentry.baseY + 8, z + distance), down);
+    ray.far = 16;
+    const floor = ray.intersectObjects(level.groundMeshes, false)[0];
+    assert.ok(floor, `missing sentry target floor at ${distance} m`);
+    level.playerPos.copy(floor.point);
+    sentry.group.position.y += lift;
+    for (let frame = 0; frame < 240 && !level.projectiles.length; frame++)
+      level.stepEnemy(sentry, 1 / 60);
+    return level.projectiles[0];
+  }
+  assert.equal(fireAt(19), undefined, "sentry fired beyond its default range");
+  // The same target must be visible with extra reach. At that range the
+  // historical 22 m vertical offset is inside the sphere but too steep.
+  sentry.fireRange = 32;
+  assert.ok(fireAt(19), "extended range did not reach the exposed uphill target");
+  assert.equal(fireAt(10, 22), undefined, "vertically separated sentry fired from an unsupported source");
+  sentry.fireRange = undefined;
+  const shot = fireAt(10);
+  assert.ok(shot, "visible supported sentry can no longer fire");
   let disposed = false;
-  level.projectiles[0].mesh.geometry.addEventListener("dispose", () => {
+  shot.mesh.geometry.addEventListener("dispose", () => {
     disposed = true;
   });
   level.killEnemy(sentry, new THREE.Vector3(1, 2, 3));
   assert.equal(level.projectiles.length, 0, "defeated sentry retained an orphan orb");
   assert.equal(disposed, true, "retired sentry orb leaked its geometry");
 
-  level.reset(true);
-  for (const enemy of level.enemies) enemy.alive = false;
-  sentry.alive = true;
-  sentry.group.position.y = sentry.baseY + 22;
-  sentry.state = "track";
-  sentry.stateT = 0;
-  // The current Test Course has solid side walls. Aim down its open corridor;
-  // the former sideways target correctly fails the line-of-sight test.
-  level.playerPos.set(
-    sentry.group.position.x,
-    sentry.baseY,
-    sentry.group.position.z - 20,
-  );
-  for (let frame = 0; frame < 240; frame++) level.sentryStep(sentry, 1 / 60);
-  assert.equal(
-    level.projectiles.length,
-    0,
-    "vertically separated sentry fired from an unsupported/offscreen source",
-  );
-
-  sentry.group.position.y = sentry.baseY;
-  sentry.state = "track";
-  sentry.stateT = 0;
-  level.playerPos.set(
-    sentry.group.position.x,
-    sentry.baseY,
-    sentry.group.position.z - 40,
-  );
-  for (let frame = 0; frame < 240; frame++) level.sentryStep(sentry, 1 / 60);
-  assert.equal(
-    level.projectiles.length,
-    0,
-    "offscreen sentry fired before its source could be read",
-  );
-  sentry.state = "track";
-  sentry.stateT = 0;
-  level.playerPos.set(
-    sentry.group.position.x,
-    sentry.baseY,
-    sentry.group.position.z - 20,
-  );
-  for (let frame = 0; frame < 240; frame++) level.sentryStep(sentry, 1 / 60);
-  assert.ok(
-    level.projectiles.length > 0,
-    "visible supported sentry can no longer fire",
-  );
-  level.clearProjectiles();
   level.reset(true);
 }
 

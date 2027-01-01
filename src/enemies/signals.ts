@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Enemy, Level } from '../level';
+import type { Enemy, Level, Projectile } from '../level';
 import { STRIKER } from './highPunch';
 import { SHOVER } from './shover';
 import { DROPPER } from './dropper';
@@ -16,7 +16,32 @@ const FOAM = new THREE.Color(0xb8fffa);
 const RUBY = new THREE.Color(0xff1749), WHITE = new THREE.Color(0xfffdf6);
 const TAU = Math.PI * 2;
 
-/** One world-space draw, only for the duration of a tell or ground strike.
+// A pair of paper darts flanking the bearing. The open space between them
+// keeps the actual orb, solid disc or hollow ring readable. The raised outer
+// edges still read in a nearly level side view.
+function bearingGeometry() {
+  const positions:number[]=[], colours:number[]=[];
+  for(const side of [-1,1]){
+    const point=(x:number,y:number,z:number,colour:THREE.Color,alpha:number)=>{
+      positions.push(x*side,y,z);
+      colours.push(colour.r,colour.g,colour.b,alpha);
+    };
+    for(const face of [-1,1]){
+      point(.59,0,.26,INK,.96);point(1.21,.16*face,-.23,INK,.86);point(.80,0,-.13,INK,.96);
+      point(.65,0,.19,LIGHT,1);point(1.12,.12*face,-.16,GOLD,1);point(.82,0,-.085,HOT,1);
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colours,4));
+  return geometry;
+}
+
+type Bearing={mesh:THREE.Mesh;shot?:Projectile};
+const sightFrom=new THREE.Vector3(), sightTo=new THREE.Vector3();
+const AIM_HEIGHT=.7, WARNING_LEAD=.86;
+
+/** One world-space draw per stripe, impact area or incoming shot.
  * A tightening broken circle locks into a solid rim. The wave fills the
  * ground inside its growing edge. Both work without text or a HUD. */
 export class EnemySignal {
@@ -29,6 +54,8 @@ export class EnemySignal {
   private extent = 0;
   private footprint?: PulseFootprint;
   private readonly guide=new THREE.Vector3();
+  private bearings?:Bearing[];
+  private sight?:Bearing;
 
   constructor(root: THREE.Object3D) {
     this.mesh.name = 'Enemy ground signal';
@@ -62,8 +89,7 @@ export class EnemySignal {
     }
   }
 
-  /** Trace the committed path only as far as the first obstruction. Marks
-   * are in the actor's ground plane, independent of its animated pose. */
+  /** A stripe connects the two endpoints, including their difference in height. */
   private tracks(to:THREE.Vector3, width:number, active:boolean):void {
     const p=this.mesh.position, dx=to.x-p.x, dz=to.z-p.z;
     const length=Math.hypot(dx,dz);
@@ -131,9 +157,100 @@ export class EnemySignal {
     for(let z=travel;z<end;z+=5)shell(z,Math.min(z+.10,end),r,r*1.15,LIGHT,.82);
   }
 
-  hide(): void { this.mesh.visible = false; }
+  // A post can charge a second round before the first has left the level.
+  // Reuse geometry and slots up to the peak number of simultaneous shots.
+  private bearing(shot?:Projectile):Bearing {
+    const slots=this.bearings??=[];
+    let free: Bearing|undefined;
+    for(const slot of slots){
+      if(shot&&slot.shot===shot)return slot;
+      if(!slot.shot&&slot!==this.sight)free=slot;
+    }
+    if(!free){
+      const mesh=new THREE.Mesh(slots[0]?.mesh.geometry??bearingGeometry(),this.mesh.material);
+      mesh.name='Incoming shot';
+      mesh.userData.enemySignal=true;
+      mesh.raycast=this.mesh.raycast;
+      this.mesh.parent!.add(mesh);
+      free={mesh};
+      slots.push(free);
+    }
+    free.shot=shot;
+    return free;
+  }
+
+  /** Project the rider onto the sight line. Even while closing at a run
+   * the cue cannot veer off the locked line or jump at the handoff. */
+  private mark(at:THREE.Vector3,v:THREE.Vector3,player:THREE.Vector3,limit:number,level?:Level,shot?:Projectile):void {
+    const speed=Math.hypot(v.x,v.z);
+    if(speed<1e-6)return;
+    const ahead=((player.x-at.x)*v.x+(player.z-at.z)*v.z)/speed;
+    if(shot&&ahead<-.75){this.endFlight(shot);return;}
+    const lead=THREE.MathUtils.clamp((ahead-WARNING_LEAD)/speed,0,limit);
+    // The darts sit short of the rider to clear their silhouette.
+    // Test the rest of the projected path to the rider too. A wall
+    // immediately in front of them can stop a shot after it passes a dart.
+    if(shot&&limit>0&&ahead>0&&level?.projectilePathBlocked(at,
+        sightTo.copy(at).addScaledVector(v,Math.min(ahead/speed,limit)))){
+      this.endFlight(shot);
+      return;
+    }
+    const slot=this.bearing(shot);
+    if(!shot)this.sight=slot;
+    slot.mesh.position.copy(at).addScaledVector(v,lead);
+    slot.mesh.rotation.y=Math.atan2(v.x,v.z);
+    slot.mesh.scale.setScalar(.92);
+    slot.mesh.visible=true;
+  }
+
+  /** The stripe ends on the deck. The darts show the actual shot height,
+   * including when it crosses a step or aims at a jumping player. */
+  private aim(m:Enemy['mind'], sentry:boolean, level?:Level):void {
+    const p=this.mesh.position;
+    const {target,locked}=m;
+    const origin=sentry?m.origin:sightFrom.copy(p).setY(p.y+AIM_HEIGHT);
+    if(level&&(!level.enemyTargetLive||level.projectilePathBlocked(origin,target)))return;
+    const floor=target.y-AIM_HEIGHT;
+    const y=level&&Math.abs(floor-p.y)>.015 ? level.nearbyFloorY(target.x,target.z,floor)??p.y : p.y;
+    this.tracks(this.guide.copy(target).setY(y),locked?.30:.43,locked);
+    this.mark(origin,this.guide.subVectors(target,origin),level?.playerPos??target,1);
+    if(!locked)this.sight?.mesh.scale.setScalar(1);
+  }
+
+  /** After release only the two separated darts remain. Slide them along
+   * the actual velocity, never sideways towards a dodging player. A homing
+   * shot can only promise the direction it is travelling this instant. */
+  flight(pr:Projectile,level:Level):void {
+    if(pr.lob||pr.mode==='return'||!pr.owner.alive||!level.enemyTargetLive){
+      this.endFlight(pr);
+      return;
+    }
+    this.mark(pr.mesh.position,pr.vel,level.playerPos,pr.mode==='seeker'?0:pr.life,level,pr);
+  }
+
+  endFlight(pr:Projectile):void {
+    if(this.bearings)for(const slot of this.bearings)if(slot.shot===pr){
+      slot.mesh.visible=false;
+      slot.shot=undefined;
+    }
+  }
+
+  hide(): void {
+    this.mesh.visible = false;
+    this.sight=undefined;
+    if(this.bearings)for(const slot of this.bearings){
+      slot.mesh.visible=false;
+      slot.shot=undefined;
+    }
+  }
   get visible(): boolean { return this.mesh.visible; }
-  dispose(): void { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+  dispose(): void {
+    if(this.bearings){
+      for(const slot of this.bearings)slot.mesh.removeFromParent();
+      this.bearings[0].mesh.geometry.dispose();
+    }
+    this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose();
+  }
 
   private show(at: THREE.Vector3, y: number, lift=.036): void {
     this.mesh.visible = this.count > 0;
@@ -153,6 +270,7 @@ export class EnemySignal {
   update(e: Pick<Enemy,'kind'|'state'|'stateT'|'mind'|'baseY'|'group'|'alive'|'asleep'|'attackBox'>, level?: Level): void {
     const p = this.mesh.position.copy(e.group.position).setY(e.baseY);
     if (!e.alive || e.asleep) { this.hide(); return; }
+    if(this.sight){this.sight.mesh.visible=false;this.sight=undefined;}
     this.count = this.extent = 0;
     const { kind, state, stateT: t, mind: m } = e;
     if(kind==='railRider'&&m.locked&&!m.spent){
@@ -168,14 +286,8 @@ export class EnemySignal {
       this.laser(m,t,state==='fire');
       this.show(m.origin,m.origin.y,0);
       return;
-    } else if (kind==='sentry'&&state==='charge'){
-      this.guide.copy(m.target).setY(p.y);
-      this.tracks(this.guide,m.locked?.30:.43,m.locked);
-    } else if ((kind==='disc'||kind==='seeker') && state==='charge') {
-      // The line is a bearing preview, so it stays on the deck even
-      // when the lock was taken during the player's jump.
-      this.guide.copy(m.target).setY(p.y);
-      this.tracks(this.guide,m.locked?.3:.42,false);
+    } else if ((kind==='sentry'||kind==='disc'||kind==='seeker') && state==='charge') {
+      this.aim(m,kind==='sentry',level);
     } else if(kind==='airlane'&&m.locked){
       p.y=m.origin.y;
       this.band(0,.57,INK,.30,0,false,0,.3);

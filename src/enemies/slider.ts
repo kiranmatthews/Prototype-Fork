@@ -22,14 +22,6 @@ export function fitSliderBox(e:Enemy){
   e.mind.contactBox.max.y=e.box.max.y;
 }
 
-export function touchesSlider(e:Enemy,hurt:Box3){
-  const box=e.mind.contactBox;
-  if(!hurt.intersectsBox(box))return false;
-  const p=e.group.position,dx=(hurt.min.x+hurt.max.x)/2-p.x,dz=(hurt.min.z+hurt.max.z)/2-p.z;
-  const r=(box.max.x-box.min.x+hurt.max.x-hurt.min.x)/2;
-  return dx*dx+dz*dz<=r*r;
-}
-
 /** Round in both lane directions, including a reversal. Sweep the actual
  * step in the moving stance's frame so a tangent between ticks can count.
  * Keep the full padded target available to invincibility and thrown foes. */

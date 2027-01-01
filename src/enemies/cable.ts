@@ -10,6 +10,7 @@ import type { EnemyAnimationFrame } from './types';
 
 type World=Pick<Level,'playerPos'|'enemyTargetLive'|'walls'|'crates'|'groundMeshes'>;
 const HEIGHT=1.30, RADIUS=.10, REACH=5.6, SOCKET=ENEMY_ROSTER.cable.size[0]/2, LENGTH=REACH-SOCKET;
+export { REACH as CABLE_REACH };
 const WIND=.90, LIVE=1.35, RETRACT=.25, REST=1.10, EPS=1e-6;
 const ray=new T.Raycaster(), bounds=new T.Box3(), hits:T.Intersection[]=[];
 

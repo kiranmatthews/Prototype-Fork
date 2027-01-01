@@ -12,6 +12,7 @@ import type { EnemyAnimationFrame } from './types';
 type World=Pick<Level,'playerPos'|'enemyTargetLive'|'projectilePathBlocked'>;
 const {clamp}=T.MathUtils;
 const HEIGHT=.7, RANGE=14, MIN=6, TRACK=.45, WIND=.65, KICK=.3, OPEN=1.25, SECOND=.65;
+export { RANGE as SEEKER_SIGHT, MIN as SEEKER_NEAR };
 const SPEED=5.5, TURN=Math.PI/2, COMMIT=4, EPS=1e-6;
 const origin=new T.Vector3(), aim=new T.Vector3(), delta=new T.Vector3(), axis=new T.Vector3();
 

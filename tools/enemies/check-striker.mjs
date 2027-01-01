@@ -165,6 +165,40 @@ await withSkateRuntime(async({THREE:T,level,player:p,CONST,step,server})=>{
     assert.equal(p.state==='dead',action==='stand',JSON.stringify({action,yaw}));
   }
   e.windup=undefined;
+  // Short patrol lanes on Treehouse Trail and Jungle must still see
+  // an oncoming run. Test a range of idle phases on both axes. A dodge
+  // 15 ticks after lock stays a dodge, and a charged board can outrun it.
+  const saved={x0:e.x0,x1:e.x1,speed:e.speed,axis:e.axis};
+  const reachCases=[];
+  for(const [r,speed] of [[.9,1.15],[1.1,1.45],[2.2,1.45]]){
+    Object.assign(e,{x0:-r,x1:r,speed});
+    for(const yaw of [0,-Math.PI/2])for(const pace of [4,9,12,23]){
+      e.axis=yaw?'z':'x';
+      for(const side of [-1,0,1]){
+        reset(18,yaw);
+        level.enemyTargetBoard=pace>=12;
+        level.enemyBoardVelocity.copy(dir).multiplyScalar(-pace);
+        tick(14+(1+side)*27);
+        let lock=-1,hit=-1,noted=0;
+        for(let n=0;n*pace*dt<22;n++){
+          const shift=lock<0?0:side*Math.min(3,Math.max(0,n-lock-15)*dt*8);
+          place(18-n*pace*dt,shift);tick();
+          if(e.state==='notice'&&!e.stateT)noted=p.pos.distanceTo(group.position);
+          if(e.state==='brace'&&lock<0)lock=n;
+          const box=shape.setFromCenterAndSize(at.copy(p.pos).setY(.468),size.set(.8,.816,.8));
+          if(enemyAttackHits(e,box,pace>=12?2:2.25,origin,level)){hit=n;break;}
+        }
+        const sample={r,speed,yaw,pace,side,noted,lock,hit};
+        assert.ok(noted>=9.65,JSON.stringify(sample));
+        assert.equal(hit>=0,!side&&pace<=12,JSON.stringify(sample));
+        if(hit>=0)assert.ok(hit-lock>=40,JSON.stringify(sample));
+        reachCases.push(sample);
+      }
+    }
+  }
+  Object.assign(e,saved);
+  level.enemyTargetBoard=false;level.enemyBoardVelocity.setScalar(0);
+  console.log('PASS',reachCases.length,'small-post approaches, both axes, countersteps and fast passes');
   reset(12);
   const run=makeInput({moveY:1});
   for(let i=0;i<135&&p.state!=='dead';i++)step(run);
@@ -181,6 +215,27 @@ await withSkateRuntime(async({THREE:T,level,player:p,CONST,step,server})=>{
     assert.ok(!e.alive&&p.state!=='dead',action);
     if(action==='stomp')assert.ok(p.vVel>0&&!p.airJumpUsed);
   }
+
+  // The closest patrol is confined to a 90 cm radius. It can see
+  // this player but can't land a hit. A mobile teammate must take over,
+  // whichever member was authored first.
+  const [post,mobile,spare]=team;
+  const limits={x0:post.x0,x1:post.x1,speed:post.speed};
+  Object.assign(post,{x0:-.9,x1:.9,speed:1.15});
+  for(const reverse of [false,true]){
+    if(reverse)level.enemies.reverse();
+    reset(-174);place(-174,-1);level.killEnemy(spare);
+    let struck=false;
+    for(let n=0;n<190;n++){
+      tick();
+      assert.ok(!post.mind.locked);
+      shape.setFromCenterAndSize(at.copy(p.pos).setY(.46),size.set(.8,.8,.8));
+      if(enemyAttackHits(mobile,shape,2,origin,level)){struck=true;break;}
+    }
+    assert.ok(struck,'a patrol stuck on its post cannot monopolize the attack');
+    if(reverse)level.enemies.reverse();
+  }
+  Object.assign(post,limits);
 
   // A real trio at the Enemy Lab spacing. Every turn has a single live
   // glove, space either side to evade, and an opening before the next cue.

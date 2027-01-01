@@ -10,6 +10,7 @@ import type { EnemyAnimationFrame } from './types';
 type World=Pick<Level,'walls'|'crates'|'groundMeshes'>;
 type Cover=Pick<Level,'projectilePathBlocked'>&Partial<Pick<Level,'nearbyFloorY'>>;
 const HEIGHT=.48, FOLDED=.62, OUTLET=1.05, REACH=5.8, RADIUS=.21;
+export { REACH as JET_REACH };
 const ARC=39*Math.PI/180, WIND=.7, LIVE=1, STOP=.1, RETRACT=.32, CYCLE=3.2, EPS=1e-6;
 // One extra link covers the handoff between the two partial end links.
 const links=Array.from({length:13},(_,i)=>'Jet'+i);

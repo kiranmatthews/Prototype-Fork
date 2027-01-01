@@ -29,6 +29,7 @@ import {BLOCKWORKS_ASSET_KINDS, type BlockworksAssetKind} from './blockworksAsse
 import * as THREE from "three";
 import {ENEMY_KINDS} from './enemies/types';
 import {ENEMY_NAMES,ENEMY_ROSTER} from './enemies/catalog';
+import {fireReach, GUN} from './enemies/ranges';
 import {enemyQuarter, enemyFacingLabel, isDirectionalEnemy} from './enemies/direction';
 import { EditorEnvironment } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
@@ -10734,7 +10735,7 @@ export class Editor {
         delete c.windup;
         delete c.recovery;
         if (c.foe !== "carrier") delete c.carry;
-        if (c.foe !== "sentry" && c.foe !== "burst") delete c.omni;
+        if (c.foe !== "sentry" && c.foe !== "burst") { delete c.omni; delete c.fireRange; }
         if (!next.timed) delete c.cycle;
         this.commit();
         this.renderProps();
@@ -10765,6 +10766,12 @@ export class Editor {
         );
       }
       if (c.foe === "sentry" || c.foe === "burst") {
+        num("fire reach (m)", () => fireReach(c.foe!, c.fireRange), v => {
+          if (v <= 0) delete c.fireRange;
+          else c.fireRange = fireReach(c.foe!, v);
+        }, .5);
+        hint.textContent += ' Fires from ' + GUN.inner + ' m out. Set reach between ' +
+          GUN.min + ' and ' + GUN.max + ' m. Zero restores ' + fireReach(c.foe) + ' m. Wake starts the clock.';
         boolRow("360° aim", () => !!c.omni, v => {
           if (v) c.omni = true;
           else delete c.omni;

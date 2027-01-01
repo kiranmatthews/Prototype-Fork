@@ -336,7 +336,7 @@ import {
 import { createStormHead, type StormHead, type StormHeadDesign } from './character/stormHead';
 import { FieldSnapshot } from './fieldSnapshot';
 import {
-  aboveEnemyLid, crossesEnemyTop, firstEnemyLanding, deflectSpin, enemyAttackHits, enemyBodyHits, enemyHurtBox, enemyProjectileHits,
+  aboveEnemyLid, crossesEnemyTop, firstEnemyLanding, deflectSpin, enemyAttackHits, enemyBodyHits, enemyHurtBox, enemyProjectileHits, enemyTorsoHeight,
 } from './enemies/combat';
 import { guardHits, guardShove, GUARD_LIFT } from './enemies/guard';
 import { canReachEnemy } from './enemies/tactics';
@@ -3721,15 +3721,20 @@ export class Player {
   private proportionUnsubscribe: (() => void) | null = null;
   private detachedDisposed = false;
 
-  constructor(scene: THREE.Scene, private readonly rivalColor:string|null=null,
+  /** A character preview owns just the detached sculpt and its animation rig. */
+  constructor(scene: THREE.Scene | 'character-preview', private readonly rivalColor:string|null=null,
     private stormFaceDesign: StormHeadDesign = 'original') {
     // (first, while every field still holds what it was declared with)
     this.takeStartFields = new FieldSnapshot(this, TAKE_START_FIELDS);
     this.group = new THREE.Group();
-    this.bodyGroup = this.buildVisual();
-    CHARACTER_HEAD_STYLE_PLAYERS.add(this);
-    this.restoreCharacterTailVisibilityPreference();
-    this.restoreCharacterHeadStylePreference();
+    const preview = scene === 'character-preview';
+    this.bodyGroup = this.buildVisual(preview);
+    if (preview) this.localHeadStyleOverride = DEFAULT_CHARACTER_HEAD_STYLE;
+    else {
+      CHARACTER_HEAD_STYLE_PLAYERS.add(this);
+      this.restoreCharacterTailVisibilityPreference();
+      this.restoreCharacterHeadStylePreference();
+    }
     // YXZ so the yaw (facing travel) is the OUTERMOST rotation: the flip and
     // pose pitch on rotation.x then happen in the FACING frame, so a front
     // flip always tumbles along the direction you're actually moving — not
@@ -3740,13 +3745,16 @@ export class Player {
     // persistent stature controls scale the forgiving gameplay hitbox too.
     this.bodyGroup.scale.set(1.18, 1.36, 1.18);
     this.group.add(this.bodyGroup);
-    this.group.rotation.y = Math.PI; // model nose points down the course (-Z)
-    scene.add(this.group);
+    if (!preview) {
+      this.group.rotation.y = Math.PI; // model nose points down the course (-Z)
+      scene.add(this.group);
+    }
     this.rebuildHumanoidSkeleton();
     this.recordTakeStartPose(this.bodyGroup);
     this.playerAnimationBridge = new PlayerAnimationBridge(this.group, this.bodyGroup);
     this.characterProportionLayer = new CharacterProportionLayer(this.bodyGroup);
-    this.proportionUnsubscribe = characterProportionSettings.subscribe(() => {
+    if (preview) this.syncCharacterAppearance();
+    else this.proportionUnsubscribe = characterProportionSettings.subscribe(() => {
       if (this.detachedDisposed) return;
       this.wallPlantBody?.restore();
       this.breakApart?.reset();
@@ -3758,6 +3766,7 @@ export class Player {
     if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
       this.riggedCartoonHandLoading = this.installRiggedCartoonHands();
     }
+    if (preview) return;
     this.installSpinEffects(); // current-character static smear + orbital rings
 
     // The two bars share a height fade and follow the plane under the feet.
@@ -22898,8 +22907,8 @@ export class Player {
         puffs.burst('spark', PUFF_C.x, PUFF_C.y, PUFF_C.z, {count: 8, strength: 1});
       }
       const bodyHit = enemyBodyHits(e,body) || (deadlyTop && e.touchHurt);
-      const torsoHeight = this.crawling || this.sliding || this.isBailing ? 0 :
-        (this.freeSkate ? 2 : 2.25) * this.hitboxHalf.y / CONST.playerHalf.y;
+      const torsoHeight = enemyTorsoHeight(this.freeSkate, this.crawling || this.sliding || this.isBailing,
+        this.hitboxHalf.y / CONST.playerHalf.y);
       if (validStomp || meleeHit || bodyHit || enemyAttackHits(e, hurt, torsoHeight, undefined, level)) {
         const rescueStomp =
           validStomp &&
@@ -39462,10 +39471,7 @@ export class Player {
     });
   }
 
-  private buildVisual(): THREE.Group {
-    const g = new THREE.Group();
-    g.name = 'player-visual';
-
+  private installSkateboard(g: THREE.Group): void {
     // Production Unity Surf Cruiser, presentation only. Its exact 3,148-vertex
     // seven-material deck, orange-sun art, imported truck and procedural
     // wheels replace the old box/cylinder cosmetic without touching movement.
@@ -39484,6 +39490,12 @@ export class Player {
     skateboardSettings.subscribe((value) => {
       rebuildSkateboardPresentation(boardG, value);
     });
+  }
+
+  private buildVisual(preview: boolean): THREE.Group {
+    const g = new THREE.Group();
+    g.name = 'player-visual';
+    if (!preview) this.installSkateboard(g);
 
     // Keep the board at the physics point while the rig moves relative to it.
     const rig = createBonemanRig(this.rivalColor);
@@ -39569,6 +39581,12 @@ export class Player {
       tail: tail.root.name,
       ...gloveJointNames,
     } as const;
+    const boardSockets: Record<string, string> = preview ? {} : {
+      boardLeft: 'socket-board-left',
+      boardRight: 'socket-board-right',
+      boardNose: 'socket-board-nose',
+      boardTail: 'socket-board-tail',
+    };
     const socketNames = {
       look: 'socket-look',
       headVisualCenter: 'socket-head-visual-center',
@@ -39580,10 +39598,7 @@ export class Player {
       footRight: 'socket-foot-right',
       heelRight: 'socket-heel-right',
       toeRight: 'socket-toe-right',
-      boardLeft: 'socket-board-left',
-      boardRight: 'socket-board-right',
-      boardNose: 'socket-board-nose',
-      boardTail: 'socket-board-tail',
+      ...boardSockets,
       ...gloveSocketNames,
     } as const;
     const declaredNodeNames = [...Object.values(jointNames), ...Object.values(socketNames)];

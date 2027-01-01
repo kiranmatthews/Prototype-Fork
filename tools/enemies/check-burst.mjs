@@ -77,7 +77,7 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
     if(post.signal.visible)checkLine(post);
     if(post.mind.locked){
       assert.ok(post.mind.target.equals(mark)&&post.mind.velocity.equals(ray));
-      near(post.mind.pathPhase,32,'reach');
+      near(post.mind.pathPhase,20,'reach');
     }
     assert.equal(probe(post,9),live,'continuous damage on tick '+n);
     if(live){
@@ -101,6 +101,17 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
   }
   near(j.Barrel.scale.z,1);near(j.LeftBrace.scale.x,1);
   tick(134);assert.equal(post.state,'fire','default repeat');
+
+  for(const reach of [20,12,32]){
+    post.fireRange=reach===20?undefined:reach;
+    reset(0,0,reach+.01);tick(170);
+    assert.equal(post.state,'track','beyond the post');
+    level.playerPos.z=reach-.1;tick(57);
+    assert.equal(post.state,'fire');
+    near(post.mind.pathPhase,reach);
+    checkLine(post);
+  }
+  post.fireRange=undefined;
 
   // The standard post cannot swivel into its blind half. The side post
   // still pitches down from its plinth and the all-around post can face
