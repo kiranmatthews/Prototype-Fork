@@ -107,6 +107,8 @@
     "check:editor-platforms": "node tools/test-editor-platforms.mjs",
     "check:editor-platforms-browser": "node tools/test-editor-platforms-browser.mjs",
     "check:editor-platform-api-browser": "node tools/test-editor-platform-api-browser.mjs",
+    "check:editor-traversal": "node tools/test-editor-traversal.mjs",
+    "check:editor-traversal-browser": "node tools/test-editor-traversal-browser.mjs",
     "check:editor-playtest": "node tools/test-editor-playtest.mjs",
     "check:editor-playtest-browser": "node tools/test-editor-playtest-browser.mjs",
     "check:interpolation": "node tools/validate-render-interpolation.mjs",

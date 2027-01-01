@@ -85,6 +85,22 @@ export class Grindosaurus {
     this.step(0,0,this.home,false);
   }
 
+  /** An unrelated level edit rebuilt the rail while the player was grinding. */
+  inheritPlaytestState(old: Grindosaurus, time: number, player: THREE.Vector3): void {
+    if (!old.alive) { this.defeat(); return; }
+    this.moveTo(old.offset);
+    this.direction = old.direction;
+    this.state = old.state;
+    this.stateT = old.stateT;
+    this.pressed = old.pressed;
+    this.loaded = old.loaded;
+    this.impactT = old.impactT;
+    this.weight = old.weight;
+    this.pitch = old.pitch;
+    this.alert = old.alert;
+    this.step(0, time, player, false);
+  }
+
   private moveTo(offset:number): void {
     this.offset=offset;
     // Position the end sockets from the authored line every time. An

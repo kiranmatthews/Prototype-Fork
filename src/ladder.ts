@@ -289,7 +289,7 @@ export class LadderGrip {
   mount = 1;
   intent = 0;
 
-  private constructor(readonly ladder: Ladder, public height: number, from: THREE.Vector3, readonly lastStep: number) {
+  private constructor(public ladder: Ladder, public height: number, from: THREE.Vector3, readonly lastStep: number) {
     this.start = from.clone();
   }
 

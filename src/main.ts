@@ -166,6 +166,7 @@ import { GrindSparks } from "./grindSparks";
 import { sfx } from "./audio";
 import { Recorder, Replayer, ReplayFile, camYawOf, isReplayFile } from "./replay";
 import type { Editor } from "./editor";
+import { elementAliases, elementPresets } from "./editorElements";
 import { deckVariants, platformFlags, platformPresets, sequenceLabels, type DeckVariant, type PlatformSequence } from "./editorPlatforms";
 import type { EditorTarget, EditorValues, EditorView, Placement, PointerSample } from "./editorPlaytest";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -3656,9 +3657,12 @@ const editorApi = {
       version: 2,
       guidance: "Skydive, use the editor API first. Run const editor = window.__game.editorApi and const state = await editor.context(). Keep the current camera unless asked to switch.",
       targets: "Check state.course and state.level. Use state.pointer.index for a mouse hit, state.index for the selection, state.here for support or state.ahead. Confirm an ambiguous target with await editor.inspect(index, true).",
-      placement: "Use type crate or " + Object.keys(platformPresets).join(", ") +
+      placement: "Use type crate or " + [...Object.keys(platformPresets), ...Object.keys(elementPresets)].join(", ") +
         ". phasepad vanishes, slotstep withdraws. Use at 'pointer', 'rider' or 'near' (default). Optional x, y, z and snap. Preview pins the spot while the rider moves.",
-      fields: "Use state.fields or state.aliases. Numbers accept absolute or relative values. Switches take true or false. Choose axis from state.options.axis. liveFields update in place. For crates use kind alone with wood, tnt, nitro, life, multihit, bouncy, metalbounce, metal or empty.",
+      fields: "Use state.fields or state.aliases. Numbers accept absolute or relative values. Switches take true or false. Choose selectors from state.options, including axis, loopKind, surface, dir and vkind. liveFields update in place. For crates use kind alone with wood, tnt, nitro, life, multihit, bouncy, metalbounce, metal or empty.",
+      elementAliases: { ...elementAliases },
+      elements: Object.fromEntries(Object.entries(elementPresets).map(([type, preset]) =>
+        [type, { label: preset.label, group: preset.group, floorOffset: preset.offset, hint: preset.hint }])),
       platforms: {
         switches: [...platformFlags], conversionTypes: [...deckVariants], sequences: { ...sequenceLabels },
         guide: "Inspect an index or ordered list first. options.convertTo and options.sequence list valid actions. The first piece sets the clock. Use convertTo or sequence alone in edit, or call convert or sequence. Read selectedPieces[].timing to verify each turn.",
@@ -3669,6 +3673,8 @@ const editorApi = {
         "edit({y: '+=0.25'}, index, level)", "edit({kind: 'tnt'}, [index, ...], level)",
         "edit({axis: 'y', orbit: true, radiusX: 5, radiusZ: 3}, index, level)",
         "edit({pickupLift: true, pickupFloorY: 0}, index, level)", "edit({walkableTop: true}, index, level)",
+        "edit({surface: 'sticky', pace: 1.4}, index, level)", "edit({loopKind: 'side', loopRadius: 5, loopWidth: 2, loopExitOffset: 3.2}, index, level)",
+        "edit({length: 6, swingAmp: .7, ferryRange: 5, axis: 'x'}, index, level)", "edit({sideOn: true, fatalOnFoot: true}, halfpipe, level)",
         "convert('mover', target, level)", "sequence('takeTurns', [first, second], level)",
         "preview({type: 'crate', at: 'pointer'}, level)", "create(spec, level) or create(undefined, level) to place the preview",
         "cancelPreview()", "undo()", "redo()", "save()", "view('player' | '3d' | 'x' | 'y' | 'z')", "close()",

@@ -27,7 +27,7 @@ that same editor directly on the rider. The pencil starts in the work view.
 - **Edit** the numbered selection using its fields. In 3D and axis views
   drag pieces and handles as usual. In Player camera, clicking selects
   without moving the shot. Shift-click in a work view to select several
-  independent crates and change **Crate kind** together. Type a value and press
+  independent crates and change **Crate kind** together. Press **F** to frame a selected object in a work view. Type a value and press
   Enter, or drag a field vertically and release. **Undo** and **Redo** work
   during play. With focus outside a field, Ctrl/Cmd+Z undoes and
   Ctrl/Cmd+Shift+Z redoes. **M** hides the panel and keeps the draft and history.
@@ -48,7 +48,8 @@ the player asks to switch. Read `window.__game.editorApi.help()` for the
 installed version, targets, placement and verification. The
 [platform controls](#platform-controls-for-skydive) extend version 2.
 Check `editor.help().platforms` for support on the current build. Check
-the build stamp and the active course before editing.
+the build stamp and the active course before editing. For traversal pieces,
+check [`editor.help().elements`](#climbing-surfaces-and-skate-lines).
 For operations outside the API, use the labeled controls in
 `#level-editor-inspector[data-playtest]`. Numeric inputs have
 `data-property` attributes matching their API keys.
@@ -137,7 +138,7 @@ console.log(result.saved, result.storageHealthy)
   the surface in world space. A miss gives `point: null` and `index: -1`.
   A pointer placement with no hit rejects. It never falls back to the rider.
 - The response includes the level ID (`level`), `course` name, `view`,
-  `selection` IDs, primary `index`, `name`, `type`, `kind`, authored `position`,
+  `selection` IDs, primary `index`, `name`, `type`, `kind`, `preset`, authored `position`,
   live `bounds`, `fields`, `aliases`, `options`, `canUndo` and `canRedo`. For a
   group, `selectedPieces` gives each member's type, coordinates, draw status
   and `timing` for movers, vanishing pads and retracting steps.
@@ -213,10 +214,77 @@ console.log(saved.saved, saved.storageHealthy)
   vanishing pads and retracting steps in either mode. Both reset custom lit
   shares and slide durations.
 
+### Climbing, surfaces and skate lines
+
+Use **Find a piece** in ADD or choose a group under **Add object**. Pick a
+surface to place a preview. Its hint tells you where the native origin sits.
+You can also enter that origin directly. Click the named shortcut at the top
+of the inspector to jump to a piece's settings. Work views show cyan guides.
+
+| Activity | Placement keys | How to line it up |
+| --- | --- | --- |
+| Climb | `ladder`, `ropeladder`, `rigging` | Click the lower floor. XYZ is the top centre. The arrow points toward the approach. Put the landing immediately behind the top rung. Drag the bottom rung to change length. Set the net's width for sideways traversal. |
+| Swing | `ropeswing`, `ferryRope`, `pendulum` | XYZ is the pivot. Yaw rotates the swing plane. The dashed arcs show reach at the anchor stops. Leave enough clearance under the chain for the lethal ball. |
+| Cross a gap | `rope`, `suspensionBridge` | A grind rope starts at post height and sags under load. Its break timer applies during grinds. A suspended deck aligns its top with the clicked bank. Both span local Z at yaw 0. |
+| Set traction | `sticky`, `slowFloor`, `ice` | XYZ is the block centre. On an existing solid platform or ordinary solid mesh, choose **Floor type**. Sticky goo adds the sticking gait and trails. Slow ground only limits pace. Ice exposes grip and downhill slide. |
+| Duck or swim | `crawlRoof`, `water`, `tidalPool` | Click a floor to leave a 1.7 m crawling gap. Water starts at the waterline and extends down by its swimming depth. Leave space underneath it and provide banks to exit. |
+| Build a track | `terrain`, `woodpath` | XYZ is the start of the path. Double-click to move its nodes. Adjust berms, supports, scaffolding or side rails in the inspector. |
+| Loop | `loop`, `sideLoop`, `wallLoop` | XYZ is the entry at floor height. Follow the direction arrows. Double-click to drag radius, width or exit offset. The offset runs across an upright loop and vertically on a banked wall loop. |
+| Skate vert | `quarterpipe`, `halfpipe`, `sidePipe`, `liftPipe`, `bowlCorner`, `bowl` | XYZ is floor height, at mid-travel for a lifting pipe. Click the low stop for that preset. Use the drawn spine for a curved run or bowl. |
+| Grind | `rail`, `movingRail`, `floatingRail`, `turningRail`, `trickrail`, `trickgate` | Place the rail centre at grind height. Use yaw to point a straight rail and the travel axis for motion. A floating log travels downstream and sinks as it cycles. |
+| Guide the route | `zone`, `sideZone`, `camnode`, `returnportal` | A zone covers its footprint. Choose E or W for a side-on line. Camera nodes link in course order. A return portal has a separate destination. |
+| Contain the route | `coastwall`, `metalBlock` | The continuous safety wall starts at its first point and stays invisible during play. Double-click to shape it. A steel block stands on its base and uses the native crate dimensions. |
+| Set a challenge | `grindosaurus`, `enemy`, `bolt`, `thorn` | The Grindosaurus has a rideable spine and a lethal body. The lightning marker sits at impact. Thorns are visual. Place a smaller pit inside to make a lethal core. |
+| Hide a secret | `colouredgem`, `bonusplatform` | Click the floor. The game remembers gem discoveries by course and colour. A course has one bonus entrance. Position the return point on safe ground. |
+| Add hazards and rewards | `pit`, `crusher`, `stone`, `firetiki`, `torch`, `tumblezone`, `wumpa`, `crystal`, `comboorb`, `clock`, `gate`, `checkpoint` | Read each placement hint for its pivot. Leave a hole above a death pit. Placing another finish gate or clock moves the existing one. A checkpoint can respawn the rider on a board. |
+
+For a side loop, put a **Side-scrolling zone** over the approach, both feet
+and the run-out. For example, place the zone at Z = 0 and the loop at Z = −1.6
+with yaw −90° and exit offset 3.2 m. Its entry and exit then straddle the line.
+Yaw 90° enters west. Keep the offset magnitude larger than the width. The
+editor separates overlapping lanes when you change the profile or dimensions.
+Leave a clear board run-up and a landing at the exit. A speed pad can provide
+the approach speed. The normal gravity and contact rules still apply.
+
+**Skydive** can read `editor.help().elements` for labels, groups, hints and
+`floorOffset`. `editor.help().elementAliases` lists alternate placement names.
+The `type` field reports the file component, such as `mesh` for loops and
+`platform` for sticky floors. `preset` describes the selected variant when
+recognized. Re-inspect after changing an option to see the available fields.
+The API accepts switches and dependent numbers in one edit, in either order.
+
+```js
+const editor = window.__game.editorApi
+const { level } = await editor.context()
+await editor.preview({type: "ferryRope", at: "pointer"}, level)
+// After checking the preview, place that exact piece.
+const swing = await editor.create(undefined, level)
+await editor.edit({length: 7, swingAmp: .65, speed: 0,
+  axis: "z", ferryRange: 5, ferrySpeed: .5, ferryPhase: 1}, swing.index, level)
+await new Promise(requestAnimationFrame)
+const result = await editor.inspect(swing.index)
+```
+
+| Target | Controls for `edit` |
+| --- | --- |
+| Ladder or net | `length`, `yaw`, net `width`. Flexible variants add `swingAmp`, `speed`, `phase`. A net with amplitude 0 stays still. |
+| Swing | `length`, `yaw`, `swingAmp`, `speed`, `phase`, `axis`, `reverseTravel`, `ferryRange`, `ferrySpeed`, `ferryPhase`. Amplitude and phase are radians. Swing speed 0 uses the natural pendulum. Ferry range 0 fixes the anchor. |
+| Rope or suspended deck | `length`, `sag`, `breakSeconds` on a grind rope. On an eligible block, `suspended` pins the two depth ends. Change `depth`, `height`, `width` and `yaw` to resize and turn the whole span. |
+| Surface | `surface` takes `normal`, `slow`, `sticky` or `ice`. Set `pace` in m/s for slow or sticky ground. Set `iceGrip` and `slipGravity` for ice. Use `ledgeGrab`, `feetOnly`, `crawlUnder` or `edgeGrinding` where offered. |
+| Water | Set `depth` for swimming. A rectangular pool also has `width` and `length` in metres. For eligible flat water set `waterMotion` to `still`, `low`, `crest` or `drain`. A tide adds `tideRise`, `wake`, `low`, `high`, `travel`, `flowX` and `flowZ`. Linked channels and floating crates need their tide. |
+| Loop | `loopKind` takes `vertical`, `side` or `wall`. Set `radius`, `width`, `offset` and `yaw`. The editor regenerates the ribbon, normals and ride dimensions together. |
+| Zone and pipe | Set `dir` and `sideOn` for a zone. Straight, axis-aligned pipes with a 90° arc can use `sideOn`. Enable `pipeLift` for `liftTravel`, `liftSpeed` and `liftPhase`. On a side-on halfpipe, enable `separateWalls` for `leftRadius`, `rightRadius`, `leftDeck` and `rightDeck`. One radius can be zero. `fatalOnFoot` requires the board below the coping. |
+| Rail | `length`, `yaw`, `axis`, `travel`, `speed`, `phase`, `reverseTravel`, `floating`, `carvedLog`, `drive`, `settle`, `wobble`, `trip` where offered. Rotating bars use `turnAxis` and signed `turnSpeed` in degrees per second. Trick rails and gates list `options.trick`. |
+| Moving spine | Set `range`, `speed`, `yaw` and `coverage`. Coverage is the fraction of the spine the player must grind to defeat it. |
+| Enemy | Use `options.foe` for the roster. Choose `foe` then inspect its controls. Patrols can expose `range`, `speed`, `yaw`, `aloft` or `terrainSupports`. Cargo bots offer `carry`. Sentries and burst shooters offer `omni`. |
+| Hazards | Lightning uses `mark`, `flash`, `seconds`. Thorns use `width`, `height`, `depth`, `yaw`, `color` in #rrggbb and an integer `seed`. Set `seed` to an empty string to restore the original variation. |
+| Boundary and rewards | Use `height` and `thickness` for a coast wall. A gem lists `options.gemColour`. The bonus return point travels with the entrance until you adjust it separately. |
+
 ### Placement and values
 
 The **Add object** menu and the API use the same presets. Placement creates an
 ordinary editable component. Its inspector and saved file use the native type.
+See [Climbing, surfaces and skate lines](#climbing-surfaces-and-skate-lines) for traversal presets.
 
 | Placement `type` | Native type | What XYZ marks |
 | --- | --- | --- |
@@ -254,7 +322,7 @@ A deliberate Y edit that would otherwise snap back keeps its exact height
 on reload. These crates use the
 optional `exactCrateY` flag. Open exports containing that flag in an updated
 editor because older versions reject unknown fields. A ramp has `rise` and
-`length`. A mesh has `scaleY`. Check the selected piece's available fields.
+`length`. General meshes have `scaleY`. Check the selected piece's available fields.
 
 The fast path covers independent crates, platforms, walls, ramps, meshes
 and ordinary moving and vanishing platforms. `liveFields` lists numeric fields that update
@@ -262,6 +330,9 @@ the existing object. Changing crate kind also keeps its collider and support.
 Use the same editor's palette, layers and properties for special objects.
 Structural changes can rebuild the level. Unchanged decks keep their
 motion clock, active crumble or bridge countdown, and rider contact.
+Unchanged ladders, swings, grind ropes, rails and loops can keep their
+active grip or ride across a rebuild, even when an earlier index changes.
+An unchanged moving spine keeps its patrol position and defeat state.
 Removing the support releases the rider. Other dynamic actors can reset.
 The player keeps the current camera while editing.
 Locked pieces stay protected. Boss levels, the tutorial and cutscenes are
@@ -332,6 +403,11 @@ Load the saved level afresh before recording an input replay or a time-trial bes
   supported crates as well as the rider.
 - Double-click in a work view for handles. The lower gold handle changes
   a deck's thickness while the top stays fixed.
+
+Run `npm run check:editor-traversal` for placement, file round trips and
+native traversal. With Playwright and Chrome available, use
+`npm run check:editor-traversal-browser -- http://localhost:5173/` for a
+new course, inspector edits, Skydive, save, import and reload.
 
 Run `npm run check:editor-platforms` for native contacts. With Playwright
 and Chrome available, run `npm run check:editor-platforms-browser -- http://localhost:5173/`

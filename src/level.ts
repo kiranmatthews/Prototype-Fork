@@ -735,6 +735,7 @@ interface Crumble {
 // and, if you linger, snaps and drops you into the void. Eases back to taut
 // if you hop off in time.
 interface SkyRope {
+  group: THREE.Group;
   bridge: RopeBridgeSpan;
   visual: BraidedRope;
   rail: Rail;
@@ -7078,7 +7079,7 @@ export class Level {
 
   /** The play build has its own migrated copy. Mesh indices refer to that
    * copy, not to the possibly sparse, frozen entry in the library. */
-  playtestComponent(mesh: THREE.Mesh): Readonly<CustomComponent> | undefined {
+  playtestComponent(mesh: THREE.Object3D): Readonly<CustomComponent> | undefined {
     if (mesh.parent !== this.root || this.builtFromData?.downhill) return;
     return this.builtFromData?.components[mesh.userData.editorIdx];
   }
@@ -7090,14 +7091,14 @@ export class Level {
   /** A structural edit can add or remove components before a checkpoint
    * or a crate. Match unchanged homes, never borrow old scene objects or
    * apply an old array index to a different box. */
-  inheritPlaytestProgress(previous: Level): Map<THREE.Object3D, THREE.Mesh> {
-    const decks = new Map<THREE.Object3D, THREE.Mesh>();
+  inheritPlaytestProgress(previous: Level): Map<THREE.Object3D, THREE.Object3D> {
+    const decks = new Map<THREE.Object3D, THREE.Object3D>();
     if (!this.builtFromData || !previous.builtFromData) return decks;
     this.time = previous.time;
     this.posedAt = previous.posedAt;
     // Structural history may have inserted or removed an earlier deck.
     // Match unchanged native owners, including duplicate components, once.
-    const match = (old: {mesh: THREE.Mesh}[], current: {mesh: THREE.Mesh}[]) => {
+    const match = (old: {mesh: THREE.Object3D}[], current: {mesh: THREE.Object3D}[]) => {
       const byPiece = new Map<string, number[]>();
       old.forEach(({mesh}, i) => {
         const c = previous.builtFromData!.components[mesh.userData.editorIdx];
@@ -7113,6 +7114,84 @@ export class Level {
         return index;
       });
     };
+    // Tag whole traversal owners, including groups. A visually identical
+    // re-created grip belongs to the new scene before the next player tick.
+    const roots = (objects: THREE.Object3D[]) => objects.map(mesh => ({ mesh }));
+    match(roots(previous.ladders.map(l => l.root)), roots(this.ladders.map(l => l.root)));
+    match(roots(previous.ropeSwings.map(r => r.pivot)), roots(this.ropeSwings.map(r => r.pivot)));
+    match(roots(previous.pendulums.map(r => r.pivot)), roots(this.pendulums.map(r => r.pivot)));
+    match(roots(previous.loopMeshes), roots(this.loopMeshes));
+    const pipes = match(roots(previous.halfpipes.map(p => p.object)), roots(this.halfpipes.map(p => p.object)));
+    this.halfpipes.forEach((pipe, i) => {
+      const old = previous.halfpipes[pipes[i]];
+      if (!old) return;
+      old.walls.forEach((wall, j) => decks.set(wall, pipe.walls[j]));
+      old.decks.forEach((deck, j) => decks.set(deck, pipe.decks[j]));
+    });
+    match(roots(previous.rails.map(r => r.object)), roots(this.rails.map(r => r.object)));
+    const spines = match(roots(previous.grindosauri.map(e => e.group)), roots(this.grindosauri.map(e => e.group)));
+    this.grindosauri.forEach((enemy, i) => {
+      const old = previous.grindosauri[spines[i]];
+      if (old) enemy.inheritPlaytestState(old, this.time, previous.playerPos);
+    });
+    const patrols = match(roots(previous.enemies.map(e => e.group)), roots(this.enemies.map(e => e.group)));
+    this.enemies.forEach((enemy, i) => {
+      const old = previous.enemies[patrols[i]];
+      if (!old || old.group.userData.baseY !== enemy.group.userData.baseY) return;
+      // The retiring world hands off the patrol's mind and timers. Keep the
+      // new scene's artwork, signals and cargo, which have their own disposal.
+      const { group, body, visual, signal, cargo, box, ...state } = old;
+      Object.assign(enemy, state);
+      enemy.group.position.copy(group.position);
+      enemy.group.quaternion.copy(group.quaternion);
+      enemy.group.visible = group.visible;
+      enemy.box.copy(box);
+      enemy.body.quaternion.copy(body.quaternion);
+      this.updateEnemyVisual(enemy, 0, 0);
+      const crate = enemy.cargo;
+      if (!crate || !cargo) return;
+      crate.held = cargo.held;
+      crate.alive = cargo.alive;
+      crate.fuse = cargo.fuse;
+      crate.hitsRemaining = cargo.hitsRemaining;
+      crate.fallVel = cargo.fallVel;
+      crate.mesh.visible = cargo.mesh.visible;
+      crate.mesh.position.copy(cargo.mesh.position);
+      crate.mesh.rotation.copy(cargo.mesh.rotation);
+      crate.mesh.userData.baseY = cargo.mesh.userData.baseY;
+      crate.mesh.userData.groundBaseY = cargo.mesh.userData.groundBaseY;
+      crate.box.copy(cargo.box);
+    });
+    const gems = match(roots(previous.colouredGemPickups.map(g => g.group)), roots(this.colouredGemPickups.map(g => g.group)));
+    this.colouredGemPickups.forEach((gem, i) => {
+      const old = previous.colouredGemPickups[gems[i]];
+      if (old?.collectedThisRun) {
+        gem.collectedThisRun = gem.collected = true;
+        gem.group.visible = false;
+      }
+    });
+    this.ropeBridges.inheritMotion(previous.ropeBridges);
+    for (const tide of this.tides) {
+      const old = previous.tides.find(t => t.spec.id === tide.spec.id);
+      if (old && JSON.stringify(old.spec) === JSON.stringify(tide.spec)) tide.inheritClock(old);
+    }
+    const ropes = match(roots(previous.ropes.map(r => r.group)), roots(this.ropes.map(r => r.group)));
+    this.ropes.forEach((r, i) => {
+      const old = previous.ropes[ropes[i]];
+      if (!old) return;
+      r.state = old.state;
+      r.active = old.active;
+      r.t = old.t;
+      r.rail.grindable = old.rail.grindable;
+      r.rail.points.forEach((p,j) => p.copy(old.rail.points[j]));
+      r.rail.rebake();
+      for (const seg of r.segs) seg.visible = r.state !== "gone";
+      this.syncRope(r);
+    });
+    const pickups = match(previous.pickups, this.pickups);
+    this.pickups.forEach((fruit, i) => {
+      if (previous.pickups[pickups[i]]?.alive === false) fruit.alive = fruit.mesh.visible = false;
+    });
     match(previous.movers, this.movers);
     match(previous.phasePads, this.phasePads);
     match(previous.slotSteps, this.slotSteps);
@@ -7137,6 +7216,11 @@ export class Level {
       if (floor >= 0 && (pad.state === "fall" || pad.state === "gone")) this.groundMeshes.splice(floor, 1);
     });
     this.poseMovers(false);
+    for (const lift of this.pipeLifts) lift.pipe.liftTo(cycleOffset(lift, this.posedAt), false);
+    this.poseTravellingRailsAndRopes();
+    this.posePendulums(false);
+    this.syncLadders(this.posedAt);
+    this.poseSwingRopes();
     this.syncPhasePads(false);
     this.updateSlotSteps(false);
     this.syncSurfaceEdgeRails();
@@ -12084,10 +12168,113 @@ export class Level {
     }
   }
 
+  // Level.update advances time *after* positioning these objects. During a
+  // live rebuild use the pose the rider is touching, with no launch delta.
+  private poseTravellingRailsAndRopes(dt?: number): void {
+    for (const bar of this.turningRails) bar.update(this.posedAt);
+
+    // TRAVELLING RAILS: rigid translation only. The rail baked its segment
+    // directions and arc length at construction, and translation leaves both
+    // untouched — so nodes and visual move by the SAME delta and the grind
+    // line stays exactly under the bar.
+    for (const mr of this.movingRails) {
+      if (mr.rail.floating) {
+        // Stagger copies by phase to feed a stream. The whole bar sinks
+        // before it recycles upstream, including its grind target.
+        const turn = 2 * Math.PI;
+        const angle = THREE.MathUtils.euclideanModulo(this.posedAt * mr.speed + mr.phase, turn);
+        const surfacing = THREE.MathUtils.smoothstep(Math.min(angle, turn - angle), 0, .5 * mr.speed);
+        MR_DELTA.copy(mr.axisV).multiplyScalar(mr.amp * (2 * angle / turn - 1));
+        MR_DELTA.y = -1.6 * (1 - surfacing) + .055 * Math.sin(4 * angle);
+        mr.rail.grindable = MR_DELTA.y > -.85;
+        mr.rail.signalArrival((angle > Math.PI ? angle - turn : angle) / mr.speed, -mr.amp, mr.axisV, MR_DELTA);
+      } else {
+        MR_DELTA.copy(mr.axisV).multiplyScalar(cycleOffset(mr, this.posedAt));
+      }
+      MR_DELTA.sub(mr.object.position); // object.position IS the accumulated offset
+      if (MR_DELTA.lengthSq() < 1e-12) {
+        mr.lastDelta.set(0, 0, 0);
+        continue;
+      }
+      // A wrap is never a launch velocity.
+      if (dt === undefined || (mr.rail.floating && (dt === 0 || MR_DELTA.dot(mr.axisV) < 0))) mr.lastDelta.set(0, 0, 0);
+      else mr.lastDelta.copy(MR_DELTA);
+      mr.object.position.add(MR_DELTA);
+      mr.rail.translate(MR_DELTA);
+    }
+
+    // TRAVELLING SWING ROPES: anchor and pivot move together.
+    for (const rs of this.ropeSwings) {
+      rs.anchorVel.set(0, 0, 0);
+      if (!rs.travel) continue;
+      const phase = this.posedAt * rs.travel.speed + rs.travel.phase;
+      const s = Math.sin(phase) * rs.travel.amp;
+      rs.anchorVel
+        .copy(rs.travel.axisV)
+        .multiplyScalar(Math.cos(phase) * rs.travel.amp * rs.travel.speed);
+      MR_DELTA.copy(rs.travel.base)
+        .addScaledVector(rs.travel.axisV, s)
+        .sub(rs.anchor);
+      rs.anchor.add(MR_DELTA);
+      rs.pivot.position.add(MR_DELTA);
+    }
+  }
+
+  private posePendulums(sound: boolean): void {
+    for (const pd of this.pendulums) {
+      if(pd.chain)pd.chain.live=!pd.crushed;
+      if(pd.crushed){pd.box.makeEmpty();continue;}
+      const a = Math.sin(this.posedAt * pd.speed + pd.phase) * pd.amp;
+      pd.pivot.rotation.z = a;
+      // (its chain, as a line to hold, is at the same angle and turning as fast)
+      if(pd.chain){pd.chain.theta=a;pd.chain.thetaV=Math.cos(this.posedAt*pd.speed+pd.phase)*pd.amp*pd.speed;}
+      // bob world offset: the local x-swing spun by the pendulum's yaw
+      const swing = Math.sin(a) * pd.len;
+      const cos = Math.cos(pd.yaw);
+      const sin = Math.sin(pd.yaw);
+      const bx = pd.pivot.position.x + swing * cos;
+      const bz = pd.pivot.position.z - swing * sin;
+      const by = pd.pivot.position.y - Math.cos(a) * pd.len;
+      pd.box.setFromCenterAndSize(
+        new THREE.Vector3(bx, by, bz),
+        new THREE.Vector3(
+          2.0 * Math.abs(cos) + 1.6 * Math.abs(sin),
+          2.0,
+          2.0 * Math.abs(sin) + 1.6 * Math.abs(cos),
+        ),
+      );
+      this.killBoxes.push(pd.box);
+      const sign = Math.sign(a) || 1;
+      if (sign !== pd.lastSign) {
+        pd.lastSign = sign;
+        const dz = Math.abs(pd.pivot.position.z - this.playerPos.z);
+        const dx = Math.abs(pd.pivot.position.x - this.playerPos.x);
+        if (sound && dz < 26 && dx < 26) sfx.play("woosh", 0.28, 1.25);
+      }
+    }
+  }
+
+  private poseSwingRopes(): void {
+    // Swing ropes: driven pendulums (the player attaches via player code —
+    // here they just keep swinging).
+    for (const rs of this.ropeSwings) {
+      rs.theta = Math.sin(this.posedAt * rs.speed + rs.phase) * rs.amp;
+      rs.thetaV = Math.cos(this.posedAt * rs.speed + rs.phase) * rs.amp * rs.speed;
+      const phase=this.posedAt*rs.speed+rs.phase;
+      const flex=rs.len*.045*rs.amp;
+      rs.bend=Math.sin(phase*2-.7)*flex;
+      rs.bendV=Math.cos(phase*2-.7)*flex*rs.speed*2;
+      rs.sway=Math.sin(phase*1.6+1.1)*flex*.24;
+      rs.swayV=Math.cos(phase*1.6+1.1)*flex*.24*rs.speed*1.6;
+      rs.pivot.rotation.z=0;
+      rs.visual.update((d,out)=>drawnRopeLocalPoint(rs,d,out));
+    }
+  }
+
   // Player.step runs before Level.update. Sample ahead for the active grip
   // so both the planted pose and the drawn rungs belong to this same tick.
-  syncLadders(): void {
-    for (const ladder of this.ladders) if (ladder.rope) ladder.update(this.time);
+  syncLadders(time = this.time): void {
+    for (const ladder of this.ladders) if (ladder.rope) ladder.update(time);
   }
 
   update(dt: number): void {
@@ -12310,53 +12497,7 @@ export class Level {
     this.poseMovers(true);
     this.updateConveyors(dt);
 
-    for (const bar of this.turningRails) bar.update(this.time);
-
-    // TRAVELLING RAILS: rigid translation only. The rail baked its segment
-    // directions and arc length at construction, and translation leaves both
-    // untouched — so nodes and visual move by the SAME delta and the grind
-    // line stays exactly under the bar.
-    for (const mr of this.movingRails) {
-      if (mr.rail.floating) {
-        // Stagger copies by phase to feed a stream. The whole bar sinks
-        // before it recycles upstream, including its grind target.
-        const turn = 2 * Math.PI;
-        const angle = THREE.MathUtils.euclideanModulo(this.time * mr.speed + mr.phase, turn);
-        const surfacing = THREE.MathUtils.smoothstep(Math.min(angle, turn - angle), 0, .5 * mr.speed);
-        MR_DELTA.copy(mr.axisV).multiplyScalar(mr.amp * (2 * angle / turn - 1));
-        MR_DELTA.y = -1.6 * (1 - surfacing) + .055 * Math.sin(4 * angle);
-        mr.rail.grindable = MR_DELTA.y > -.85;
-        mr.rail.signalArrival((angle > Math.PI ? angle - turn : angle) / mr.speed, -mr.amp, mr.axisV, MR_DELTA);
-      } else {
-        MR_DELTA.copy(mr.axisV).multiplyScalar(cycleOffset(mr, this.time));
-      }
-      MR_DELTA.sub(mr.object.position); // object.position IS the accumulated offset
-      if (MR_DELTA.lengthSq() < 1e-12) {
-        mr.lastDelta.set(0, 0, 0);
-        continue;
-      }
-      // A wrap is never a launch velocity.
-      if (mr.rail.floating && (dt === 0 || MR_DELTA.dot(mr.axisV) < 0)) mr.lastDelta.set(0, 0, 0);
-      else mr.lastDelta.copy(MR_DELTA);
-      mr.object.position.add(MR_DELTA);
-      mr.rail.translate(MR_DELTA);
-    }
-
-    // TRAVELLING SWING ROPES: anchor and pivot move together.
-    for (const rs of this.ropeSwings) {
-      rs.anchorVel.set(0, 0, 0);
-      if (!rs.travel) continue;
-      const phase = this.time * rs.travel.speed + rs.travel.phase;
-      const s = Math.sin(phase) * rs.travel.amp;
-      rs.anchorVel
-        .copy(rs.travel.axisV)
-        .multiplyScalar(Math.cos(phase) * rs.travel.amp * rs.travel.speed);
-      MR_DELTA.copy(rs.travel.base)
-        .addScaledVector(rs.travel.axisV, s)
-        .sub(rs.anchor);
-      rs.anchor.add(MR_DELTA);
-      rs.pivot.position.add(MR_DELTA);
-    }
+    this.poseTravellingRailsAndRopes(dt);
 
     // PHASE PADS: solid, then a ghost, on their turn of the clock.
     this.syncPhasePads(true);
@@ -12615,54 +12756,11 @@ export class Level {
       tiki.update(this.time, this.playerPos);
       for (const box of tiki.boxes) if (!box.isEmpty()) this.killBoxes.push(box);
     }
-    for (const pd of this.pendulums) {
-      if(pd.chain)pd.chain.live=!pd.crushed;
-      if(pd.crushed){pd.box.makeEmpty();continue;}
-      const a = Math.sin(this.time * pd.speed + pd.phase) * pd.amp;
-      pd.pivot.rotation.z = a;
-      // (its chain, as a line to hold, is at the same angle and turning as fast)
-      if(pd.chain){pd.chain.theta=a;pd.chain.thetaV=Math.cos(this.time*pd.speed+pd.phase)*pd.amp*pd.speed;}
-      // bob world offset: the local x-swing spun by the pendulum's yaw
-      const swing = Math.sin(a) * pd.len;
-      const cos = Math.cos(pd.yaw);
-      const sin = Math.sin(pd.yaw);
-      const bx = pd.pivot.position.x + swing * cos;
-      const bz = pd.pivot.position.z - swing * sin;
-      const by = pd.pivot.position.y - Math.cos(a) * pd.len;
-      pd.box.setFromCenterAndSize(
-        new THREE.Vector3(bx, by, bz),
-        new THREE.Vector3(
-          2.0 * Math.abs(cos) + 1.6 * Math.abs(sin),
-          2.0,
-          2.0 * Math.abs(sin) + 1.6 * Math.abs(cos),
-        ),
-      );
-      this.killBoxes.push(pd.box);
-      const sign = Math.sign(a) || 1;
-      if (sign !== pd.lastSign) {
-        pd.lastSign = sign;
-        const dz = Math.abs(pd.pivot.position.z - this.playerPos.z);
-        const dx = Math.abs(pd.pivot.position.x - this.playerPos.x);
-        if (dz < 26 && dx < 26) sfx.play("woosh", 0.28, 1.25);
-      }
-    }
+    this.posePendulums(true);
 
     this.syncLadders();
 
-    // Swing ropes: driven pendulums (the player attaches via player code —
-    // here they just keep swinging).
-    for (const rs of this.ropeSwings) {
-      rs.theta = Math.sin(this.time * rs.speed + rs.phase) * rs.amp;
-      rs.thetaV = Math.cos(this.time * rs.speed + rs.phase) * rs.amp * rs.speed;
-      const phase=this.time*rs.speed+rs.phase;
-      const flex=rs.len*.045*rs.amp;
-      rs.bend=Math.sin(phase*2-.7)*flex;
-      rs.bendV=Math.cos(phase*2-.7)*flex*rs.speed*2;
-      rs.sway=Math.sin(phase*1.6+1.1)*flex*.24;
-      rs.swayV=Math.cos(phase*1.6+1.1)*flex*.24*rs.speed*1.6;
-      rs.pivot.rotation.z=0;
-      rs.visual.update((d,out)=>drawnRopeLocalPoint(rs,d,out));
-    }
+    this.poseSwingRopes();
 
     // Scrolling pit textures (lava/void) drift forever.
     for (const s of this.scrollTexes) {
@@ -17158,6 +17256,7 @@ export class Level {
     }
     this.root.add(group);
     const rope: SkyRope = {
+      group,
       bridge:this.ropeBridges.span(bridgeSpan??[[x0,y,z0],[x1,y,z1]],bridgeSpan?1:sagAmt/.65),
       visual,
       rail,

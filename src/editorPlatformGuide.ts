@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { kineticPose } from './kineticPlatforms';
+import { rebuildLoop, resizeWater, waterRectangle } from './editorElements';
+import { LADDER, RIGGING } from './ladder';
+import { LOOP_TURN, sampleLoop } from './loopRide';
+import { SHELL_BODY, SPINE_RAIL } from './enemies/grindosaurus';
 import type { CustomComponent } from './level';
 
 /** Work-view only. Sample the same displacement as gameplay, and show the
  * footprint at either end so an off-screen or retracted deck can be lined up. */
 export function platformGuide(c: CustomComponent): THREE.LineSegments | undefined {
-  if (c.t !== 'mover' && c.t !== 'slotstep' && c.t !== 'spinbridge') return;
   const points: THREE.Vector3[] = [];
   const line = (a: THREE.Vector3, b: THREE.Vector3) => points.push(a, b);
   const yaw = THREE.MathUtils.degToRad(c.yaw ?? 0);
@@ -18,7 +21,84 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
       local(w/2,d/2,center), local(-w/2,d/2,center)];
     corners.forEach((p, i) => line(p, corners[(i+1)%4]));
   };
-  if (c.t === 'slotstep') {
+  const stops = (range: number) => {
+    const axis = new THREE.Vector3();
+    axis[c.axis ?? 'x'] = range;
+    const a = base.clone().sub(axis), b = base.clone().add(axis);
+    line(a,b);
+    return [a,b];
+  };
+  const path = (point: (t: number) => THREE.Vector3, steps = 32) => {
+    let last = point(0);
+    for (let i = 1; i <= steps; i++) {
+      const next = point(i / steps);
+      line(last, next);
+      last = next;
+    }
+  };
+  if (c.bridgeSpan) {
+    const [a,b] = c.bridgeSpan.map(p => new THREE.Vector3(...p).add(new THREE.Vector3(0,.08,0)));
+    line(a,b);
+    for (const p of [a,b]) line(p,p.clone().setY(p.y+.65));
+  } else if (c.loopRadius !== undefined) {
+    const shape = {radius:c.loopRadius, width:c.w!, offset:c.loopOffset!, kind:c.loopKind};
+    const at = (t: number, across = 0) => {
+      const [x,y,z] = sampleLoop(shape, t * LOOP_TURN, across).point;
+      return local(x,z).setY(base.y + y);
+    };
+    path(t => at(t), 96);
+    for (const t of [0,1]) {
+      const foot = at(t), tip = local(0,t ? -2 : 0,foot);
+      line(at(t,-shape.width/2),at(t,shape.width/2));
+      line(local(0,t ? 0 : 2,foot),tip);
+      for (const sign of [-1,1]) line(tip,local(sign*.5,.7,tip));
+    }
+  } else if (c.t === 'ropeswing' || c.t === 'pendulum' || c.t === 'ladder' || c.t === 'ropeladder' || c.t === 'rigging') {
+    const climb = c.t === 'ladder' || c.t === 'ropeladder' || c.t === 'rigging';
+    const len = c.len ?? (climb ? LADDER.length : c.t === 'pendulum' ? 5 : 6);
+    const amp = c.t === 'ladder' ? 0 : c.amp ?? (c.t === 'rigging' ? RIGGING.swing :
+      c.t === 'ropeladder' ? LADDER.swing : c.t === 'pendulum' ? 1 : .85);
+    const half = c.t === 'rigging' ? (c.w ?? RIGGING.width)/2 : climb ? LADDER.halfWidth : 0;
+    if (climb) {
+      // +Z is the mount face, +X is the traverse / swing direction.
+      line(local(-half,0),local(half,0));
+      const approach = local(0,1.4);
+      line(approach,base);
+      for (const sign of [-1,1]) line(base,local(sign*.3,.45));
+    }
+    for (const anchor of c.t === 'ropeswing' && c.range ? stops(c.range) : [base]) {
+      const end = (angle: number) => local(len*Math.sin(angle),0,anchor).setY(anchor.y-len*Math.cos(angle));
+      if (amp) path(t => end((2*t-1)*amp));
+      for (const angle of amp ? [-amp,amp] : [0]) {
+        const tip = end(angle);
+        line(anchor,tip);
+        if (half) line(local(-half,0,tip),local(half,0,tip));
+      }
+    }
+  } else if (c.t === 'grindosaurus') {
+    const range = c.range ?? 4;
+    line(local(-range,0),local(range,0));
+    for (const x of [-range,range]) {
+      outline(local(x,0), SHELL_BODY.length, SHELL_BODY.width);
+      const spine = local(x,0).setY(c.p[1]+SPINE_RAIL.height);
+      line(local(-SPINE_RAIL.half,0,spine),local(SPINE_RAIL.half,0,spine));
+    }
+  } else if (c.t === 'rail' && c.amp && !c.pts) {
+    const half = (c.len ?? 12)/2;
+    for (const stop of stops(c.amp)) line(local(0,-half,stop),local(0,half,stop));
+  } else if (c.t === 'rope') {
+    // The unloaded posts stay put while the loaded span can sag.
+    path(t => local(0,(t-.5)*(c.len ?? 12)).setY(base.y - (c.amp ?? 1.2)*4*t*(1-t)));
+  } else if (c.t === 'vertramp' && c.sideOn && c.axis === 'y' && c.amp) {
+    for (const stop of stops(c.amp)) outline(stop, 2*(c.w ?? 3), c.len ?? 30);
+  } else if (c.t === 'zone') {
+    const dir = c.dir ?? 'E', alongX = dir === 'E' || dir === 'W';
+    const v = alongX ? new THREE.Vector3(dir === 'E' ? 1 : -1,0,0) : new THREE.Vector3(0,0,dir === 'S' ? 1 : -1);
+    const extent = (c.s?.[alongX ? 0 : 2] ?? 10)/2;
+    const end = base.clone().addScaledVector(v,extent);
+    line(base.clone().addScaledVector(v,-extent),end);
+    for (const sign of [-1,1]) line(end,end.clone().addScaledVector(v,-1).add(new THREE.Vector3(v.z*sign*.5,0,-v.x*sign*.5)));
+  } else if (c.t === 'slotstep') {
     const [w,,d] = c.s ?? [3,.5,5];
     outline(base,w,d);
     line(local(0,-d/2),local(0,d/2));
@@ -26,7 +106,7 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
   } else if (c.t === 'spinbridge') {
     const [span,,width] = c.s ?? [5,.36,1.2];
     outline(local(span/2,0),span,width);
-  } else {
+  } else if (c.t === 'mover') {
     const [w,,d] = c.s ?? [6,.8,6];
     const axis = new THREE.Vector3();
     axis[c.axis ?? 'x'] = c.travelSign ?? 1;
@@ -55,6 +135,67 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
   guide.computeLineDistances();
   guide.raycast = () => {};
   return guide;
+}
+
+// Use the same profile setters as the inspector. Radius changes move the
+// opposite side of a loop twice as far, with the entry fixed in space.
+export function traversalHandles(c: CustomComponent) {
+  const handles = [];
+  const origin = new THREE.Vector3(...c.p);
+  const yaw = THREE.MathUtils.degToRad(c.yaw ?? 0);
+  const local = (x: number,y: number,z: number) =>
+    new THREE.Vector3(x,y,z).applyAxisAngle(THREE.Object3D.DEFAULT_UP,yaw);
+  if (c.loopRadius !== undefined) {
+    const wall = c.loopKind === 'wall', w = c.w!, offset = c.loopOffset!;
+    const up = wall ? local(1,0,0) : local(0,1,0);
+    const out = wall ? local(0,1,0) : local(1,0,0);
+    const far = origin.clone().addScaledVector(up,2*c.loopRadius).addScaledVector(out,offset/2);
+    handles.push({ pos: far, dir: up,
+      apply(orig: CustomComponent, target: CustomComponent, delta: number) {
+        target.loopRadius = orig.loopRadius! + delta/2;
+        rebuildLoop(target);
+      } });
+    for (const sign of [-1,1]) {
+      const dir = local(sign,0,0);
+      handles.push({ pos: origin.clone().addScaledVector(dir,w/2), dir,
+        apply(orig: CustomComponent, target: CustomComponent, delta: number) {
+          target.w = orig.w! + 2*delta;
+          target.loopOffset = orig.loopOffset;
+          rebuildLoop(target);
+        } });
+    }
+    handles.push({ pos: origin.clone().addScaledVector(out,offset), dir: out, motion:true,
+      apply(orig: CustomComponent, target: CustomComponent, delta: number) {
+        target.loopOffset = orig.loopOffset! + delta;
+        rebuildLoop(target);
+      } });
+  }
+  const rectangle = waterRectangle(c);
+  if (rectangle) for (const axis of [0,2] as const) for (const sign of [-1,1]) {
+    const dir = axis === 0 ? local(sign,0,0) : local(0,0,sign);
+    const size = rectangle[axis]*(c.s?.[axis] ?? 1);
+    handles.push({ pos: origin.clone().addScaledVector(dir,size/2), dir,
+      apply(orig: CustomComponent, target: CustomComponent, delta: number) {
+        const start = rectangle[axis]*(orig.s?.[axis] ?? 1);
+        resizeWater(target, axis, start+delta, rectangle[axis]);
+        const shift = (target.s![axis]*rectangle[axis]-start)/2;
+        target.p = [orig.p[0]+dir.x*shift,orig.p[1],orig.p[2]+dir.z*shift];
+      } });
+  }
+  if (c.t === 'ropeswing' || (c.t === 'rail' && !c.pts) || (c.t === 'vertramp' && c.sideOn && c.axis === 'y')) {
+    const field = c.t === 'ropeswing' ? 'range' : 'amp';
+    const range = c[field];
+    if (range) for (const sign of [-1,1]) {
+      const dir = new THREE.Vector3();
+      dir[c.axis ?? 'x'] = sign;
+      handles.push({ pos: origin.clone().addScaledVector(dir, range), dir, motion: true,
+        apply(orig: CustomComponent, target: CustomComponent, delta: number) {
+          const value = Math.max(orig.floating ? .1 : 0, orig[field]! + delta);
+          target[field] = orig.t === 'vertramp' ? Math.min(value, 60) : value;
+        } });
+    }
+  }
+  return handles;
 }
 
 /** Resize the motion independently of the deck. Both ends move symmetrically

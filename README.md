@@ -78,6 +78,9 @@ the pointer. **M** hides the tools. Skydive should always start with the
 [in-page editor API](docs/EDITOR_PLAYTEST.md#skydive), even with the tools hidden.
 Use [Skydive's platform controls](docs/EDITOR_PLAYTEST.md#platform-controls-for-skydive)
 to change routes, convert blocks and sequence steps in the running game.
+See [Climbing, surfaces and skate lines](docs/EDITOR_PLAYTEST.md#climbing-surfaces-and-skate-lines)
+for ladders, rigging, ropes, suspension bridges, water, sticky floors, loops and pipes.
+The ADD palette, **Add object** and the Skydive API share these presets.
 
 To [build a moving or timed section](docs/EDITOR_PLAYTEST.md#designing-moving-and-timed-obstacles),
 choose **Add object** or select an existing block and use **Convert to**.

@@ -28308,7 +28308,19 @@ export class Player {
   /** Read the support actually in use, including a grind or a handhold.
    * A stationary lip has no mover ID, so probe its validated landing point. */
   playtestSupport(level: Level): THREE.Object3D | undefined {
-    if (this.state === 'grind' && this.grindRail) return level.edgeSupport(this.grindRail);
+    if (this.state === 'rope') {
+      if (this.ladderGrip) return this.ladderGrip.ladder.root;
+      if (this.ropeObj) return 'pivot' in this.ropeObj ? this.ropeObj.pivot :
+        level.pendulums.find(pd => pd.chain === this.ropeObj)?.pivot;
+    }
+    if (this.loopRide) return this.loopRide.mesh;
+    // Analytic wall contacts and lip stalls can have no raycast mesh.
+    if (this.grounded) {
+      const pipe = this.lipPipe ?? this.groundHit?.halfpipe ?? this.groundHit?.mesh?.userData.pipeDeck?.pipe;
+      if (pipe) return pipe.object;
+    }
+    if (this.state === 'grind' && this.grindRail) return level.edgeSupport(this.grindRail) ??
+      level.ropes.find(r => r.rail === this.grindRail)?.group ?? this.grindRail.object;
     if (this.state === 'hang' && this.ledgePhase !== 'vert') {
       const origin = this.ledgeLanding.clone();
       origin.y += .1;
@@ -28320,16 +28332,119 @@ export class Player {
   /** The live editor removed or hid the surface under the rider. Let the
    * next ground query decide whether there is another floor underneath. */
   releasePlaytestSupport(level: Level): void {
-    if (this.state === 'hang') this.ledgeLetGo(this.ledgeCrumbleVy);
+    if (this.state === 'rope' || this.loopRide) {
+      const grip = this.ladderGrip;
+      this.ladderGrip = null;
+      this.ladderHop = null;
+      this.ropeObj = this.ropeBodyRope = null;
+      this.ropeBody.reset();
+      this.ropeClimbDirection = 0;
+      this.loopRide = this.sideLane = null;
+      this.charging = false;
+      this.chargeTimer = 0;
+      this.state = 'air';
+      this.grounded = false;
+      this.groundHit = null;
+      this.airborneT = this.launchVy = this.vVel = 0;
+      this.airPeakY = this.pos.y;
+      this.restoreFootControlFrame(level);
+      if (grip?.board) this.resumeLadderBoard(grip, false, level);
+      this.prevPos.copy(this.pos);
+    } else if (this.state === 'hang') this.ledgeLetGo(this.ledgeCrumbleVy);
     else if (this.state === 'grind' && this.grindRail) this.exitGrind(0, level);
     else if (this.grounded) this.groundHit = null;
   }
 
   /** A structural edit can renumber a mechanism even if its pose stayed
    * identical. Transfer the player's contact before the next carry tick. */
-  rebindPlaytestDecks(previous: Level, level: Level, decks: ReadonlyMap<THREE.Object3D, THREE.Mesh>): void {
+  rebindPlaytestDecks(previous: Level, level: Level, decks: ReadonlyMap<THREE.Object3D, THREE.Object3D>): void {
+    this.runLevel = level;
+    // Rungs, grips and loop lanes keep references into the old world.
+    // Transfer the actual attachment, never the nearest piece or old index.
+    const nextLadder = (old: Ladder) => level.ladders.find(l => l === old || l.root === decks.get(old.root));
+    const nextLine = (old: GrabLine): GrabLine | null => {
+      if ('pivot' in old) return level.ropeSwings.find(r => r.pivot === decks.get(old.pivot)) ?? null;
+      const owner = previous.pendulums.find(pd => pd.chain === old);
+      return owner ? level.pendulums.find(pd => pd.pivot === decks.get(owner.pivot))?.chain ?? null : null;
+    };
+    if (this.releasedLadder) this.releasedLadder = nextLadder(this.releasedLadder) ?? null;
+    if (this.ladderSpot) {
+      const ladder = nextLadder(this.ladderSpot.grip.ladder);
+      if (ladder) this.ladderSpot.grip.ladder = ladder;
+      else this.ladderSpot = null;
+    }
+    if (this.ropeReachRope) this.ropeReachRope = nextLine(this.ropeReachRope);
+    if (this.ropeBodyRope) this.ropeBodyRope = nextLine(this.ropeBodyRope);
+    for (let i = this.ropeCoolRopes.length - 1; i >= 0; i--) {
+      const line = nextLine(this.ropeCoolRopes[i]);
+      if (line) this.ropeCoolRopes[i] = line; else this.ropeCoolRopes.splice(i, 1);
+    }
+    if (this.state === 'rope') {
+      if (this.ladderGrip) {
+        const next = nextLadder(this.ladderGrip.ladder);
+        if (next) this.ladderGrip.ladder = next;
+        else this.releasePlaytestSupport(level);
+      } else if (this.ropeObj) {
+        this.ropeObj = nextLine(this.ropeObj);
+        if (!this.ropeObj) this.releasePlaytestSupport(level);
+      }
+    }
+    if (this.sideLane) {
+      const mesh = decks.get(this.sideLane.loop.mesh);
+      const side = mesh && SideLoop.of(mesh);
+      if (side) this.sideLane.loop = side; else this.sideLane = null;
+    }
+    if (this.loopRide) {
+      const mesh = decks.get(this.loopRide.mesh);
+      if (!mesh) this.releasePlaytestSupport(level);
+      else {
+        this.loopRide.mesh = mesh;
+        this.loopRide.side = SideLoop.of(mesh);
+        if (this.groundHit) this.groundHit.mesh = mesh;
+      }
+    }
+    // A lift carries both decks and a stalled board at the lip. A new
+    // analytic pipe owns those contacts even when the wall has no mesh hit.
+    const nextPipe = (old: Halfpipe) => level.halfpipes.find(p => p.object === decks.get(old.object)) ?? null;
+    if (this.lipPipe) {
+      this.lipPipe = nextPipe(this.lipPipe);
+      if (!this.lipPipe && this.lipStallT > 0) {
+        this.lipStallT = this.balance = this.balanceCritT = 0;
+        this.dropInPerch = this.dropInPerchFromFoot = false;
+        this.dropInTipT = -1;
+        this.groundHit = null;
+        this.grounded = false;
+        this.state = 'air';
+        this.airFromSkate = true;
+        this.airGrav = 'board';
+        this.airborneT = this.launchVy = this.vVel = 0;
+        this.airPeakY = this.pos.y;
+      }
+    }
+    if (this.hangPipe) {
+      this.hangPipe = nextPipe(this.hangPipe);
+      if (!this.hangPipe) this.pipeHang = false;
+    }
+    if (this.lipRollOff?.pipe) this.lipRollOff.pipe = nextPipe(this.lipRollOff.pipe);
+    if (this.dropInDeck?.pipe) {
+      const pipe = nextPipe(this.dropInDeck.pipe);
+      this.dropInDeck = pipe ? { ...this.dropInDeck, pipe, key: pipe } : null;
+    }
+    if (this.dropInFlyPipe instanceof Halfpipe) this.dropInFlyPipe = nextPipe(this.dropInFlyPipe);
+    if (this.dropInSetup?.key instanceof Halfpipe) {
+      const key = nextPipe(this.dropInSetup.key);
+      this.dropInSetup = key ? { ...this.dropInSetup, key } : null;
+    }
     const hit = this.groundHit;
-    if (hit?.mesh && this.grounded && hit.mesh.userData.editorIdx !== undefined &&
+    const oldPipe: Halfpipe | undefined = hit?.halfpipe ?? hit?.mesh?.userData.pipeDeck?.pipe;
+    if (hit && oldPipe) {
+      const pipe = nextPipe(oldPipe);
+      if (!pipe) this.groundHit = null;
+      else {
+        if (hit.halfpipe) hit.halfpipe = pipe;
+        if (hit.mesh) hit.mesh = decks.get(hit.mesh);
+      }
+    } else if (hit?.mesh && !this.loopRide && this.grounded && hit.mesh.userData.editorIdx !== undefined &&
         !decks.has(hit.mesh) && previous.groundMeshes.includes(hit.mesh as THREE.Mesh)) {
       // Even a stationary floor is a new mesh after a structural edit. An
       // immediate follow-up API call must see the real contact, not a
@@ -28356,6 +28471,15 @@ export class Player {
           r.points.every((p, i) => p.distanceToSquared(old.points[i]) < 1e-8));
         if (rail) this.grindRail = rail;
         else this.exitGrind(0, level);
+      } else {
+        const rope = previous.ropes.find(r => r.rail === old);
+        const root = rope?.group ?? old.object;
+        if (root.userData.editorIdx !== undefined) {
+          const next = decks.get(root);
+          const rail = rope ? level.ropes.find(r => r.group === next)?.rail : level.rails.find(r => r.object === next);
+          if (rail?.grindable) this.grindRail = rail;
+          else this.exitGrind(0, level);
+        }
       }
     }
     if (this.state !== 'hang') return;
@@ -32671,7 +32795,9 @@ export class Player {
       }
       if (hungOver && (h.object.userData.pipeDeck as { pipe: Halfpipe } | undefined)?.pipe === hungOver) continue;
       const groundedQuery = this.state === 'ride' && this.grounded;
-      const closedDeck = h.object.userData.solidSides ||
+      // A thin tunnel roof can fall inside the downward probe's 2.5 m
+      // headroom. Ignore its unreachable top so the floor below can win.
+      const closedDeck = h.object.userData.solidSides || h.object.userData.crawlUnder ||
         (h.object.userData.nativeRampDeck && groundedQuery);
       if (closedDeck && h.face) {
         // Skip the underside of a closed deck and any unreachable overhead face.

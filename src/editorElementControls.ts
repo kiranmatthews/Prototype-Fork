@@ -1,0 +1,254 @@
+import { CARRIED_KINDS, FOLLOWS_LANE_FLOOR, type CustomComponent, type CustomLevelData } from './level';
+import { deckPins, loopProfile, poolCycle, selfPinned, setLoopProfile } from './editorElements';
+import { ENEMY_KINDS } from './enemies/types';
+import { ENEMY_ROSTER } from './enemies/catalog';
+import { COLOURED_GEMS, isColouredGemColour } from './colouredGems';
+import { ICE_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
+import { DECK_TRICKS } from './skateTricks';
+
+// Keep the order explicit. A selector can reveal a flag, and a flag can
+// reveal numeric rows. The inspector and the page API share these setters.
+export const elementChoices = ['surface','waterMotion','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry'] as const;
+export const elementFlags = [
+  'sticky','slippery','customIceGrip','gravitySlide','ledgeGrab','feetOnly','crawlUnder','edgeGrinding',
+  'gravityTrack','skateCamera','loopSide','suspended','floating','carvedLog','trip',
+  'vert','sideOn','pipeLift','separateWalls','fatalOnFoot','hangLock',
+  'scaffold','supports','rails','berms','boards','airOnly','omni','aloft','terrainSupports',
+] as const;
+export type ElementFlag = typeof elementFlags[number];
+export type ElementChoice = typeof elementChoices[number];
+type Toggle = { value: boolean; set: (on: boolean) => void };
+type Selector = { value: string; choices: string[]; set: (choice: string) => void };
+function selector<T extends string>(value: T, choices: T[], set: (value: T) => void): Selector {
+  return { value, choices, set(input) {
+    const match = choices.find(key => key === input);
+    if (!match) throw new Error('Choose one of ' + choices.join(', '));
+    set(match);
+  } };
+}
+
+function clearIce(c: CustomComponent) {
+  delete c.slip;
+  delete c.iceGrip;
+  delete c.slipGravity;
+}
+function setFloor(c: CustomComponent, mode: 'normal' | 'slow' | 'sticky' | 'ice') {
+  if (mode !== 'ice') clearIce(c);
+  if (mode === 'normal' || mode === 'ice') delete c.groundSpeedLimit;
+  if (mode === 'sticky') {
+    c.groundSpeedLimit = 1.4;
+    c.tex = 'goo';
+    c.color = '#ffffff';
+  } else if (mode === 'ice') {
+    c.slip = true;
+    c.tex = 'ice';
+    c.color = ICE_SURFACE.color;
+  } else {
+    if (mode === 'slow') c.groundSpeedLimit ??= 2.4;
+    if (c.tex === 'goo' || c.tex === 'ice') {
+      if (c.tex === 'ice' && c.color === ICE_SURFACE.color) delete c.color;
+      delete c.tex;
+    }
+  }
+}
+
+export function canUseSidePipe(c: CustomComponent): boolean {
+  const turn = c.vkind === 'half' && !c.lipRise ? 90 : 180;
+  return !c.pts && c.vert !== false && (c.arc ?? 90) === 90 && !c.outerBank && (c.yaw ?? 0) % turn === 0;
+}
+
+export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLevelData,'toonPark'|'skatepark'|'components'>>) {
+  const flags: Partial<Record<ElementFlag, Toggle>> = {};
+  const choices: Partial<Record<ElementChoice, Selector>> = {};
+  if (c.t === 'colouredgem') choices.gemColour = selector(c.gemColour ?? 'yellow',
+    Object.keys(COLOURED_GEMS).filter(isColouredGemColour), colour => { c.gemColour = colour; });
+  if (c.t === 'enemy') {
+    const foe = c.foe ?? 'grunt', role = ENEMY_ROSTER[foe];
+    choices.foe = selector(foe, [...ENEMY_KINDS], value => {
+      if (value === foe) return;
+      const next = ENEMY_ROSTER[value];
+      if (next.movement !== role.movement || (c.range === role.range && c.speed === role.speed)) {
+        c.range = next.range; c.speed = next.speed;
+      }
+      c.foe = value;
+      delete c.windup; delete c.recovery;
+      if (value !== 'carrier') delete c.carry;
+      if (value !== 'sentry' && value !== 'burst') delete c.omni;
+      if (!next.timed) delete c.cycle;
+      if (next.movement === 'pool' || value === 'railRider') delete c.aloft;
+      if (!FOLLOWS_LANE_FLOOR.has(value) && value !== 'airlane' && value !== 'sweeper') delete c.terrainSupports;
+    });
+    if (foe === 'carrier') choices.carry = selector(c.carry ?? 'wood', [...CARRIED_KINDS], value => { c.carry = value; });
+    if (foe === 'sentry' || foe === 'burst')
+      flags.omni = { value: !!c.omni, set(on) { if (on) c.omni = true; else delete c.omni; } };
+    if (role.movement !== 'pool' && foe !== 'railRider') {
+      flags.aloft = { value: !!c.aloft, set(on) { if (on) c.aloft = true; else delete c.aloft; } };
+      if (!c.aloft && (FOLLOWS_LANE_FLOOR.has(foe) || foe === 'airlane' || foe === 'sweeper'))
+        flags.terrainSupports = { value: !!c.terrainSupports, set(on) {
+          if (on) c.terrainSupports = true; else delete c.terrainSupports;
+        } };
+    }
+  }
+  const painted = data?.toonPark !== undefined && c.t === 'mesh' && c.paint !== undefined;
+  const loop = c.loopRadius !== undefined;
+  if (c.t === 'mesh' && c.swimDepth !== undefined && c.materialStyle === 'water' && !c.turning &&
+      !c.bridgeSpan && !c.invisible && !c.outline && (c.tex ?? 'solid') === 'solid' &&
+      c.vertices?.every((v,i,a) => i % 3 !== 1 || v === a[1])) {
+    const linked = c.tide && (c.tide.channels || data?.components?.some(item => item.drift?.pool === c.tide!.id));
+    choices.waterMotion = selector(c.tide ? c.tide.start ?? 'low' : 'still',
+      linked ? ['low','crest','drain'] : ['still','low','crest','drain'], mode => {
+        if (mode === 'still') { delete c.tide; return; }
+        if (!c.tide) {
+          const used = new Set(data?.components?.map(p => p.tide?.id));
+          let id = 1;
+          while (used.has(id)) id++;
+          c.tide = poolCycle(id);
+        }
+        if (mode === 'low') delete c.tide.start;
+        else c.tide.start = mode;
+      });
+  }
+  if ((c.t === 'platform' || c.t === 'mesh') && c.solid !== false && !painted && !loop && !c.materialStyle) {
+    const mode = c.slip ? 'ice' : c.groundSpeedLimit === undefined ? 'normal' : c.tex === 'goo' ? 'sticky' : 'slow';
+    choices.surface = selector(mode, ['normal','slow','sticky','ice'], value => setFloor(c, value));
+    flags.sticky = { value: mode === 'sticky', set: on => setFloor(c, on ? 'sticky' : 'normal') };
+  }
+  if (SLIPPERY_COMPONENT_TYPES.includes(c.t) && c.solid !== false && !c.materialStyle && !painted) {
+    flags.slippery = { value: !!c.slip, set(on) {
+      if (on) { c.slip = true; delete c.groundSpeedLimit; }
+      else clearIce(c);
+    } };
+    if (c.slip) {
+      flags.customIceGrip = { value: c.iceGrip !== undefined, set(on) {
+        if (on) c.iceGrip ??= ICE_SURFACE.grip; else delete c.iceGrip;
+      } };
+      flags.gravitySlide = { value: c.slipGravity !== undefined, set(on) {
+        if (on) c.slipGravity ??= 1; else delete c.slipGravity;
+      } };
+    }
+  }
+  if (['platform','mesh','vertramp','ramp','terrain','woodpath'].includes(c.t) && c.solid !== false && !painted)
+    flags.feetOnly = { value: !!c.feetOnly, set(on) {
+      if (on) c.feetOnly = true; else delete c.feetOnly;
+    } };
+  if (c.t === 'platform' && !c.pts && !c.bridgeSpan && !c.dkind && !c.cloudRoad &&
+      (c.yaw ?? 0) % 90 === 0 && (c.s?.[1] ?? 1) > .25)
+    flags.crawlUnder = { value: !!c.crawlUnder, set(on) {
+      if (on) c.crawlUnder = true; else delete c.crawlUnder;
+    } };
+  if (c.t === 'platform') flags.ledgeGrab = { value: c.ledgeGrab !== false, set(on) {
+    if (on) delete c.ledgeGrab; else c.ledgeGrab = false;
+  } };
+  if (c.t === 'platform' && !c.pts && !c.crawlUnder && !c.dkind && !c.cloudRoad && !c.shoreProfile &&
+      !c.tide && !c.turning && !c.invisible && (c.s?.[2] ?? 8) >= .1 && (c.s?.[2] ?? 8) <= 2000 &&
+      (!c.bridgeSpan || selfPinned(c)))
+    flags.suspended = { value: !!c.bridgeSpan, set(on) {
+      if (on) c.bridgeSpan = deckPins(c); else delete c.bridgeSpan;
+    } };
+  if (!painted && ['platform','mesh','ramp','wall','terrain','woodpath','mover','crumble','phasepad',
+      'spinbridge','trampoline','speedpad','rock','metal'].includes(c.t)) {
+    const normal = !(c.t === 'mesh' && c.solid === false) && !c.invisible && !(c.t === 'platform' && c.shoreProfile);
+    flags.edgeGrinding = { value: c.edgeGrinding ?? normal, set(on) {
+      if (on === normal) delete c.edgeGrinding; else c.edgeGrinding = on;
+    } };
+  }
+  if (!painted && (c.t === 'mesh' || c.t === 'vertramp') && c.solid !== false) {
+    if (!loop) flags.gravityTrack = { value: !!c.gravityTrack, set(on) {
+      if (on) c.gravityTrack = true; else delete c.gravityTrack;
+    } };
+    flags.skateCamera = { value: !!c.skateCamera, set(on) {
+      if (on) c.skateCamera = true; else delete c.skateCamera;
+    } };
+  }
+  if (loop) {
+    choices.loopKind = selector(loopProfile(c), ['vertical','side','wall'], value => setLoopProfile(c, value));
+    if (c.loopKind !== 'wall') flags.loopSide = { value: !!c.loopSide, set(on) { setLoopProfile(c, on ? 'side' : 'vertical'); } };
+  }
+  if (c.t === 'rail') {
+    if (c.turning) {
+      const index = c.turning.axis.findIndex(n => n === 1);
+      if (index >= 0 && c.turning.axis.every((v, i) => i === index || v === 0))
+        choices.turnAxis = selector(['x','y','z'][index], ['x','y','z'], axis => {
+          c.turning!.axis = axis === 'x' ? [1,0,0] : axis === 'y' ? [0,1,0] : [0,0,1];
+        });
+    } else {
+      flags.floating = { value: !!c.floating, set(on) {
+        if (on) {
+          c.floating = true;
+          if (c.axis === 'y') c.axis = 'x';
+          if ((c.amp ?? 0) <= 0) c.amp = 6;
+          if ((c.speed ?? .6) <= 0) c.speed = .6;
+        } else {
+          delete c.floating;
+          if (c.dkind === 'carvedlog') delete c.dkind;
+        }
+      } };
+      if (c.floating && (!c.pts || c.pts.length === 2) && (!c.dkind || c.dkind === 'carvedlog'))
+        flags.carvedLog = { value: c.dkind === 'carvedlog', set(on) {
+          if (on) c.dkind = 'carvedlog'; else delete c.dkind;
+        } };
+    }
+    flags.trip = { value: !!c.trip, set(on) { if (on) c.trip = true; else delete c.trip; } };
+  }
+  if (c.t === 'trickgate' || c.t === 'trickrail')
+    choices.trick = selector(c.trick ?? 'kick', DECK_TRICKS.map(t => t.kind), value => { c.trick = value; });
+  if (c.t === 'zone') {
+    choices.dir = selector(c.dir ?? 'E', c.laneTurn ? ['E','W'] : ['E','W','N','S'], dir => {
+      c.dir = dir;
+      if (dir === 'N' || dir === 'S') delete c.sideOn;
+    });
+    if (!c.laneTurn && c.dir !== 'N' && c.dir !== 'S')
+      flags.sideOn = { value: !!c.sideOn, set(on) { if (on) c.sideOn = true; else delete c.sideOn; } };
+  }
+  if (c.t === 'vertramp') {
+    choices.vkind = selector(c.vkind ?? 'quarter', ['quarter','half'], value => {
+      c.vkind = value;
+      if (value !== 'half') {
+        delete c.fatalOnFoot; delete c.wallRise; delete c.wallDeck;
+        if (c.sideOn && !canUseSidePipe(c)) c.yaw = 0;
+      }
+    });
+    if (!c.sideOn) flags.vert = { value: c.vert !== false, set(on) {
+      if (on) delete c.vert;
+      else { c.vert = false; delete c.hangLock; }
+    } };
+    if (canUseSidePipe(c)) flags.sideOn = { value: !!c.sideOn, set(on) {
+      if (on) c.sideOn = true;
+      else {
+        delete c.sideOn; delete c.fatalOnFoot; delete c.wallRise; delete c.wallDeck;
+        if (c.axis === 'y') { delete c.axis; delete c.amp; delete c.speed; delete c.phase; }
+      }
+    } };
+    const lift = c.axis === 'y' && c.amp !== undefined;
+    if (c.sideOn) {
+      flags.pipeLift = { value: lift, set(on) {
+        if (on) { c.axis = 'y'; c.amp = 2; c.speed = .6; c.rails = false; }
+        else { delete c.axis; delete c.amp; delete c.speed; delete c.phase; }
+      } };
+      if (c.vkind === 'half') {
+        flags.fatalOnFoot = { value: !!c.fatalOnFoot, set(on) {
+          if (on) c.fatalOnFoot = true; else delete c.fatalOnFoot;
+        } };
+        flags.separateWalls = { value: !!(c.wallRise || c.wallDeck), set(on) {
+          if (on) {
+            c.wallRise ??= [c.rise ?? 6, c.rise ?? 6];
+            c.wallDeck ??= [c.deck ?? 0, c.deck ?? 0];
+          } else { delete c.wallRise; delete c.wallDeck; }
+        } };
+      }
+    }
+    if (c.vert !== false && c.pts)
+      flags.hangLock = { value: c.hangLock ?? !!data?.skatepark, set(on) { c.hangLock = on; } };
+    if (!lift) flags.rails = { value: c.rails ?? !c.sideOn, set(on) { c.rails = on; } };
+  }
+  if (c.t === 'terrain') flags.berms = { value: !!c.berms, set(on) { if (on) c.berms = true; else delete c.berms; } };
+  if (c.t === 'woodpath') {
+    flags.scaffold = { value: !!c.scaffold, set(on) { c.scaffold = on; } };
+    flags.supports = { value: c.supports ?? !!c.scaffold, set(on) { c.supports = on; } };
+    flags.rails = { value: c.rails ?? !!c.scaffold, set(on) { c.rails = on; } };
+  }
+  if (c.t === 'speedpad' || c.t === 'checkpoint')
+    flags.boards = { value: !!c.boards, set(on) { if (on) c.boards = true; else delete c.boards; } };
+  if (c.t === 'returnportal') flags.airOnly = { value: !!c.airOnly, set(on) { c.airOnly = on; } };
+  return { flags, choices };
+}

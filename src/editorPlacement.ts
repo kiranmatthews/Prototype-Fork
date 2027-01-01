@@ -1,4 +1,5 @@
 import { isPlatformPreset, placementOffset, platformPresets } from "./editorPlatforms";
+import { elementPresets, isElementPreset } from "./editorElements";
 import { liveCrates, type Placement } from "./editorPlaytest";
 import type { CustomComponent } from "./level";
 
@@ -58,6 +59,11 @@ export class PlacementControls {
         ["phasepad","slotstep","crumble","spinbridge"].includes(key) ? timed : moving;
       section.appendChild(new Option(preset.label, key));
     }
+    const sections = new Map<string, HTMLOptGroupElement>([['Walls', walls]]);
+    for (const [key, preset] of Object.entries(elementPresets)) {
+      if (!sections.has(preset.group)) sections.set(preset.group, group(preset.group));
+      sections.get(preset.group)!.appendChild(new Option(preset.label, key));
+    }
     this.hint.className = "ed-dim";
     const anchors = document.createElement("div");
     anchors.className = "ed-grid";
@@ -106,7 +112,7 @@ export class PlacementControls {
 
   private spec(): Placement {
     const type = this.kind.value;
-    if (isPlatformPreset(type)) return { type, snap: this.snap.checked };
+    if (isPlatformPreset(type) || isElementPreset(type)) return { type, snap: this.snap.checked };
     return { type: "crate", kind: type as keyof typeof liveCrates, snap: this.snap.checked };
   }
 
@@ -137,7 +143,8 @@ export class PlacementControls {
     this.origin = origin && [origin[0], origin[1] - placementOffset(type), origin[2]];
     this.panel.dataset.placing = "true";
     this.kind.value = type === "crate" ? c.kind ?? "wood" : type;
-    this.hint.textContent = c.t === "spinbridge" ? "XYZ marks the hinge. Spin to lower the bridge toward +X." :
+    this.hint.textContent = isElementPreset(type) ? elementPresets[type].hint :
+      c.t === "spinbridge" ? "XYZ marks the hinge. Spin to lower the bridge toward +X." :
       c.t === "platform" ? "XYZ marks the centre of the block." :
       c.t === "wallpath" ? "XYZ marks the base. Double-click in a work view to edit the path." :
       c.t === "slotstep" ? "XYZ marks the extended top. The slot sits on the −Z side before yaw." :

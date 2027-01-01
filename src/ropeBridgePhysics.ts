@@ -32,6 +32,19 @@ export class RopeBridgePhysics {
   awake=false;
   readonly diagnostics={ticks:0,impacts:0,maxDisplacement:0,maxSpeed:0};
 
+  /** An unchanged span rebuilt by the live editor keeps its fixed-step
+   * displacement and momentum. Loads belong to the new scene. */
+  inheritMotion(previous: RopeBridgePhysics): void {
+    if (this.length !== previous.length) return;
+    this.y.set(previous.y); this.z.set(previous.z);
+    this.vy.set(previous.vy); this.vz.set(previous.vz);
+    this.time = previous.time;
+    this.awake = previous.awake;
+    this.accumulator = previous.accumulator;
+    this.quiet = previous.quiet;
+    this.bonkTime = previous.bonkTime;
+  }
+
   constructor(readonly length:number) {
     if(!Number.isFinite(length)||length<.1||length>2000)throw new Error('Invalid suspension span');
     this.count=Math.max(2,Math.min(35,Math.ceil(length/2)))+1;

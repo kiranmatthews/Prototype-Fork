@@ -1,4 +1,4 @@
-import { moverHandles, platformGuide } from "./editorPlatformGuide";
+import { moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
 import {
   canConvertDeck, convertDeck, deckDimension, deckVariants, fitsDeck, makePlatform, mechanismOffset,
   platformControls, platformPresets, sequenceLabels, sequenceOptions, sequencePlatforms,
@@ -6,11 +6,13 @@ import {
 } from "./editorPlatforms";
 import { editorField, editorNumber, liveCrateKind, pieceLabel, planPlatformEdit, platformAliases, PlaytestTargets, type EditorTarget, type EditorValues,
   type EditorSnapshot, type EditorView, type Placement, type PointerSample } from "./editorPlaytest";
+import { elementControls, type ElementFlag, type ElementChoice } from "./editorElementControls";
+import { elementPresets, elementType, isElementPreset, makeEnemy, rebuildLoop, loopYaw, resizeWater, waterRectangle, deckPins, selfPinned, type ElementPreset } from "./editorElements";
 import { PlacementControls } from "./editorPlacement";
 import type { Player } from "./player";
 import {meshScenerySolid,decorScenerySolid} from './worldSurfaceBinding';
 import { trampolineBounce } from './trampolineSurface';
-import { ICE_SURFACE, FALL_AWAY_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
+import { FALL_AWAY_SURFACE } from './surfaceBehavior';
 import {BLOCKWORKS_SURFACE_KINDS,type BlockworksSurfaceKind} from './blockworksSurfaces';
 // One in-game editor over source-owned level data. Fast changes update the
 // native world from a working copy. Structural edits rebuild from that copy.
@@ -27,13 +29,13 @@ import {BLOCKWORKS_SURFACE_KINDS,type BlockworksSurfaceKind} from './blockworksS
 
 import {BLOCKWORKS_ASSET_KINDS, type BlockworksAssetKind} from './blockworksAssets';
 import * as THREE from "three";
+import { COLOURED_GEMS } from "./colouredGems";
 import {ENEMY_KINDS} from './enemies/types';
 import {ENEMY_NAMES,ENEMY_ROSTER} from './enemies/catalog';
 import {enemyQuarter, enemyFacingLabel, isDirectionalEnemy} from './enemies/direction';
 import { EditorEnvironment } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
 import { LADDER, RIGGING } from "./ladder";
-import { createLoopMeshData } from "./loopRide";
 import { withPortableAtmosphere } from "./levelAtmosphere";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TUNING } from "./tuning";
@@ -41,7 +43,6 @@ import { CAMPAIGN_MAP_HUBS, resolveMedalTimes, editMedalTime, TIME_MEDALS, type 
 import {
   Level,
   CustomComponent,
-  EnemyKind,
   CustomLevelData,
   CustomGroup,
   DECK_TRICKS,
@@ -51,8 +52,6 @@ import {
   migrateCustomLevel,
   normalizeCustomLevelData,
   CARRIED_KINDS,
-  FOLLOWS_LANE_FLOOR,
-  type CarriedKind,
   prepareUserLevelChange,
   commitPreparedUserLevelChange,
   PreparedUserLevelChange,
@@ -581,6 +580,32 @@ const DECOR_DEFAULTS: Record<DecorKind, Partial<CustomComponent>> = {
   slab: { w: 1 },
 };
 
+// Both work-view palette buttons and player-camera previews start here.
+function elementItem(type: ElementPreset, keywords = ""): Pick<PalItem, "preview" | "keywords" | "make"> {
+  const preset = elementPresets[type];
+  return {
+    preview: type, keywords: [type, preset.label, keywords].join(" "),
+    make: at => preset.make([at.x, at.y + preset.offset, at.z]),
+  };
+}
+
+function loopItem(type: "loop" | "sideLoop" | "wallLoop"): PalItem {
+  return {
+    ...elementItem(type, "ring banked skate ride"),
+    label: elementPresets[type].label.toLowerCase(),
+    icon: x => {
+      x.strokeStyle = "#ffc14e";
+      x.lineWidth = 2;
+      x.beginPath();
+      x.ellipse(9, 8, 6, type === "wallLoop" ? 3 : 6, type === "wallLoop" ? -.3 : 0, 0, Math.PI * 2);
+      x.stroke();
+      x.fillStyle = "#7fd4e8";
+      x.fillRect(0, 14, 9, 2); x.fillRect(9, type === "wallLoop" ? 10 : 14, 9, 2);
+      if (type === "sideLoop") glyph(x, "→", "#fff2c4");
+    },
+  };
+}
+
 const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
   {
     title: "TERRAIN",
@@ -601,6 +626,31 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         label: "ice platform", preview: "ice", keywords: "slippery frozen",
         icon: x => box(x, "#a2edff", "#4399ca"),
         make: at => makePlatform("ice", at.toArray()),
+      },
+      {
+        label: "sticky floor", ...elementItem("sticky", "glue slime soft trudge"),
+        icon: x => {
+          x.fillStyle = "#f66bb6";
+          x.fillRect(1, 5, 16, 5);
+          for (const [xx, len] of [[3,4],[8,7],[14,3]]) x.fillRect(xx, 9, 2, len);
+          x.fillStyle = "#ffd9ed"; x.fillRect(3, 6, 8, 1);
+        },
+      },
+      {
+        label: "slow floor", ...elementItem("slowFloor", "speed limit soft ground"),
+        icon: x => { box(x, "#58b8af", "#286f7e"); glyph(x, "≪", "#e7ffff"); },
+      },
+      {
+        label: "crawl tunnel roof", ...elementItem("crawlRoof", "crouch slide under low ceiling"),
+        icon: x => { x.fillStyle = "#98a7bc"; x.fillRect(1, 2, 16, 6); glyph(x, "→", "#68dcf6"); },
+      },
+      {
+        label: "swimmable water", ...elementItem("water", "swim pool lake"),
+        icon: x => { box(x, "#2c86b8", "#55cbe5"); glyph(x, "≈", "#d8f3ff"); },
+      },
+      {
+        label: "tidal pool", ...elementItem("tidalPool", "water rising tide current swim"),
+        icon: x => { box(x, "#2388af", "#54bfed"); glyph(x, "↕", "#caffff"); },
       },
       {
         label: "spin bridge",
@@ -639,21 +689,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.lineTo(17, 6);
           x.stroke();
         },
-        make: (at) => ({
-          t: "terrain",
-          p: [at.x, at.y, at.z],
-          w: 12,
-          amp: 0.45,
-          berms: true,
-          pts: [
-            [0, 0],
-            [2.5, -14],
-            [1, -28],
-            [-2, -42],
-            [-2.5, -56],
-            [0, -70],
-          ] as [number, number][],
-        }),
+        ...elementItem("terrain"),
       },
       {
         label: "draw ground",
@@ -696,25 +732,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
             x.stroke();
           }
         },
-        make: (at) => ({
-          t: "woodpath",
-          p: [at.x, at.y, at.z],
-          w: 6,
-          curve: "spline",
-          scaffold: true,
-          supports: true,
-          rails: true,
-          spacing: 0.55,
-          baySpacing: 4.5,
-          supportDepth: 3,
-          pts: [
-            [0, 0, 0, 0, 0],
-            [2, -12, 0, 1, 3],
-            [-1, -24, 0, 2.5, -3],
-            [0, -36, 0, 3, 0],
-          ],
-          widths: [6, 6.5, 5.5, 6],
-        }),
+        ...elementItem("woodpath"),
       },
       {
         label: "ramp",
@@ -798,134 +816,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.lineTo(13, 14);
           x.stroke();
         },
-        make: (at) => ({
-          t: "rail",
-          p: [at.x, at.y + 1, at.z],
-          len: 12,
-          yaw: 0,
-        }),
-      },
-      {
-        label: "halfpipe",
-        icon: (x) => {
-          x.strokeStyle = "#aab4ba";
-          x.lineWidth = 2.5;
-          x.beginPath();
-          x.moveTo(2, 4);
-          x.quadraticCurveTo(2, 15, 9, 15);
-          x.quadraticCurveTo(16, 15, 16, 4);
-          x.stroke();
-        },
-        make: (at) => ({
-          t: "vertramp",
-          p: [at.x, at.y, at.z],
-          len: 36,
-          rise: 6,
-          w: 3,
-          vkind: "half",
-        }),
-      },
-      {
-        label: "quarter vert",
-        icon: (x) => {
-          x.strokeStyle = "#7fd4e8";
-          x.lineWidth = 2.5;
-          x.beginPath();
-          x.moveTo(2, 15);
-          x.lineTo(8, 15);
-          x.quadraticCurveTo(16, 15, 16, 4);
-          x.stroke();
-        },
-        make: (at) => ({
-          t: "vertramp",
-          p: [at.x, at.y, at.z],
-          len: 30,
-          rise: 6,
-          w: 3,
-          vkind: "quarter",
-        }),
-      },
-      {
-        label: "half vert",
-        icon: (x) => {
-          x.strokeStyle = "#7fd4e8";
-          x.lineWidth = 2.5;
-          x.beginPath();
-          x.moveTo(2, 4);
-          x.quadraticCurveTo(2, 15, 9, 15);
-          x.quadraticCurveTo(16, 15, 16, 4);
-          x.stroke();
-        },
-        make: (at) => ({
-          t: "vertramp",
-          p: [at.x, at.y, at.z],
-          len: 30,
-          rise: 6,
-          w: 3,
-          vkind: "half",
-        }),
-      },
-      // bowl parts: a quarter swept round a filleted corner, and a whole pool.
-      // Both stop short of vertical (arc 60) and carry a deck — pool rules.
-      {
-        label: "bowl corner",
-        icon: (x) => {
-          x.strokeStyle = "#7fd4e8";
-          x.lineWidth = 2.5;
-          x.beginPath();
-          x.arc(3, 3, 12, 0, Math.PI / 2);
-          x.stroke();
-          x.strokeStyle = "#3d6b78";
-          x.lineWidth = 1.5;
-          x.beginPath();
-          x.arc(3, 3, 6, 0, Math.PI / 2);
-          x.stroke();
-        },
-        make: (at) => ({
-          t: "vertramp",
-          p: [at.x, at.y, at.z],
-          pts: [
-            [-12, -12, 0, 0],
-            [12, -12, 10, 0],
-            [12, 12, 0, 0],
-          ],
-          rise: 6,
-          w: 2,
-          vkind: "quarter",
-          arc: 60,
-          deck: 2.3,
-        }),
-      },
-      {
-        label: "bowl",
-        icon: (x) => {
-          x.strokeStyle = "#7fd4e8";
-          x.lineWidth = 2.5;
-          x.beginPath();
-          x.ellipse(9, 9, 7, 5.5, 0, 0, 7);
-          x.stroke();
-          x.strokeStyle = "#3d6b78";
-          x.lineWidth = 1.5;
-          x.beginPath();
-          x.ellipse(9, 9, 3.4, 2.6, 0, 0, 7);
-          x.stroke();
-        },
-        make: (at) => ({
-          t: "vertramp",
-          p: [at.x, at.y, at.z],
-          pts: [
-            [-13, -8, 5, 0],
-            [13, -8, 5, 0],
-            [13, 8, 5, 0],
-            [-13, 8, 5, 0],
-          ],
-          rise: 6,
-          w: 2,
-          vkind: "quarter",
-          arc: 60,
-          deck: 2.3,
-          closed: true,
-        }),
+        ...elementItem("rail", "bar"),
       },
       {
         label: "crumble",
@@ -953,10 +844,166 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.fillStyle = "#0a0a10";
           x.fillRect(3.5, 7.5, 11, 4);
         },
-        make: (at) => ({ t: "pit", p: [at.x, at.y, at.z], s: [6, 1, 6] }),
+        ...elementItem("pit"),
       },
       // (No rock, boulder or spire: the faceted boulder is no longer offered. The sand and sandstone
       // outcrops already placed in levels still select, edit and save.)
+    ],
+  },
+  {
+    title: "CLIMBING & ROPES",
+    items: [
+      ...(["ladder", "ropeladder"] as const).map((t): PalItem => ({
+        label: t === "ladder" ? "fixed ladder" : "rope ladder",
+        icon: (x) => {
+          x.fillStyle = t === "ladder" ? "#f69323" : "#a8845a";
+          for (const rail of [4, 12]) x.fillRect(rail, 1, 2, 16);
+          x.fillStyle = t === "ladder" ? "#dce8ef" : "#ffbe68";
+          for (let y = 2; y <= 14; y += 4) x.fillRect(3, y, 12, 1.5);
+        },
+        ...elementItem(t, "climb rungs"),
+      })),
+      {
+        label: "climbing net · rigging",
+        icon: (x) => {
+          x.fillStyle = "#a8845a";
+          for (let i = 2; i <= 14; i += 4) x.fillRect(i, 2, 1.5, 15);
+          x.fillStyle = "#ffbe68";
+          for (let y = 3; y <= 15; y += 4) x.fillRect(2, y, 14, 1.5);
+          x.fillStyle = "#d62831";
+          for (const i of [0, 14]) x.fillRect(i, 1, 4, 4);
+        },
+        ...elementItem("rigging", "web cargo ladder rope"),
+      },
+      {
+        label: "rope swing",
+        icon: (x) => {
+          x.strokeStyle = "#a8845a";
+          x.lineWidth = 1.5;
+          x.beginPath();
+          x.moveTo(8, 2);
+          x.quadraticCurveTo(9, 8, 12, 13);
+          x.stroke();
+          x.fillStyle = "#7a5c3a";
+          x.fillRect(11, 6, 2.4, 1.6);
+          x.beginPath();
+          x.arc(12.2, 13.5, 1.8, 0, 7);
+          x.fill();
+        },
+        ...elementItem("ropeswing"),
+      },
+      {
+        label: "ferry rope",
+        icon: (x) => {
+          x.strokeStyle = "#6a7078"; // the travelling anchor track
+          x.lineWidth = 1.5;
+          x.beginPath();
+          x.moveTo(2, 3);
+          x.lineTo(16, 3);
+          x.stroke();
+          x.strokeStyle = "#a8845a";
+          x.beginPath();
+          x.moveTo(9, 3);
+          x.quadraticCurveTo(10, 8, 12, 13);
+          x.stroke();
+          x.fillStyle = "#7a5c3a";
+          x.beginPath();
+          x.arc(12.2, 13.5, 1.8, 0, 7);
+          x.fill();
+          glyph(x, "↔", "#c8d4ff");
+        },
+        ...elementItem("ferryRope"),
+      },
+      {
+        label: "grind rope",
+        icon: (x) => {
+          x.strokeStyle = "#c2a878";
+          x.lineWidth = 2;
+          x.beginPath();
+          x.moveTo(2, 5);
+          x.quadraticCurveTo(9, 13, 16, 5);
+          x.stroke();
+          x.fillStyle = "#6b4a2a";
+          x.fillRect(1, 4, 2, 8);
+          x.fillRect(15, 4, 2, 8);
+        },
+        ...elementItem("rope", "tightrope sag grindable snap"),
+      },
+      {
+        label: "suspension bridge", ...elementItem("suspensionBridge", "rope swing hanging deck planks"),
+        icon: x => {
+          x.strokeStyle = "#e1ae66"; x.lineWidth = 2;
+          x.beginPath(); x.moveTo(1,5); x.quadraticCurveTo(9,15,17,5); x.stroke();
+          x.fillStyle = "#8ddad8"; x.fillRect(1,3,2,11); x.fillRect(15,3,2,11);
+        },
+      },
+    ],
+  },
+  {
+    title: "LOOPS & VERT",
+    items: [
+      loopItem("loop"), loopItem("sideLoop"), loopItem("wallLoop"),
+      ...(["halfpipe", "sidePipe", "liftPipe"] as const).map((type): PalItem => ({
+        label: elementPresets[type].label.toLowerCase(),
+        icon: (x) => {
+          x.strokeStyle = "#aab4ba";
+          x.lineWidth = 2.5;
+          x.beginPath();
+          x.moveTo(2, 4);
+          x.quadraticCurveTo(2, 15, 9, 15);
+          x.quadraticCurveTo(16, 15, 16, 4);
+          x.stroke();
+          if (type !== "halfpipe") glyph(x, type === "sidePipe" ? "↔" : "↕", "#68dcf6");
+        },
+        ...elementItem(type, "half vert half pipe"),
+      })),
+      {
+        label: "quarter vert",
+        icon: (x) => {
+          x.strokeStyle = "#7fd4e8";
+          x.lineWidth = 2.5;
+          x.beginPath();
+          x.moveTo(2, 15);
+          x.lineTo(8, 15);
+          x.quadraticCurveTo(16, 15, 16, 4);
+          x.stroke();
+        },
+        ...elementItem("quarterpipe", "quarterpipe"),
+      },
+      // bowl parts: a quarter swept round a filleted corner, and a whole pool.
+      // Both stop short of vertical (arc 60) and carry a deck — pool rules.
+      {
+        label: "bowl corner",
+        icon: (x) => {
+          x.strokeStyle = "#7fd4e8";
+          x.lineWidth = 2.5;
+          x.beginPath();
+          x.arc(3, 3, 12, 0, Math.PI / 2);
+          x.stroke();
+          x.strokeStyle = "#3d6b78";
+          x.lineWidth = 1.5;
+          x.beginPath();
+          x.arc(3, 3, 6, 0, Math.PI / 2);
+          x.stroke();
+        },
+        ...elementItem("bowlCorner"),
+      },
+      {
+        label: "bowl",
+        icon: (x) => {
+          x.strokeStyle = "#7fd4e8";
+          x.lineWidth = 2.5;
+          x.beginPath();
+          x.ellipse(9, 9, 7, 5.5, 0, 0, 7);
+          x.stroke();
+          x.strokeStyle = "#3d6b78";
+          x.lineWidth = 1.5;
+          x.beginPath();
+          x.ellipse(9, 9, 3.4, 2.6, 0, 0, 7);
+          x.stroke();
+        },
+        ...elementItem("bowl", "pool"),
+      },
     ],
   },
   {
@@ -1098,7 +1145,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           ])
             x.fillRect(rx, ry, 2, 2);
         },
-        make: (at) => ({ t: "metal", p: [at.x, at.y, at.z] }),
+        ...elementItem("metalBlock"),
       },
       {
         label: "checkpoint",
@@ -1106,7 +1153,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           box(x, "#2a5a8a", "#123049");
           glyph(x, "C", "#cfe8ff");
         },
-        make: (at) => ({ t: "checkpoint", p: [at.x, at.y + 0.5, at.z] }),
+        ...elementItem("checkpoint", "respawn board"),
       },
     ],
   },
@@ -1270,27 +1317,6 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         },
         penDraw: "woodpath",
       },
-      {
-        label: "rope",
-        icon: (x) => {
-          x.strokeStyle = "#c2a878";
-          x.lineWidth = 2;
-          x.beginPath();
-          x.moveTo(2, 5);
-          x.quadraticCurveTo(9, 13, 16, 5);
-          x.stroke();
-          x.fillStyle = "#6b4a2a";
-          x.fillRect(1, 4, 2, 8);
-          x.fillRect(15, 4, 2, 8);
-        },
-        make: (at) => ({
-          t: "rope",
-          p: [at.x, at.y + 2.5, at.z],
-          len: 12,
-          amp: 1.2,
-          shake: 3,
-        }),
-      },
     ],
   },
   {
@@ -1392,16 +1418,19 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.stroke();
           glyph(x, "↔", "#8ac8ff");
         },
-        make: (at) => ({
-          t: "rail",
-          p: [at.x, at.y + 1.7, at.z],
-          len: 14,
-          yaw: 0,
-          axis: "x",
-          amp: 5,
-          speed: 0.55,
-          phase: 0,
-        }),
+        ...elementItem("movingRail"),
+      },
+      {
+        label: "floating rail", ...elementItem("floatingRail", "water log drift"),
+        icon: x => { box(x, "#286f7e", "#55cbe5"); glyph(x, "↔", "#a7f7ff"); },
+      },
+      {
+        label: "rotating rail", ...elementItem("turningRail", "spin pivot turning grind"),
+        icon: x => glyph(x, "↻", "#e4d17a"),
+      },
+      {
+        label: "fire head", ...elementItem("firetiki", "flame tiki turret hazard"),
+        icon: x => { box(x, "#ae4732", "#ffc14e"); glyph(x, "♨", "#fff2c4"); },
       },
       {
         label: "torch",
@@ -1423,12 +1452,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.closePath();
           x.fill();
         },
-        make: (at) => ({
-          t: "torch",
-          p: [at.x, at.y, at.z],
-          rise: 2.2,
-          w: 1,
-        }),
+        ...elementItem("torch"),
       },
       {
         label: "vanishing pad",
@@ -1466,84 +1490,6 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         },
         make: at => makePlatform("slotstep", at.toArray()),
       },
-      ...(["ladder", "ropeladder"] as const).map((t): PalItem => ({
-        label: t === "ladder" ? "fixed ladder" : "rope ladder",
-        icon: (x) => {
-          x.fillStyle = t === "ladder" ? "#f69323" : "#a8845a";
-          for (const rail of [4, 12]) x.fillRect(rail, 1, 2, 16);
-          x.fillStyle = t === "ladder" ? "#dce8ef" : "#ffbe68";
-          for (let y = 2; y <= 14; y += 4) x.fillRect(3, y, 12, 1.5);
-        },
-        make: (at) => ({ t, p: [at.x, at.y + LADDER.length, at.z], len: LADDER.length }),
-      })),
-      {
-        label: "ship rigging",
-        icon: (x) => {
-          x.fillStyle = "#a8845a";
-          for (let i = 2; i <= 14; i += 4) x.fillRect(i, 2, 1.5, 15);
-          x.fillStyle = "#ffbe68";
-          for (let y = 3; y <= 15; y += 4) x.fillRect(2, y, 14, 1.5);
-          x.fillStyle = "#d62831";
-          for (const i of [0, 14]) x.fillRect(i, 1, 4, 4);
-        },
-        make: (at) => ({ t: "rigging", p: [at.x, at.y + LADDER.length, at.z], len: LADDER.length, w: RIGGING.width }),
-      },
-      {
-        label: "rope swing",
-        icon: (x) => {
-          x.strokeStyle = "#a8845a";
-          x.lineWidth = 1.5;
-          x.beginPath();
-          x.moveTo(8, 2);
-          x.quadraticCurveTo(9, 8, 12, 13);
-          x.stroke();
-          x.fillStyle = "#7a5c3a";
-          x.fillRect(11, 6, 2.4, 1.6);
-          x.beginPath();
-          x.arc(12.2, 13.5, 1.8, 0, 7);
-          x.fill();
-        },
-        make: (at) => ({
-          t: "ropeswing",
-          p: [at.x, at.y + 8, at.z],
-          len: 6,
-          amp: 0.85,
-          speed: 0,
-          phase: 0,
-        }),
-      },
-      {
-        label: "ferry rope",
-        icon: (x) => {
-          x.strokeStyle = "#6a7078"; // the travelling anchor track
-          x.lineWidth = 1.5;
-          x.beginPath();
-          x.moveTo(2, 3);
-          x.lineTo(16, 3);
-          x.stroke();
-          x.strokeStyle = "#a8845a";
-          x.beginPath();
-          x.moveTo(9, 3);
-          x.quadraticCurveTo(10, 8, 12, 13);
-          x.stroke();
-          x.fillStyle = "#7a5c3a";
-          x.beginPath();
-          x.arc(12.2, 13.5, 1.8, 0, 7);
-          x.fill();
-          glyph(x, "↔", "#c8d4ff");
-        },
-        make: (at) => ({
-          t: "ropeswing",
-          p: [at.x, at.y + 8, at.z],
-          len: 7,
-          amp: 0.7,
-          speed: 0,
-          phase: 0,
-          range: 5.5,
-          axis: "x",
-          cycle: 0.45,
-        }),
-      },
     ],
   },
   {
@@ -1567,7 +1513,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.lineTo(17, 9);
           x.stroke();
         },
-        make: (at) => ({ t: "camnode", p: [at.x, at.y + 1.5, at.z] }),
+        ...elementItem("camnode"),
       },
       {
         label: "travel zone",
@@ -1579,12 +1525,11 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.strokeRect(2, 5, 14, 9);
           glyph(x, "→", "#c9b2ff");
         },
-        make: (at) => ({
-          t: "zone",
-          p: [at.x, at.y, at.z],
-          s: [14, 1, 10],
-          dir: "E",
-        }),
+        ...elementItem("zone", "side scroll direction"),
+      },
+      {
+        label: "side-scrolling zone", ...elementItem("sideZone", "east west play line side on"),
+        icon: x => { x.fillStyle = "#6249ba"; x.fillRect(1, 4, 16, 10); glyph(x, "↔", "#e8eaff"); },
       },
     ],
   },
@@ -1593,23 +1538,13 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
     items: [
       ...ENEMY_KINDS.map((kind):PalItem=>({
         label: ENEMY_NAMES[kind],
+        preview: kind === "grunt" ? "enemy" : undefined,
         keywords: `enemy ${kind}`,
-        make: at=>({t:'enemy',p:[at.x,at.y+(kind==='skimmer'||kind==='railRider'?0:.5),at.z],foe:kind,
-          range: ENEMY_ROSTER[kind].range, speed: ENEMY_ROSTER[kind].speed,
-          ...(kind==='runner'?{yaw:90}:{}),
-        }),
+        make: at => makeEnemy(kind, [at.x, at.y + (kind === 'skimmer' || kind === 'railRider' ? 0 : .5), at.z]),
       })),
       {
-        label: "Moving grind rail",
-        keywords: "enemy grindosaurus",
-        make: (at) => ({
-          t: "grindosaurus",
-          p: [at.x, at.y, at.z],
-          range: 4,
-          speed: 1.5,
-          coverage: 0.65,
-          yaw: 0,
-        }),
+        label: "Grindosaurus · moving spine",
+        ...elementItem("grindosaurus", "enemy moving grind rail"),
       },
     ],
   },
@@ -1617,19 +1552,22 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
     title: "HAZARDS & THINGS",
     items: [
       {
+        label: "thorn cluster",
+        ...elementItem("thorn", "spikes thorns brambles"),
+        icon: x => {
+          x.fillStyle = THORN_DEFAULT_COLOR;
+          x.beginPath(); x.moveTo(1,15); x.lineTo(3,5); x.lineTo(6,12); x.lineTo(9,1);
+          x.lineTo(12,12); x.lineTo(16,5); x.lineTo(17,15); x.fill();
+        },
+      },
+      {
         label: "crusher",
         icon: (x) => {
           x.fillStyle = "#8f8f98";
           x.fillRect(3, 2, 12, 7);
           glyph(x, "↓", "#2a2a30");
         },
-        make: (at) => ({
-          t: "crusher",
-          p: [at.x, at.y, at.z],
-          s: [4, 3, 3],
-          cycle: 3.2,
-          phase: 0,
-        }),
+        ...elementItem("crusher"),
       },
       {
         label: "boulder",
@@ -1640,13 +1578,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.fill();
           glyph(x, "↕", "#3a2f26");
         },
-        make: (at) => ({
-          t: "stone",
-          p: [at.x, at.y, at.z],
-          range: 20,
-          speed: 6,
-          radius: 0.9,
-        }),
+        ...elementItem("stone"),
       },
       {
         label: "pendulum",
@@ -1662,14 +1594,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.arc(13.5, 13, 3, 0, 7);
           x.fill();
         },
-        make: (at) => ({
-          t: "pendulum",
-          p: [at.x, at.y + 7, at.z],
-          len: 5,
-          amp: 1.0,
-          speed: 1.6,
-          phase: 0,
-        }),
+        ...elementItem("pendulum", "chain grab swinging ball"),
       },
       {
         label: "trampoline pad",
@@ -1701,13 +1626,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.stroke();
           glyph(x, "F", "#ff75a6");
         },
-        make: (at) => ({
-          t: "trickgate",
-          p: [at.x, at.y + 3, at.z],
-          s: [12, 8, 0.6],
-          trick: "kick",
-          radius: 2.2,
-        }),
+        ...elementItem("trickgate"),
       },
       {
         label: "trick rail",
@@ -1720,13 +1639,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.stroke();
           glyph(x, "F", "#ff75a6");
         },
-        make: (at) => ({
-          t: "trickrail",
-          p: [at.x, at.y + 1, at.z],
-          len: 12,
-          yaw: 0,
-          trick: "kick",
-        }),
+        ...elementItem("trickrail"),
       },
       {
         label: "return portal",
@@ -1738,14 +1651,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.stroke();
           glyph(x, "↪", "#efe8ff");
         },
-        make: (at) => ({
-          t: "returnportal",
-          p: [at.x, at.y, at.z],
-          s: [3, 4, 1.2],
-          to: [at.x, at.y, at.z + 12],
-          exitYaw: 180,
-          airOnly: false,
-        }),
+        ...elementItem("returnportal"),
       },
       {
         label: "wumpa",
@@ -1757,7 +1663,12 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.fillStyle = "#3a9a4a";
           x.fillRect(8, 3, 2, 3);
         },
-        make: (at) => ({ t: "wumpa", p: [at.x, at.y + 1.2, at.z] }),
+        ...elementItem("wumpa"),
+      },
+      {
+        label: "coloured gem",
+        ...elementItem("colouredgem", "colored gem secret hidden exploration"),
+        icon: x => glyph(x, "◆", "#ffda44"),
       },
       {
         label: "crystal",
@@ -1771,7 +1682,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.closePath();
           x.fill();
         },
-        make: (at) => ({ t: "crystal", p: [at.x, at.y + 0.5, at.z] }),
+        ...elementItem("crystal"),
       },
       {
         label: "finish gate",
@@ -1784,7 +1695,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
             x.fillRect(5 + i * 2, 4, 2, 3);
           }
         },
-        make: (at) => ({ t: "gate", p: [at.x, at.y, at.z] }),
+        ...elementItem("gate"),
       },
       {
         label: "tt clock",
@@ -1807,7 +1718,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.lineTo(12, 10);
           x.stroke();
         },
-        make: (at) => ({ t: "clock", p: [at.x, at.y, at.z] }),
+        ...elementItem("clock"),
       },
       {
         label: "combo orb",
@@ -1819,7 +1730,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.fillRect(7, 3, 4, 13);
           x.fillRect(3, 8, 13, 4);
         },
-        make: (at) => ({ t: "comboorb", p: [at.x, at.y, at.z] }),
+        ...elementItem("comboorb"),
       },
     ],
   },
@@ -1834,22 +1745,22 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
       {
         label: "bonus entrance",
         icon: x => glyph(x, "?", "#ffbd67"),
-        make: at => ({ t: "bonusplatform", p: [at.x, at.y, at.z], to: [at.x, at.y, at.z + 4] }),
+        ...elementItem("bonusplatform"),
       },
       {
         label: "ragdoll zone",
         icon: x => glyph(x, "↯", "#e7a5ff"),
-        make: at => ({ t: "tumblezone", p: [at.x, at.y, at.z], s: [6, 4, 6] }),
+        ...elementItem("tumblezone"),
       },
       {
         label: "lightning",
         icon: x => glyph(x, "ϟ", "#74ecff"),
-        make: at => ({ t: "bolt", p: [at.x, at.y, at.z], cue: { by: "runner", zone: [at.x, at.y + 10, at.z, 40, 40, 1] }, bolt: { mark: 2.5 } }),
+        ...elementItem("bolt", "storm"),
       },
       {
         label: "coast safety wall",
         icon: x => glyph(x, "∣", "#86d9ee"),
-        make: at => ({ t: "coastwall", p: [at.x, at.y, at.z], pts: [[0, 0], [0, -12]], w: 0.5, rise: 12 }),
+        ...elementItem("coastwall", "invisible barrier"),
       },
       {
         label: "editable mesh",
@@ -2625,7 +2536,7 @@ export class Editor {
     return {
       level: this.targetId, x, y, overCanvas, canvas: canvas ? { ...canvas } : null,
       point: hit ? [...hit.point] as CustomComponent["p"] : null,
-      normal: hit?.normal?.slice(), index, name: c?.nm || (c && pieceLabel(c)), type: c?.t,
+      normal: hit?.normal?.slice(), index, name: c?.nm || (c && pieceLabel(c)), type: c?.t, preset: c && elementType(c),
       kind: c?.kind ?? (c?.t === "crate" ? "wood" : undefined),
       editable: !!c && !this.isLockedIdx(index),
       live: !!this.playtest?.fields(index).length,
@@ -2646,7 +2557,7 @@ export class Editor {
   private previewBox(): THREE.Mesh {
     const geometry = new THREE.BoxGeometry();
     const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-      color: 0x48e7ff, transparent: true, opacity: .32, depthWrite: false,
+      color: 0x48e7ff, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide,
     }));
     mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0xb5faff })));
     mesh.userData.noShadow = true;
@@ -2662,7 +2573,7 @@ export class Editor {
     this.placement = { piece, mesh, guide };
     if (guide) this.scene.add(guide);
     this.playtest!.posePreview(mesh, piece);
-    this.placementControls?.preview(piece, spec.snap, origin, spec.type);
+    this.placementControls?.preview(piece, spec.snap, origin, elementType(piece) ?? spec.type);
     this.updatePlaytestStatus();
     this.showMessage("Click a surface to move the preview");
   }
@@ -2682,7 +2593,7 @@ export class Editor {
     if (!piece) throw new Error("Provide an object or preview one first");
     // Composite pieces own clocks, rail paths, materials and sometimes a hierarchy.
     // Use the same validated transaction and native builder as palette placement.
-    if (this.forkOnFirstCommit || this.data.downhill || piece.invisible || piece.slip ||
+    if (this.forkOnFirstCommit || this.data.downhill || piece.invisible || piece.slip || elementType(piece) ||
         !["crate", "wall", "platform", "ramp"].includes(piece.t)) {
       if (!this.addBatch([this.takeNextTimedTurn(piece)])) throw new Error("Placement rejected");
       this.cancelPlacement();
@@ -2781,9 +2692,22 @@ export class Editor {
     const c = this.data.components[this.selected];
     const preview = this.placement?.piece;
     const pieces = this.sel.map(i => this.data.components[i]);
-    const single = pieces.length === 1 && c;
+    const single = pieces.length === 1 ? c : undefined;
     const fields: EditorValues = Object.fromEntries([...this.selectionFields()].map(([key, f]) => [key, f.get()]));
+    if (single?.t === "thorn") {
+      fields.color = single.color ?? THORN_DEFAULT_COLOR;
+      fields.seed = single.seed ?? "";
+    }
     const controls = single ? platformControls(single) : undefined;
+    const extra = single ? elementControls(single, this.data) : undefined;
+    const choices: Record<string, string[]> = {};
+    if (extra) {
+      for (const [key, option] of Object.entries(extra.choices)) {
+        fields[key] = option.value;
+        choices[key] = option.choices;
+      }
+      for (const [key, flag] of Object.entries(extra.flags)) fields[key] = flag.value;
+    }
     if (controls?.axis) fields.axis = controls.axis.value;
     if (controls) for (const [key, flag] of Object.entries(controls.flags)) fields[key] = flag.value;
     const aliases = single ? Object.fromEntries(Object.entries(platformAliases(single))
@@ -2791,13 +2715,13 @@ export class Editor {
     return {
       level: this.targetId, course: this.targetName, mode: "editor", view: this.view,
       selection: [...this.sel], index: this.selected, name: c?.nm || (c?.t === "crate" ? pieceLabel(c) : undefined),
-      type: c?.t, kind: c?.kind ?? (c?.t === "crate" ? "wood" : undefined), position: c?.p.slice(),
+      type: c?.t, preset: c && elementType(c), kind: c?.kind ?? (c?.t === "crate" ? "wood" : undefined), position: c?.p.slice(),
       ...this.playtest?.describe(this.data, this.selected),
       ...(this.playtest && {
         pointer: this.pointerContext(),
         camera: { position: this.camera.position.toArray(), direction: this.camera.getWorldDirection(new THREE.Vector3()).toArray(),
           viewport: this.dom.getBoundingClientRect().toJSON() },
-        preview: preview ? { type: preview.t, kind: preview.kind, position: preview.p.slice(), applied: false } : null,
+        preview: preview ? { type: preview.t, preset: elementType(preview), kind: preview.kind, position: preview.p.slice(), applied: false } : null,
         applied: !!c, renderState: this.renderState, rendered: this.renderState === "rendered",
         // Report each member of a batch. The top-level fields describe
         // the primary selection only, even when the rest are off camera.
@@ -2817,6 +2741,7 @@ export class Editor {
       }),
       fields, aliases,
       options: {
+        ...choices,
         ...(controls?.axis && { axis: controls.axis.choices }),
         convertTo: this.conversionOptions(pieces), sequence: sequenceOptions(pieces),
       },
@@ -2875,7 +2800,7 @@ export class Editor {
     if (!values || typeof values !== "object" || Array.isArray(values) || !Object.keys(values).length)
       throw new Error("Provide inspector fields and values");
     const index = this.selected, original = this.data.components[index];
-    const { inputs, draft } = this.sel.length === 1 ? planPlatformEdit(original, values) :
+    const { inputs, draft } = this.sel.length === 1 ? planPlatformEdit(original, values, this.data) :
       { inputs: new Map(Object.entries(values)), draft: undefined };
     // A switch can expose new numeric rows (e.g. radius Z or pickup floor).
     // Bind those setters to the draft. Invalid combinations leave the old
@@ -2906,7 +2831,7 @@ export class Editor {
     const live = !draft && this.sel.length === 1 && [...inputs.keys()].every(k => this.playtest?.fields(index).includes(k));
     if (!(live ? this.commitInPlay("") : this.commit()))
       throw new Error(this.statusEl?.textContent || "Change rejected");
-    if (draft || original.t === "mover") this.renderProps();
+    if (draft || original.t === "mover" || original.t === "vertramp" || elementType(original)) this.renderProps();
   }
 
   enter(target: LevelEntry, initialData?: CustomLevelData, player?: Player, follow = false): void {
@@ -4651,12 +4576,10 @@ export class Editor {
     const sLocZ = Math.hypot(sn * sx, cs * sz);
     const horizontal = (sLocX + sLocZ) / 2;
     if (c.t === "mesh" && c.loopRadius !== undefined) {
-      c.loopRadius *= sy;
+      c.loopRadius *= c.loopKind === "wall" ? sLocZ : sy;
       c.w = (c.w ?? 12) * sLocX;
-      c.loopOffset = (c.loopOffset ?? 0) * sLocX;
-      Object.assign(c, createLoopMeshData(c.loopRadius, c.w, c.loopOffset,
-        (c.vertices?.length ?? 966) / 6 - 1));
-      c.s = [1, 1, 1];
+      c.loopOffset = (c.loopOffset ?? 0) * (c.loopKind === "wall" ? sy : sLocX);
+      rebuildLoop(c);
       return;
     }
     if (c.t === "mesh" && c.vertices) {
@@ -4905,8 +4828,10 @@ export class Editor {
       if (!c || c.t !== "mesh" || c.loopRadius === undefined) continue;
       const a = THREE.MathUtils.degToRad(c.yaw ?? 0), cs = Math.cos(a), sn = Math.sin(a);
       const localX = Math.hypot(cs * sx, sn * sz), localZ = Math.hypot(sn * sx, cs * sz);
-      const radius = c.loopRadius * sy, width = (c.w ?? 12) * localX, offset = (c.loopOffset ?? 0) * localX;
-      if (Math.abs(cs * sn * (sx - sz)) > 1e-7 || Math.abs(localZ - sy) > 1e-7 ||
+      const wall = c.loopKind === "wall";
+      const radius = c.loopRadius * (wall ? localZ : sy), width = (c.w ?? 12) * localX;
+      const offset = (c.loopOffset ?? 0) * (wall ? sy : localX);
+      if (Math.abs(cs * sn * (sx - sz)) > 1e-7 || Math.abs(localZ - sy) > 1e-7 || (wall && Math.abs(localX - localZ) > 1e-7) ||
           radius < 4 || radius > 80 || width < 2 || width > 40 || Math.abs(offset) > 80) {
         this.showMessage("KEEP THE LOOP CIRCULAR", "use proportional scaling or edit its radius, width, and exit offset in the inspector");
         return;
@@ -5653,7 +5578,7 @@ export class Editor {
   }
 
   private handleDefsFor(c: CustomComponent): HandleDef[] {
-    const defs: HandleDef[] = [];
+    const defs: HandleDef[] = traversalHandles(c);
     if (!c.pts) {
       const points = this.defaultPointsFor(c);
       if (points) return this.handleDefsFor({ ...c, pts: points });
@@ -5728,6 +5653,7 @@ export class Editor {
             orig.p[1] + u.y * g,
             orig.p[2] + u.z * g,
           ];
+          if (selfPinned(orig)) cc.bridgeSpan = deckPins(cc);
         },
       });
     };
@@ -5926,12 +5852,12 @@ export class Editor {
     } else if (c.t === "rail" || c.t === "trickrail" || c.t === "rope") {
       const u = loc(0, 0, 1); // (sin yaw, 0, cos yaw): the run of the line
       const len = c.len ?? 12;
-      span(u, P.clone().addScaledVector(u, len / 2), "len", 1, true);
+      span(u, P.clone().addScaledVector(u, len / 2), "len", c.t === "rope" ? 2 : 1, true);
       span(
         u.clone().negate(),
         P.clone().addScaledVector(u, -len / 2),
         "len",
-        1,
+        c.t === "rope" ? 2 : 1,
         true,
       );
     } else if (c.t === "vertramp") {
@@ -6138,7 +6064,8 @@ export class Editor {
       return;
     }
     const hit = this.pick(e as PointerEvent);
-    if (hit >= 0 && RESIZABLE.has(this.data.components[hit].t)) {
+    const c = this.data.components[hit];
+    if (hit >= 0 && (RESIZABLE.has(c.t) || c.loopRadius !== undefined || waterRectangle(c))) {
       this.select(hit);
       this.setResize(hit);
       if (!this.resizeHintShown) {
@@ -6146,7 +6073,7 @@ export class Editor {
         this.showMessage(
           "RESIZE MODE",
           this.hdlDefs.some(d => d.motion)
-            ? "gold resizes the deck · cyan adjusts travel · Esc to finish"
+            ? "gold resizes the piece · cyan adjusts travel or exit · Esc to finish"
             : "drag the gold handles · Esc or click away to finish",
         );
       }
@@ -7358,6 +7285,8 @@ export class Editor {
         const lab = document.createElement("span");
         lab.textContent = p.label;
         b.appendChild(lab);
+        if (p.preview) b.dataset.preset = p.preview;
+        if (isElementPreset(p.preview)) b.title = elementPresets[p.preview].hint;
         b.addEventListener("click", () => {
           if (p.penDraw) {
             if (this.playerView) {
@@ -8165,7 +8094,7 @@ export class Editor {
     options: [string, string][],
     get: () => string,
     set: (v: string) => void,
-    anyLabel: string,
+    anyLabel?: string,
   ): HTMLElement {
     const row = document.createElement("div");
     row.className = "ed-row";
@@ -8173,10 +8102,8 @@ export class Editor {
     lab.textContent = label;
     const sel = document.createElement("select");
     sel.setAttribute("aria-label", label);
-    for (const [value, text] of [
-      ["", anyLabel] as [string, string],
-      ...options,
-    ]) {
+    const rows = anyLabel === undefined ? options : [["", anyLabel], ...options];
+    for (const [value, text] of rows) {
       const opt = document.createElement("option");
       opt.value = value;
       opt.textContent = text;
@@ -8255,6 +8182,7 @@ export class Editor {
     sel.addEventListener("change", () => {
       set(assetDefault ? sel.value || undefined : sel.value === "checker" ? undefined : sel.value);
       this.commit();
+      this.renderProps();
     });
     row.appendChild(lab);
     row.appendChild(sel);
@@ -8263,6 +8191,7 @@ export class Editor {
 
   /** A yaw typed into the panel turns a piece about its own point, and its trigger, hinge and motion with it. */
   private setYaw(c: CustomComponent, yaw: number): void {
+    if (c.loopSide) yaw = loopYaw(yaw);
     const by = yaw - (c.yaw ?? 0), a = THREE.MathUtils.degToRad(by), cos = Math.cos(a), sin = Math.sin(a), [cx, , cz] = c.p;
     const turned = (x: number, z: number): [number, number] => [x * cos + z * sin, z * cos - x * sin];
     if (Number.isFinite(by)) moveSetPiece(c, ([x, y, z]) => { const [tx, tz] = turned(x - cx, z - cz); return [Math.round((cx + tx) * 100) / 100, y, Math.round((cz + tz) * 100) / 100]; },
@@ -8278,6 +8207,10 @@ export class Editor {
   private rotateSelection(deg: 90 | -90): void {
     const comps = this.sel.map((i) => this.data.components[i]);
     if (comps.length === 0) return;
+    if (comps.some(c => c.loopSide || (c.t === "zone" && (c.sideOn || c.laneTurn)))) {
+      this.showMessage("SIDE VIEW NEEDS AN EAST–WEST LINE", "change the loop profile or the zone direction first");
+      return;
+    }
     let cx = 0;
     let cz = 0;
     for (const c of comps) {
@@ -8451,13 +8384,13 @@ export class Editor {
     get: () => number,
     set: (v: number) => void,
     step = 0.5,
+    key = editorField(label),
   ): HTMLElement {
     const row = document.createElement("div");
     row.className = "ed-row";
     const lab = document.createElement("label");
     lab.textContent = label;
     const input = document.createElement("input");
-    const key = editorField(label);
     const live = this.sel.length === 1 && !!this.playtest?.fields(this.selected).includes(key);
     if (live && key === "y" && this.data.components[this.selected]?.t === "crate") {
       lab.textContent = "y (base)";
@@ -9014,7 +8947,7 @@ export class Editor {
     const head = document.createElement("div");
     head.className = "ed-selhead";
     const inGroup = this.chainOf(this.selected).length > 0;
-    head.textContent = `#${this.selected} · ${this.playtest ? pieceLabel(c) : c.t}${c.nm ? " · " + c.nm : ""}${inGroup ? " · in group" : ""}`;
+    head.textContent = `#${this.selected} · ${this.playtest || elementType(c) ? pieceLabel(c) : c.t}${c.nm ? " · " + c.nm : ""}${inGroup ? " · in group" : ""}`;
     this.propsEl.appendChild(head);
     this.deckConversionControl();
     // Keep the common transform fields in their usual order and provide
@@ -9039,8 +8972,9 @@ export class Editor {
       get: () => number,
       set: (v: number) => void,
       step = 0.5,
+      key?: string,
     ): void =>
-      void this.propsEl.appendChild(this.numRow(label, get, set, step));
+      void this.propsEl.appendChild(this.numRow(label, get, set, step, key));
     const bounceRow = (): void => num("bounce m/s", () => trampolineBounce(c), (v) => {
       if (c.t === "mover" && v <= 0) {
         delete c.bounce;
@@ -9076,9 +9010,11 @@ export class Editor {
         label,
         () => c.s?.[idx] ?? defaults[idx],
         (v) => {
+          const pinned = selfPinned(c);
           const size = c.s ? [...c.s] : [...defaults];
           size[idx] = deckDimension(c, idx, v);
           c.s = size as [number, number, number];
+          if (pinned) c.bridgeSpan = deckPins(c);
         },
       );
     };
@@ -9093,6 +9029,7 @@ export class Editor {
       const label = document.createElement("label");
       label.textContent = labelText;
       const checkbox = document.createElement("input");
+      label.htmlFor = checkbox.id = "ed-toggle-" + this.propsEl.children.length;
       checkbox.type = "checkbox";
       checkbox.checked = checked();
       checkbox.setAttribute("aria-label", labelText);
@@ -9105,16 +9042,32 @@ export class Editor {
       this.propsEl.appendChild(row);
     };
     const { flags, axis } = platformControls(c);
+    const elements = elementControls(c, this.data);
+    const switchRow = (key: ElementFlag, label: string) => {
+      const flag = elements.flags[key];
+      if (flag) boolRow(label, () => flag.value, flag.set, true);
+    };
+    const choiceRow = (key: ElementChoice, label: string, names: Record<string, string>) => {
+      const option = elements.choices[key];
+      if (!option) return;
+      this.propsEl.appendChild(this.pickRow(label, option.choices.map(v => [v, names[v]]),
+        () => option.value, option.set));
+    };
+    const help = (message: string) => {
+      const note = document.createElement("div");
+      note.className = "ed-dim";
+      note.textContent = message;
+      this.propsEl.appendChild(note);
+    };
     const togglePlatform = (key: PlatformFlag, label: string): void => {
       const toggle = flags[key];
       if (toggle) boolRow(label, () => toggle.value, toggle.set, true);
     };
     const travelAxis = (): void => {
       if (!axis) return;
-      const names = c.t === "mover" ? { x: "X · across", y: "Y · lift", z: "Z · depth" } : { x: "X", y: "Y", z: "Z" };
+      const names = c.t !== "conveyor" ? { x: "X · across", y: "Y · lift", z: "Z · depth" } : { x: "X", y: "Y", z: "Z" };
       this.propsEl.appendChild(this.pickRow("travel axis",
-        axis.choices.filter(key => key !== "x").map(key => [key, names[key]]),
-        () => axis.value === "x" ? "" : axis.value, value => axis.set(value || "x"), names.x));
+        axis.choices.map(key => [key, names[key]]), () => axis.value, axis.set));
     };
     const wallVisibility = (): void => togglePlatform("invisible", "invisible in play");
     const boundaryRow = (): void => boolRow("no wallrides", () => c.containment === true, (value) => {
@@ -9138,7 +9091,7 @@ export class Editor {
       this.propsEl.appendChild(row);
       // TEXTURE: every paintable surface picks from the shared kind list —
       // the tint above colors the texture, so the two knobs compose
-      if (c.materialStyle !== "unity-sand" && c.materialStyle !== 'lime-water') this.propsEl.appendChild(
+      if (!c.tide && c.materialStyle !== "unity-sand" && c.materialStyle !== 'lime-water') this.propsEl.appendChild(
         this.texRow(
           () => c.tex,
           (v) => (c.tex = v),
@@ -9148,38 +9101,59 @@ export class Editor {
     };
     // (the board rides a painted part by its park's own rules, and its paint is its whole look: rows it has no use for stay away)
     const painted = this.painted(c);
-    if ((c.t === 'mesh' || c.t === 'platform') && c.solid !== false && !c.slip && !painted) {
-      boolRow('deep soft ground', () => c.groundSpeedLimit !== undefined, value => {
-        if(value)c.groundSpeedLimit=2.4;else delete c.groundSpeedLimit;
-        this.renderProps();
-      });
-      if(c.groundSpeedLimit!==undefined)
-        num('soft ground pace (m/s)',()=>c.groundSpeedLimit!,value=>{c.groundSpeedLimit=Math.min(12,Math.max(.25,value));},.1);
-    }
-    if (SLIPPERY_COMPONENT_TYPES.includes(c.t) && c.solid !== false && !c.materialStyle && !painted) {
-      boolRow("slippery surface", () => c.slip === true, value => {
-        if (value) { c.slip = true; delete c.groundSpeedLimit; }
-        else { delete c.slip; delete c.iceGrip; delete c.slipGravity; }
-        this.renderProps();
-      });
-      if (c.slip) {
-        boolRow("custom ice grip", () => c.iceGrip !== undefined, value => {
-          if (value) c.iceGrip = ICE_SURFACE.grip;
-          else delete c.iceGrip;
-          this.renderProps();
-        });
-        if (c.iceGrip !== undefined)
-          num("ice grip", () => c.iceGrip!, value => { c.iceGrip = Math.min(1, Math.max(0.02, value)); }, 0.02);
+    if (c.t === "mesh") {
+      if (c.loopRadius !== undefined) {
+        settings("Loop");
+        choiceRow("loopKind", "loop profile", { vertical: "Vertical", side: "Side-scrolling", wall: "Banked wall" });
+        num("loop radius", () => c.loopRadius!, value => { c.loopRadius = value; rebuildLoop(c); });
+        num("loop width", () => c.w!, value => { c.w = value; rebuildLoop(c); });
+        num("loop exit offset", () => c.loopOffset!, value => { c.loopOffset = value; rebuildLoop(c); });
+        help(c.loopSide ? "Yaw −90 enters east, 90 enters west. Keep the two lanes farther apart than the width. Add a side-on travel zone." :
+          c.loopKind === "wall" ? "The exit offset is vertical. A negative value drops the exit below the entry." :
+          "The exit is offset across the track. A speed pad can launch the board into the loop.");
+        num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), c.loopSide ? 180 : 15);
+      }
+      if (c.swimDepth !== undefined) {
+        const rectangle = waterRectangle(c);
+        if (rectangle) {
+          settings("Water");
+          for (const [axis, label] of [[0, "width"], [2, "length"]] as const)
+            num(label, () => rectangle[axis] * (c.s?.[axis] ?? 1), value => resizeWater(c, axis, value, rectangle[axis]));
+          help("Width and length are in metres. The swimming volume extends down from the waterline.");
+          num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
+        }
       }
     }
+    if (elements.choices.surface) {
+      choiceRow("surface", "floor type", { normal: "Normal", sticky: "Sticky goo", slow: "Slow ground", ice: "Ice" });
+      if (c.groundSpeedLimit !== undefined) {
+        num("soft ground pace (m/s)", () => c.groundSpeedLimit!, value => {
+          c.groundSpeedLimit = THREE.MathUtils.clamp(value, .25, 12);
+        }, .1);
+        help(c.tex === "goo" ? "Goo holds walkers, crawlers and boards to this pace. Change floor type to remove it." :
+          "Ground speed is capped. Choose Sticky goo for a sticking walk and trails.");
+      }
+    }
+    if (elements.flags.slippery) {
+      if (!elements.choices.surface || c.slip) switchRow("slippery", "slippery surface");
+      if (c.slip) {
+        switchRow("customIceGrip", "custom ice grip");
+        if (c.iceGrip !== undefined)
+          num("ice grip", () => c.iceGrip!, value => { c.iceGrip = THREE.MathUtils.clamp(value, .02, 1); }, .02);
+        switchRow("gravitySlide", "slide downhill");
+        if (c.slipGravity !== undefined)
+          num("slip gravity", () => c.slipGravity!, value => { c.slipGravity = THREE.MathUtils.clamp(value, 0, 2); }, .1);
+      }
+    }
+    switchRow("ledgeGrab", "allow ledge grabs");
+    switchRow("feetOnly", "climb ledge on foot only");
+    switchRow("crawlUnder", "check crawl clearance");
+    switchRow("suspended", "suspend between ends");
+    if (selfPinned(c)) help(elementPresets.suspensionBridge.hint);
+    if (c.crawlUnder) help("The underside blocks anyone too tall to pass. Leave 1.7 m below for crawling, 1.9 m for sliding. Keep yaw in 90° steps.");
+    switchRow("gravityTrack", "retain gravity speed");
+    switchRow("skateCamera", "skate surface camera");
     if ((c.t === "mesh" || c.t === "vertramp") && c.solid !== false) {
-      if (c.loopRadius === undefined && !painted)
-        boolRow("retain gravity speed", () => c.gravityTrack === true, value => {
-          if (value) c.gravityTrack = true; else delete c.gravityTrack;
-        });
-      if (!painted) boolRow("skate surface camera", () => c.skateCamera === true, value => {
-        if (value) c.skateCamera = true; else delete c.skateCamera;
-      });
       if (c.t === "mesh" && !c.copies) {
         boolRow("lethal surface", () => c.lethal === true, value => {
           if (value) { c.lethal = true; delete c.outOfBounds; delete c.to; delete c.exitYaw; }
@@ -9205,12 +9179,14 @@ export class Editor {
       }
     }
     if(c.t==='mesh'&&c.solid===false&&['water','jungle-stream'].includes(c.materialStyle??'')){
-      boolRow('swimmable water',()=>c.swimDepth!==undefined,value=>{
+      choiceRow("waterMotion", "water cycle", { still: "Still", low: "Tide · low", crest: "Tide · high", drain: "Tide · draining" });
+      if (!c.tide) boolRow('swimmable water',()=>c.swimDepth!==undefined,value=>{
         if(value){c.swimDepth=4;delete c.lethal;delete c.burns;}else delete c.swimDepth;this.renderProps();
       });
       if(c.swimDepth!==undefined)num('water depth',()=>c.swimDepth!,value=>{c.swimDepth=Math.min(100,Math.max(2,value));},.25);
       const t = c.tide;
       if (t) {
+        help("Tide " + t.id + " · XYZ marks low water. Rise and fall use the same duration. Current is measured on world X and Z.");
         const feeds = t.channels;
         num("tide rise m", () => t.rise, v => {
           const cap = feeds ? Math.min(20, ...feeds.falls.map(f => f[2] - .01)) : 20;
@@ -9397,34 +9373,7 @@ export class Editor {
       }
     };
     if(c.t==="decor"||c.t==="wall"||(c.t==="mesh"&&!painted))boolRow("hide in side view",()=>c.cameraCutaway===true,value=>{if(value)c.cameraCutaway=true;else delete c.cameraCutaway;});
-    if (
-      c.t === "platform" ||
-      (c.t === "mesh" && !painted) ||
-      c.t === "ramp" ||
-      c.t === "wall" ||
-      c.t === "terrain" ||
-      c.t === "woodpath" ||
-      c.t === "mover" ||
-      c.t === "crumble" ||
-      c.t === "phasepad" ||
-      c.t === "spinbridge" ||
-      c.t === "trampoline" ||
-      c.t === "speedpad" ||
-      c.t === "rock" ||
-      c.t === "metal"
-    ) {
-      const defaultEdgeGrinding =
-        !(c.t === "mesh" && c.solid === false) && !c.invisible &&
-        !(c.t === "platform" && c.shoreProfile === true);
-      boolRow(
-        "grindable edges",
-        () => c.edgeGrinding ?? defaultEdgeGrinding,
-        (value) => {
-          if (value === defaultEdgeGrinding) delete c.edgeGrinding;
-          else c.edgeGrinding = value;
-        },
-      );
-    }
+    switchRow("edgeGrinding", "grindable edges");
     if (c.t === "wall" || c.t === "wallpath") {
       settings("Collision");
       togglePlatform("walkableTop", "walkable top");
@@ -9443,11 +9392,6 @@ export class Editor {
       num("shore waterline y", () => c.shoreSeaLevel ?? c.p[1] - 1.41, v => { c.shoreSeaLevel = v; }, 0.1);
       num("shore variation phase", () => c.shorePhase ?? 0, v => { c.shorePhase = v; }, 0.1);
     }
-    const reverseTravel = () => boolRow("reverse travel", () => c.travelSign === -1, value => {
-      if (value) c.travelSign = -1;
-      else delete c.travelSign;
-    });
-    if (c.t === "rail" || c.t === "ropeswing") reverseTravel();
     if (EMISSIVE_COMPONENT_TYPES.includes(c.t) && !(c.t === "wall" && c.invisible) && !painted) {
       const emissionRow = document.createElement("label"); emissionRow.className = "ed-row";
       const emissionLabel = document.createElement("span"); emissionLabel.textContent = "surface glow";
@@ -9456,7 +9400,12 @@ export class Editor {
       emission.addEventListener("change", () => { c.emissive = emission.value; this.commit(); });
       emissionRow.append(emissionLabel, emission); this.propsEl.appendChild(emissionRow);
     }
+    if (c.t === "colouredgem") {
+      choiceRow("gemColour", "gem colour", Object.fromEntries(Object.entries(COLOURED_GEMS).map(([key,v]) => [key,v.label])));
+      help(elementPresets.colouredgem.hint);
+    }
     if (c.t === "thorn") {
+      help(elementPresets.thorn.hint);
       sizeRow(0, "width"); sizeRow(1, "height"); sizeRow(2, "depth");
       num("yaw °", () => c.yaw ?? 0, value => { c.yaw = value; }, 15);
       const color = document.createElement("input"); color.type = "color";
@@ -9489,15 +9438,18 @@ export class Editor {
       note.textContent = "Visual warning only. Select its pit too when moving or rotating the complete hazard.";
       this.propsEl.appendChild(note);
     } else if (c.t === "mesh") {
-      const clearLoop = (): void => { delete c.loopRadius; delete c.loopOffset; };
+      const clearLoop = (): void => {
+        delete c.loopRadius; delete c.loopOffset; delete c.loopSide; delete c.loopKind;
+      };
       const makeScenery = (): void => {
         c.solid = false; delete c.outline; delete c.solidSides; delete c.sweptLanding;
+        delete c.groundSpeedLimit; delete c.slip; delete c.iceGrip; delete c.slipGravity;
         delete c.gravityTrack; delete c.skateCamera; delete c.outOfBounds; delete c.lethal; delete c.burns; delete c.to; delete c.exitYaw;
         if(c.materialStyle!=='water'&&c.materialStyle!=='jungle-stream')delete c.swimDepth;
         clearLoop();
       };
       if (this.data.toonPark) this.propsEl.appendChild(this.paintRow([c]));
-      if (!painted) this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["lime-water", "Toxic green water"], ["crown-quartz", "Faceted quartz"]],
+      if (!painted && !c.tide) this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["lime-water", "Toxic green water"], ["crown-quartz", "Faceted quartz"]],
         () => c.materialStyle ?? "", value => {
           if (value === "unity-sand") { c.materialStyle = value; c.tex = "sand"; delete c.swimDepth; }
           else if (value === "crown-quartz") {c.materialStyle=value;c.tex="solid";delete c.swimDepth;}
@@ -9508,7 +9460,7 @@ export class Editor {
           }
           else {delete c.materialStyle;delete c.swimDepth;}
         }, "Surface texture"));
-      boolRow("solid collision", () => meshScenerySolid(c), value => {
+      if (!c.tide) boolRow("solid collision", () => meshScenerySolid(c), value => {
         c.scenerySolid=value;
         if (value) { c.solid = true; delete c.burns; delete c.swimDepth; if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
         else makeScenery();
@@ -9530,7 +9482,9 @@ export class Editor {
       const count = Math.floor((c.vertices?.length ?? 0) / 3);
       const note = document.createElement("div");
       note.className = "ed-dim";
-      note.textContent = c.loopRadius !== undefined
+      note.textContent = c.tide
+        ? "A tidal pool needs a flat waterline. Keep the water surface clear of other floors."
+        : c.loopRadius !== undefined
         ? "The circular loop profile owns its mesh and ride contact. Edit its dimensions together here."
         : `${count} vertices · ${Math.floor((c.indices?.length ?? count) / 3)} triangles · scale factors keep the exact authored surface`;
       this.propsEl.appendChild(note);
@@ -9546,30 +9500,19 @@ export class Editor {
         // (what gives way or moves is one thing in each place: its parts and rails would have to be taken apart together)
         this.propsEl.append(where, ...(c.wreck ? [] : [apart]));
       }
-      if (c.loopRadius !== undefined) {
-        const rebuildLoop = (): void => {
-          Object.assign(c, createLoopMeshData(c.loopRadius!, c.w!, c.loopOffset!, count / 2 - 1));
-          c.s = [1, 1, 1];
-        };
-        num("loop radius", () => c.loopRadius!, value => { c.loopRadius = Math.max(4, Math.min(80, value)); rebuildLoop(); });
-        num("loop width", () => c.w!, value => { c.w = Math.max(2, Math.min(40, value)); if (c.loopSide && Math.abs(c.loopOffset ?? 0) <= c.w) c.loopOffset = Math.sign(c.loopOffset || 1) * Math.min(80, c.w * 1.6); rebuildLoop(); });
-        // (a side loop's two feet stand side by side across the line: its offset is kept wider than its ribbon)
-        const sideOffset = (): void => { if (c.loopSide && Math.abs(c.loopOffset ?? 0) <= c.w!) c.loopOffset = Math.sign(c.loopOffset || 1) * Math.min(80, c.w! * 1.6); };
-        num("loop exit offset", () => c.loopOffset!, value => { c.loopOffset = Math.max(-80, Math.min(80, value)); sideOffset(); rebuildLoop(); });
-        if (c.loopKind !== 'wall') boolRow("side loop (on a side-scrolling line)", () => c.loopSide === true, value => {
-          if (value) { c.loopSide = true; sideOffset(); rebuildLoop(); } else delete c.loopSide;
-        });
-      } else for (const [axis, label] of [[0, "scale x"], [1, "scale y"], [2, "scale z"]] as const)
+      if (c.loopRadius === undefined && !waterRectangle(c)) {
+        for (const [axis, label] of [[0, "scale x"], [1, "scale y"], [2, "scale z"]] as const)
           num(label, () => c.s?.[axis] ?? 1, value => {
             const scale: [number, number, number] = [...(c.s ?? [1, 1, 1])];
             scale[axis] = Math.max(0.001, value); c.s = scale;
           }, 0.1);
-      num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
+        num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
+      }
       if (!painted) boolRow("beach sand friction", () => c.beachSand === true, value => { c.beachSand = value; });
       if (!painted) boolRow("double-sided surface", () => c.doubleSided ?? (String(c.materialStyle) === "jungle-stream" || c.materialStyle === "water"), value => { c.doubleSided = value; });
-      boolRow("invisible in play", () => c.invisible === true, value => { c.invisible = value; });
+      if (!c.tide) boolRow("invisible in play", () => c.invisible === true, value => { c.invisible = value; });
       if (!painted) colorRow();
-      if (count > 0 && c.loopRadius === undefined) {
+      if (count > 0 && c.loopRadius === undefined && !c.tide) {
         this.meshVertexIndex = Math.min(count - 1, Math.max(0, this.meshVertexIndex || 0));
         const row = document.createElement("div"); row.className = "ed-row";
         const label = document.createElement("label"); label.textContent = `vertex (1–${count})`;
@@ -9919,9 +9862,13 @@ export class Editor {
       num(
         "yaw °",
         () => c.yaw ?? 0,
-        (v) => (c.yaw = v),
-        15,
-      ); // platforms AND walls spin freely now
+        v => {
+          const pinned = selfPinned(c);
+          c.yaw = c.crawlUnder ? Math.round(v / 90) * 90 : v;
+          if (pinned) c.bridgeSpan = deckPins(c);
+        },
+        c.crawlUnder ? 90 : 15,
+      );
       if (c.t === "wall") {
         wallVisibility();
         boundaryRow();
@@ -10030,52 +9977,28 @@ export class Editor {
           15,
         );
       }
-        if (c.t === "rail" && c.turning) {
-          // The pivot is the component centre. A second, translating
-          // cycle would make this rail invalid on save.
+      if (c.t === "rail") {
+        settings("Rail");
+        if (c.turning) {
+          choiceRow("turnAxis", "turn axis", { x: "X", y: "Y", z: "Z" });
           num("turn °/s", () => c.turning!.speed,
             v => { c.turning!.speed = THREE.MathUtils.clamp(v, -1080, 1080); }, 1);
-          num("drive m/s", () => c.drive ?? 0, v => { c.drive = THREE.MathUtils.clamp(v, 0, 30); }, .5);
-        } else if (c.t === "rail") {
-          // travel > 0 sends the whole line ferrying on a cycle — a moving rail
-          boolRow("float downstream", () => c.floating === true, (value) => {
-            if (value) {
-              c.floating = true;
-              if (c.axis === "y") c.axis = "x";
-              if ((c.amp ?? 0) <= 0) c.amp = 6;
-              if ((c.speed ?? .6) <= 0) c.speed = .6;
-            } else {
-              delete c.floating;
-              if (c.dkind === 'carvedlog') delete c.dkind;
-            }
-            this.renderProps();
-          });
-          if (c.floating && (!c.pts || c.pts.length === 2) && (!c.dkind || c.dkind === 'carvedlog'))
-            boolRow('vine-wrapped log', () => c.dkind === 'carvedlog', on => {
-              if (on) c.dkind = 'carvedlog'; else delete c.dkind;
-            });
-          const axisBtn = document.createElement("button");
-          axisBtn.className = "ed-btn";
-          axisBtn.textContent = `travel: ${(c.axis ?? "x").toUpperCase()}${c.axis === "y" ? " (lift)" : ""}`;
-          axisBtn.title = c.floating
-            ? "Direction of the current. Place the bar 1 m above the water."
-            : "which way the whole rail slides — X / Z slide, Y lifts (travel 0 = a fixed rail)";
-          axisBtn.addEventListener("click", () => {
-            const axis = c.axis ?? "x";
-            c.axis = axis === "x" ? "z" : axis === "z" && !c.floating ? "y" : "x";
-            this.commit();
-            this.renderProps();
-          });
-          this.propsEl.appendChild(axisBtn);
+        } else {
+          switchRow("floating", "float downstream");
+          switchRow("carvedLog", "vine-wrapped log");
+          travelAxis();
+          togglePlatform("reverseTravel", "reverse travel");
           num("travel", () => c.amp ?? 0, (v) => (c.amp = Math.max(c.floating ? .1 : 0, v)), 0.5);
           num("speed", () => c.speed ?? 0.6, (v) => (c.speed = Math.max(c.floating ? .01 : 0, v)), 0.1);
           num("phase", () => c.phase ?? 0, (v) => (c.phase = v), 0.2);
         }
-      if (c.t === "rail")
-        boolRow("invisible grind line", () => c.invisible === true, (value) => {
-          if (value) c.invisible = true;
-          else delete c.invisible;
-        });
+        num("balance wobble", () => c.wobble ?? 1, v => { c.wobble = THREE.MathUtils.clamp(v, 0, 1); }, .05);
+        num("drive m/s", () => c.drive ?? 0, v => { c.drive = THREE.MathUtils.clamp(v, 0, 30); }, .5);
+        num("settle m/s²", () => c.settle ?? 0, v => { c.settle = THREE.MathUtils.clamp(v, 0, 60); }, .5);
+        togglePlatform("invisible", "invisible grind line");
+        switchRow("trip", "trip hazard");
+        help("Drive accelerates a slower grind. Settle eases a faster grind back to that speed. Leave both at zero for a free grind.");
+      }
       if (c.t === "rail" && this.data.toonPark)
         boolRow("coping (its wall on its right)", () => c.coping === true, (value) => {
           if (value) c.coping = true;
@@ -10095,10 +10018,10 @@ export class Editor {
       } else {
         num("boost speed", () => c.speed ?? 48, (v) => (c.speed = Math.max(0.1, v)), 1);
         num("hold seconds", () => c.cycle ?? 3.9, (v) => (c.cycle = Math.max(0.05, v)), 0.1);
-        boolRow("turn riders back along the arrows", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });
+        switchRow("boards", "turn riders back along the arrows");
       }
     } else if (c.t === "checkpoint") {
-      boolRow("he comes back on his board", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });
+      switchRow("boards", "he comes back on his board");
     } else if (c.t === "trickgate") {
       sizeRow(0, "barrier width");
       sizeRow(1, "barrier height");
@@ -10130,20 +10053,8 @@ export class Editor {
       num("exit y", () => destination()[1], (v) => setDestination(1, v), 0.5);
       num("exit z", () => destination()[2], (v) => setDestination(2, v), 0.5);
       if (c.t === "returnportal") {
-      num("exit yaw °", () => c.exitYaw ?? 0, (v) => (c.exitYaw = v), 15);
-      const row = document.createElement("div");
-      row.className = "ed-row";
-      const label = document.createElement("label");
-      label.textContent = "airborne only";
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = c.airOnly === true;
-      checkbox.addEventListener("change", () => {
-        c.airOnly = checkbox.checked;
-        this.commit();
-      });
-      row.append(label, checkbox);
-      this.propsEl.appendChild(row);
+        num("exit yaw °", () => c.exitYaw ?? 0, (v) => (c.exitYaw = v), 15);
+        switchRow("airOnly", "airborne only");
       }
     } else if (c.t === "gate") {
       num(
@@ -10172,35 +10083,15 @@ export class Editor {
     } else if (c.t === "zone") {
       sizeRow(0, "width");
       sizeRow(2, "depth");
-      const dirBtn = document.createElement("button");
-      dirBtn.className = "ed-btn";
-      const dirLabel = (d: string): string =>
-        d === "E"
-          ? "side-scroll → (east)"
-          : d === "W"
-            ? "side-scroll ← (west)"
-            : d === "N"
-              ? "run AT the camera"
-              : "normal corridor (south)";
-      dirBtn.textContent = dirLabel(c.dir ?? "E");
-      dirBtn.addEventListener("click", () => {
-        const cycle: Record<string, "E" | "W" | "N" | "S"> = {
-          E: "W",
-          W: "N",
-          N: "S",
-          S: "E",
-        };
-        c.dir = cycle[c.dir ?? "E"];
-        this.commit();
-        this.renderProps();
-      });
-      this.propsEl.appendChild(dirBtn);
+      choiceRow("dir", "course direction", { E: "East →", W: "West ←", N: "Toward camera", S: "Normal corridor" });
+      switchRow("sideOn", "side-on play line");
       const note = document.createElement("div");
       note.className = "ed-dim";
       note.textContent =
         "inside this region the course TURNS: east/west = classic side-scroll, camera holds its corridor view · run-at-camera = boulder-chase framing, forward charges the lens";
       this.propsEl.appendChild(note);
     } else if (c.t === "rope") {
+      settings("Grind rope");
       num(
         "length",
         () => c.len ?? 12,
@@ -10230,7 +10121,36 @@ export class Editor {
         "a grindable rope strung between posts: it sags under a grind, snaps after the break time, and restrings itself";
       this.propsEl.appendChild(note);
     } else if (c.t === "vertramp") {
-      num("yaw °", () => c.yaw ?? 0, (v) => (c.yaw = v), 15);
+      settings("Vert");
+      choiceRow("vkind", "pipe shape", { quarter: "Quarter", half: "Half" });
+      switchRow("vert", "vert tricks");
+      switchRow("sideOn", "side-on pipe");
+      switchRow("fatalOnFoot", "require board below coping");
+      switchRow("pipeLift", "lifting pipe");
+      if (elements.flags.pipeLift?.value) {
+        num("lift travel", () => c.amp ?? 2, v => { c.amp = THREE.MathUtils.clamp(v, 0, 60); });
+        num("lift speed", () => c.speed ?? .6, v => { c.speed = Math.max(.01, v); }, .1);
+        num("lift phase", () => c.phase ?? 0, v => { c.phase = v; }, .1);
+      }
+      switchRow("rails", "coping rails");
+      switchRow("hangLock", "hold coping around bends");
+      switchRow("separateWalls", "separate left and right walls");
+      if (elements.flags.separateWalls?.value) {
+        for (const i of [0,1] as const) {
+          const name = i ? "right" : "left";
+          num(name + " radius", () => c.wallRise?.[i] ?? c.rise ?? 6, v => {
+            c.wallRise ??= [c.rise ?? 6, c.rise ?? 6];
+            c.wallRise[i] = v <= 0 && c.wallRise[1-i] ? 0 : THREE.MathUtils.clamp(v, .5, 60);
+          });
+          num(name + " deck", () => c.wallDeck?.[i] ?? c.deck ?? 0, v => {
+            c.wallDeck ??= [c.deck ?? 0, c.deck ?? 0];
+            c.wallDeck[i] = THREE.MathUtils.clamp(v, 0, 60);
+          });
+        }
+        help("Radius 0 opens that side. The other wall stays in place.");
+      }
+      const turn = c.vkind === "half" && !c.lipRise ? 90 : 180;
+      num("yaw °", () => c.yaw ?? 0, v => { c.yaw = c.sideOn ? Math.round(v / turn) * turn : v; }, c.sideOn ? turn : 15);
       if (!c.pts)
         num(
           "length",
@@ -10243,20 +10163,21 @@ export class Editor {
         () => c.w ?? 3,
         (v) => (c.w = Math.max(0, v)),
       );
-      num(
+      if (!elements.flags.separateWalls?.value) num(
         "wall radius",
         () => c.rise ?? 6,
         (v) => (c.rise = Math.max(0.5, v)),
       );
-      num('vertical top', () => c.lipRise ?? 0, (v) => (c.lipRise = Math.max(0, Math.min(8, v))), 0.1);
-      num('outside bank run', () => c.outerBank ?? 0, (v) => (c.outerBank = Math.max(0, Math.min(40, v))), 0.25);
-      num(
+      if (!c.sideOn || (c.yaw ?? 0) % 180 === 0)
+        num('vertical top', () => c.lipRise ?? 0, (v) => (c.lipRise = Math.max(0, Math.min(8, v))), 0.1);
+      if (!c.sideOn) num('outside bank run', () => c.outerBank ?? 0, (v) => (c.outerBank = Math.max(0, Math.min(40, v))), 0.25);
+      if (!c.sideOn) num(
         "arc °",
         () => c.arc ?? 90,
         (v) => (c.arc = Math.max(5, Math.min(90, v))),
         5,
       );
-      num(
+      if (!elements.flags.separateWalls?.value) num(
         "deck",
         () => c.deck ?? 0,
         (v) => (c.deck = Math.max(0, v)),
@@ -10280,15 +10201,6 @@ export class Editor {
         });
         this.propsEl.appendChild(b);
       };
-      toggle(
-        () => `shape: ${c.vkind ?? "quarter"}`,
-        () =>
-          (c.vkind = (c.vkind ?? "quarter") === "quarter" ? "half" : "quarter"),
-      );
-      toggle(
-        () => `coping rails: ${c.rails === false ? "off" : "on"}`,
-        () => (c.rails = c.rails === false),
-      );
       if (c.pts && c.pts.length > 2) {
         toggle(
           () => `path: ${c.closed ? "closed loop" : "open"}`,
@@ -10300,10 +10212,6 @@ export class Editor {
           () => (c.curve = c.curve === "spline" ? "corner" : "spline"),
         );
       }
-      toggle(
-        () => `surface: ${c.vert === false ? "banked road" : "VERT"}`,
-        () => (c.vert = c.vert === false ? undefined : false),
-      );
       const vnote = document.createElement("div");
       vnote.className = "ed-dim";
       vnote.textContent = c.pts
@@ -10713,33 +10621,9 @@ export class Editor {
         "fatal patrol body — catch its moving spine rail and ride the required fraction to defeat it";
       this.propsEl.appendChild(note);
     } else if (c.t === "enemy") {
-      const sel = document.createElement("select");
-      sel.className = "ed-select";
+      settings("Enemy");
       const role = ENEMY_ROSTER[c.foe ?? "grunt"];
-      for (const kind of ENEMY_KINDS) {
-        const o = document.createElement("option");
-        o.value = kind;
-        o.textContent = ENEMY_NAMES[kind];
-        o.title = ENEMY_ROSTER[kind].counter;
-        if ((c.foe ?? "grunt") === kind) o.selected = true;
-        sel.appendChild(o);
-      }
-      sel.addEventListener("change", () => {
-        c.foe = sel.value as EnemyKind;
-        const next = ENEMY_ROSTER[c.foe];
-        if (next.movement !== role.movement || (c.range===role.range && c.speed===role.speed)) {
-          c.range = next.range;
-          c.speed = next.speed;
-        }
-        delete c.windup;
-        delete c.recovery;
-        if (c.foe !== "carrier") delete c.carry;
-        if (c.foe !== "sentry" && c.foe !== "burst") delete c.omni;
-        if (!next.timed) delete c.cycle;
-        this.commit();
-        this.renderProps();
-      });
-      this.propsEl.appendChild(sel);
+      choiceRow("foe", "enemy type", ENEMY_NAMES);
       const hint = document.createElement("div");
       hint.className = "ed-dim";
       hint.textContent = role.counter + (c.foe==='railRider'?
@@ -10756,7 +10640,7 @@ export class Editor {
           role.movement === "pool" ? "swim radius" :
             c.foe === "guard" ? (alongZ ? "block ±z" : "block ±x") : c.foe === "orbit" ? "loop radius (m)" : c.foe==="striker" ? "chase radius (m)" : radial ? "reach (m)" : alongZ ? "patrol ±z" : "patrol ±x",
           () => c.range ?? role.range,
-          (v) => (c.range = Math.max(0, v)),
+          (v) => (c.range = Math.max(0, v)), .5, "range",
         );
         num(
           "speed",
@@ -10764,25 +10648,9 @@ export class Editor {
           (v) => (c.speed = Math.max(0, v)),
         );
       }
-      if (c.foe === "sentry" || c.foe === "burst") {
-        boolRow("360° aim", () => !!c.omni, v => {
-          if (v) c.omni = true;
-          else delete c.omni;
-        });
-      }
-      if (c.foe === "carrier") {
-        const box = document.createElement("select");
-        box.className = "ed-select";
-        for (const kind of CARRIED_KINDS) {
-          const o = document.createElement("option");
-          o.value = kind;
-          o.textContent = `carries: ${kind}`;
-          o.selected = (c.carry ?? "wood") === kind;
-          box.appendChild(o);
-        }
-        box.addEventListener("change", () => { c.carry = box.value as CarriedKind; this.commit(); });
-        this.propsEl.appendChild(box);
-      }
+      switchRow("omni", "360° aim");
+      if (c.foe === "carrier")
+        choiceRow("carry", "carries", Object.fromEntries(CARRIED_KINDS.map(kind => [kind, kind])));
       // (0 stands for "not given": the round is the kind's own, and begins with the level)
       const given = (label: string, key: "wake" | "phase" | "cycle", step: number, most: number): void =>
         num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; }, step);
@@ -10797,21 +10665,11 @@ export class Editor {
       given("wakes within m", "wake", 1, 200);
       given("round begun s", "phase", 0.1, 60);
       if (role.timed) given("round s", "cycle", 0.1, 60);
-      if (role.movement !== "pool" && c.foe!=="railRider") {
-        boolRow("keeps its height", () => c.aloft === true, v => {
-          if (v) c.aloft = true;
-          else delete c.aloft;
-          this.renderProps();
-        });
-        if (!c.aloft && (FOLLOWS_LANE_FLOOR.has(c.foe ?? "grunt") || c.foe === "airlane" || c.foe === "sweeper")) {
-          boolRow("follow slopes", () => c.terrainSupports === true, v => {
-            if (v) c.terrainSupports = true;
-            else delete c.terrainSupports;
-          });
-        }
-      }
+      switchRow("aloft", "keeps its height");
+      switchRow("terrainSupports", "follow slopes");
       const directional = isDirectionalEnemy(c.foe);
       if (directional || c.foe==='striker' || !stationary && !radial && role.movement !== "pool") {
+        num("yaw °", () => c.yaw ?? 0, v => { c.yaw = enemyQuarter(v) * 90; }, 90);
         const axisBtn = document.createElement("button");
         axisBtn.className = "ed-btn";
         axisBtn.textContent = directional
@@ -11141,6 +10999,8 @@ export class Editor {
         15,
       ); // spins the whole gallows + swing plane
     } else if (c.t === "ladder" || c.t === "ropeladder" || c.t === "rigging") {
+      settings(c.t === "rigging" ? "Climbing net" : "Ladder");
+      help(elementPresets[c.t].hint);
       num("length", () => c.len ?? LADDER.length, (v) => (c.len = THREE.MathUtils.clamp(v, LADDER.min, LADDER.max)));
       if (c.t === "rigging") {
         num("width", () => c.w ?? RIGGING.width,
@@ -11155,6 +11015,8 @@ export class Editor {
         num("phase", () => c.phase ?? 0, (v) => (c.phase = v), .2);
       }
     } else if (c.t === "ropeswing") {
+      settings("Swing");
+      help("XYZ marks the anchor. Swing amplitude and phase are in radians. Speed 0 uses the natural pendulum for this length.");
       num(
         "rope len",
         () => c.len ?? 6,
@@ -11186,18 +11048,9 @@ export class Editor {
       ); // spins the swing plane
       // ferry range > 0 sends the whole anchor TRAVELLING on its own cycle —
       // a swing that also carries you across a gap
-      const ferryBtn = document.createElement("button");
-      ferryBtn.className = "ed-btn";
-      ferryBtn.textContent = `ferry: ${(c.axis ?? "x").toUpperCase()}`;
-      ferryBtn.title =
-        "which way the anchor travels (ferry range 0 = a fixed swing)";
-      ferryBtn.addEventListener("click", () => {
-        const axis = c.axis ?? "x";
-        c.axis = axis === "x" ? "z" : axis === "z" ? "y" : "x";
-        this.commit();
-        this.renderProps();
-      });
-      this.propsEl.appendChild(ferryBtn);
+      travelAxis();
+      togglePlatform("reverseTravel", "reverse travel");
+      help("Ferry range moves the anchor along the chosen axis. Zero keeps it in place.");
       num(
         "ferry range",
         () => c.range ?? 0,
@@ -11225,7 +11078,7 @@ export class Editor {
       "decor", "crusher", "mover", "conveyor", "phasepad", "slotstep", "zone", "stone",
       "terrain", "woodpath", "wallpath", "worldmap", "bonusplatform", "tumblezone", "coastwall", "mesh",
     ]);
-    if (rotatable.has(c.t)) {
+    if (rotatable.has(c.t) && !c.loopSide && !(c.t === "zone" && (c.sideOn || c.laneTurn))) {
       const rot = document.createElement("button");
       rot.className = "ed-btn";
       rot.textContent = "rotate 90°";
@@ -11298,7 +11151,10 @@ export class Editor {
       }
       .ed-panel[data-playtest] .ed-row { min-height: 26px; }
       .ed-panel[data-playtest] input:not([type=checkbox]) { min-height: 25px; }
-      .ed-panel .ed-row input[type=checkbox] { width: 16px; height: 16px; accent-color: #58e08a; }
+      .ed-panel .ed-row:has(> input[type=checkbox]) { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+      .ed-panel .ed-row:has(> input[type=checkbox]) label[for] { cursor: pointer; padding: 4px 0; }
+      .ed-panel .ed-row:has(> input[type=checkbox]):hover label { color: #ddf9ff; }
+      .ed-panel .ed-row input[type=checkbox] { margin: 2px 4px 2px 0; cursor: pointer; width: 16px; height: 16px; accent-color: #58e08a; }
       .ed-panel[data-playtest] .ed-props:not(:empty)::after { content: "Enter a value, ±%, +=, −=, *= or /="; display: block; font-size: 10px; color: #afc1d6; margin-top: 6px; }
       .ed-panel > .ed-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 4px; }
       .ed-panel .ed-row > input, .ed-panel .ed-row > select, .ed-select { box-sizing: border-box; min-width: 0; }

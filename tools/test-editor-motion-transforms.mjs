@@ -32,7 +32,7 @@ const allElements = root => [root, ...root.children.flatMap(allElements)];
 const clone = value => JSON.parse(JSON.stringify(value));
 const fixture = components => ({ v: 1, name: "Motion transform regression", spawn: [0, 2, 0], killY: -40,
   components: [...components, { t: "platform", p: [0, -1, 0], s: [4, 1, 4] }, { t: "gate", p: [0, 0, -2] }] });
-const server = await createServer({ appType: "custom", logLevel: "silent", server: { middlewareMode: true, hmr: false, ws: false } });
+const server = await createServer({ appType: "custom", logLevel: "silent", server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 let checks = 0, failures = 0;
 const check = (name, callback) => {
   checks++;
@@ -41,6 +41,8 @@ const check = (name, callback) => {
 };
 try {
   const { Editor, setComponentPosition } = await server.ssrLoadModule("/src/editor.ts");
+  const { elementPresets, elementType } = await server.ssrLoadModule("/src/editorElements.ts");
+  const { platformGuide } = await server.ssrLoadModule("/src/editorPlatformGuide.ts");
   const { Level, normalizeCustomLevelData, parseCustomLevelJson } = await server.ssrLoadModule("/src/level.ts");
   const editorFor = (data, count = 1) => {
     const editor = Object.create(Editor.prototype);
@@ -353,12 +355,10 @@ try {
       const before = JSON.stringify(editor.data); editor.renderProps();
       assert.equal(JSON.stringify(editor.data), before);
       const nodes = allElements(editor.propsEl);
-      const direction = nodes.find(node => t === "mover"
-        ? node.tagName === "SELECT" && node["aria-label"] === "travel axis"
-        : node.tagName === "BUTTON" && /^(travel|ferry):/.test(node.textContent));
-      assert.ok(direction);
-      if (t === "mover") { direction.value = "z"; direction.dispatch("change"); }
-      else direction.dispatch("click");
+      const direction = nodes.find(node => node.tagName === "SELECT" && node["aria-label"] === "travel axis");
+      assert.ok(direction,t);
+      assert.equal(direction.value,"x");
+      direction.value = "z"; direction.dispatch("change");
       assert.equal(editor.data.components[0].axis, "z");
       const reversal = allElements(editor.propsEl).find(node => node.children[0]?.textContent === "reverse travel").children[1];
       reversal.checked = true; reversal.dispatch("change"); assert.equal(editor.data.components[0].travelSign, -1);
@@ -499,6 +499,108 @@ try {
         assert.deepEqual(result,{t:source.t,p:[0,2,0],...expected});
       }
     }
+  });
+  const traversalEditor = type => {
+    const piece = elementPresets[type].make([0,4,0]);
+    const editor = editorFor(fixture([piece]));
+    editor.renderProps = Editor.prototype.renderProps;
+    editor.renderProps();
+    return editor;
+  };
+  for (const [type, values, expected] of [
+    ["ladder",{length:8,yaw:45},{len:8,yaw:45}],
+    ["ropeladder",{length:6,amplitude:.25,speed:2,phase:.2},{len:6,amp:.25,speed:2,phase:.2}],
+    ["rigging",{width:8,swing:0},{w:8,amp:0}],
+    ["suspensionBridge",{length:18,width:4,height:1,x:2,y:5,z:1,yaw:180},
+      {s:[4,1,18],p:[2,5,1],yaw:180}],
+    ["rope",{length:11,sag:1,breakSeconds:2.5},{len:11,amp:1,shake:2.5}],
+    ["ropeswing",{swing:.6,length:5,ferryRange:4,travelAxis:"y",ferrySpeed:.8,ferryPhase:1,reverseTravel:true},
+      {len:5,amp:.6,range:4,axis:"y",cycle:.8,travelPhase:1,travelSign:-1}],
+    ["rail",{travel:4,axis:"z",speed:.9,reverseTravel:true,drive:10,settle:2,wobble:.35,trip:true},
+      {amp:4,axis:"z",travelSign:-1,drive:10,settle:2,wobble:.35,trip:true}],
+    ["turningRail",{turnSpeed:-24,turnAxis:"z"},{turning:{axis:[0,0,1],speed:-24}}],
+    ["rail",{carvedLog:true,axis:"z",floating:true},{dkind:"carvedlog",axis:"z",floating:true}],
+    ["slowFloor",{surface:"sticky",pace:1.75,ledgeGrab:false,feetOnly:true},
+      {groundSpeedLimit:1.75,tex:"goo",ledgeGrab:false,feetOnly:true}],
+    ["sticky",{surface:"ice",iceGrip:.4,slipGravity:.2},{tex:"ice",slip:true,iceGrip:.4,slipGravity:.2,groundSpeedLimit:undefined}],
+    ["sticky",{surface:"normal"},{tex:undefined,groundSpeedLimit:undefined}],
+    ["crawlRoof",{height:2,crawlUnder:false},{crawlUnder:undefined,s:[8,2,5]}],
+    ["water",{waterMotion:"crest",flowX:2,tideRise:3,travel:1,high:4,low:5,wake:24},
+      {tide:{id:1,start:"crest",rise:3,current:[2,0],wake:24,travel:1,low:5,high:4}}],
+    ["tidalPool",{waterMotion:"still"},{tide:undefined}],
+    ["water",{depth:7,width:18,length:24},{swimDepth:7,s:[1.5,1,2]}],
+    ["wallLoop",{profile:"side",offset:4,width:3,radius:7},{loopSide:true,loopOffset:4,w:3,loopRadius:7,yaw:-90}],
+    ["sideLoop",{loopKind:"wall",offset:-6,radius:12},{loopKind:"wall",loopSide:undefined,loopOffset:-6,loopRadius:12}],
+    ["zone",{sideOn:true,direction:"W"},{sideOn:true,dir:"W"}],
+    ["halfpipe",{leftRadius:3,rightRadius:5,rightDeck:1.5,liftTravel:2.5,pipeLift:true,separateWalls:true,fatalOnFoot:true,sideOn:true},
+      {sideOn:true,fatalOnFoot:true,wallRise:[3,5],wallDeck:[0,1.5],axis:"y",amp:2.5,rails:false}],
+    ["liftPipe",{sideOn:false},{sideOn:undefined,axis:undefined,amp:undefined,speed:undefined}],
+    ["quarterpipe",{shape:"half",copingRails:false,radius:8,skateCamera:true},{vkind:"half",rails:false,rise:8,skateCamera:true}],
+    ["checkpoint",{boards:true},{boards:true}],
+    ["grindosaurus",{range:5,speed:2,yaw:35,coverage:.7},{range:5,speed:2,yaw:35,coverage:.7}],
+    ["enemy",{foe:"carrier",carry:"tnt",range:8,speed:3,yaw:90},{foe:"carrier",carry:"tnt",range:8,speed:3,yaw:90}],
+    ["enemy",{foe:"sentry",omni:true,wake:12},{foe:"sentry",omni:true,wake:12}],
+    ["colouredgem",{gemColor:"purple"},{gemColour:"purple"}],
+    ["coastwall",{w:.65,rise:8},{w:.65,rise:8}],
+    ["thorn",{width:5,height:3,depth:4,yaw:60,seed:-6,color:"#cc4444"},{s:[5,3,4],yaw:60,seed:-6,color:"#cc4444"}],
+    ["bolt",{mark:2,flash:.8,seconds:1},{bolt:{mark:2,flash:.8,seconds:1}}],
+    ["bonusplatform",{x:8,z:-1},{to:[8,4,3]}],
+    ["returnportal",{exitX:2,exitY:1,exitZ:-4,x:8,y:3,z:-1,yaw:90},{to:[2,1,-4],p:[8,3,-1],yaw:90}],
+    ["returnportal",{airOnly:true},{airOnly:true}],
+    ["terrain",{berms:false},{berms:undefined}],
+    ["woodpath",{scaffold:false,supports:false,rails:false},{scaffold:false,supports:false,rails:false}],
+  ]) check("traversal controls work in either order on " + type + " (" + Object.keys(values) + ")", () => {
+    for (const keys of [values, Object.fromEntries(Object.entries(values).reverse())]) {
+      const editor = traversalEditor(type);
+      editor.editSelection(keys);
+      const c = editor.data.components[0];
+      assert.equal(editor.commits,1);
+      assert.ok(normalizeCustomLevelData(editor.data),"changed component must be importable");
+      for (const [key,value] of Object.entries(expected)) assert.deepEqual(c[key],value,key);
+      if (type === "suspensionBridge") {
+        vectorNear(new THREE.Vector3(...c.bridgeSpan[0]),new THREE.Vector3(2,5.5,10),"pin A");
+        vectorNear(new THREE.Vector3(...c.bridgeSpan[1]),new THREE.Vector3(2,5.5,-8),"pin B");
+      }
+    }
+  });
+  check("switch errors leave the selection, controls and history unchanged", () => {
+    for (const [type,patch] of [
+      ["sticky",{surface:"ice",pace:2}],["sticky",{surface:"normal",sticky:false}],
+      ["ladder",{x:-10,swing:1}],["rope",{length:4,len:6}],["ropeswing",{travelAxis:"q"}],
+      ["loop",{loopKind:"diagonal",radius:4}],["sideLoop",{loopKind:"wall",loopSide:true}],
+      ["quarterpipe",{sideOn:true,fatalOnFoot:true}],["zone",{dir:"N",sideOn:true}],
+      ["rail",{axis:"y",floating:true}],["turningRail",{travel:4}],
+    ]) {
+      const editor = traversalEditor(type), before = clone(editor.data);
+      assert.throws(() => editor.editSelection(patch),undefined,type+" "+Object.keys(patch));
+      assert.deepEqual(editor.data,before);
+      assert.equal(editor.commits,0);
+    }
+  });
+  check("native traversal guides and resize handles use metres and preserve shape", () => {
+    for (const type of ["ladder","rigging","ferryRope","pendulum","movingRail","rope","suspensionBridge","loop","sideLoop","wallLoop","sideZone","liftPipe"]) {
+      const editor=traversalEditor(type), c=editor.data.components[0];
+      const guide=platformGuide(c);
+      assert.ok(guide && guide.geometry.attributes.position.array.every(Number.isFinite),type);
+      guide.geometry.dispose();
+      guide.material.dispose();
+      for (const handle of editor.handleDefsFor(c)) {
+        if (!handle.apply) continue;
+        const copy=clone(c);
+        handle.apply(c,copy,1);
+        assert.ok(normalizeCustomLevelData(fixture([copy])),type);
+        assert.equal(elementType(copy),type);
+        if (c.loopRadius !== undefined) {
+          assert.notDeepEqual(copy.vertices,c.vertices);
+          assert.equal(copy.loopKind,c.loopKind);
+          if (handle.motion) assert.equal(copy.loopOffset,c.loopOffset+1);
+        }
+      }
+    }
+    const pool = traversalEditor("water"), surface = pool.data.components[0], copy = clone(surface);
+    pool.handleDefsFor(surface).find(h=>h.dir.x===1).apply(surface,copy,6);
+    assert.equal(copy.p[0],surface.p[0]+3);
+    assert.equal(copy.s[0],1.5);
   });
   check("invalid platform controls reject the whole edit before any write", () => {
     const data = fixture([{t:"mover",p:[0,1,0],axis:"x",s:[3,.5,5]}]);
