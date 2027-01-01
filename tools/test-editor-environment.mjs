@@ -26,8 +26,8 @@ new Function('exports', 'require', atmosphereCode)(atmosphereExports, name => {
   if (name === './nightworksRocks') return { isNightworksSurface: kind => !!kind && Object.hasOwn(nightworksShapes, kind) };
   assert.equal(name, 'three'); return THREE;
 });
-const modules = { three: THREE, './audio': {}, './puffs': {}, './tuning': {TUNING:{camDist:6,camHeight:4,camPitch:23,camFov:50,camAirLift:.15}} };
-for (const file of ['buriedCharges', 'minefields', 'editorMinefields', 'editorCourseCamera', 'editorGoals']) {
+const modules = { three: THREE, './levelAtmosphere': atmosphereExports, './audio': {}, './puffs': {}, './tuning': {TUNING:{camDist:6,camHeight:4,camPitch:23,camFov:50,camAirLift:.15}} };
+for (const file of ['buriedCharges', 'minefields', 'editorMinefields', 'editorCourseCamera', 'editorGoals', 'roadLight', 'boulderCameraRun', 'boulderChase', 'editorChase']) {
   const compiled = ts.transpileModule(await readFile(new URL('../src/' + file + '.ts', import.meta.url), 'utf8'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
@@ -38,7 +38,7 @@ for (const file of ['buriedCharges', 'minefields', 'editorMinefields', 'editorCo
   });
 }
 new Function('exports', 'document', 'require', code)(exports, { createElement: tag => new Element(tag) }, name => {
-  if (name === './editorMinefields' || name === './editorCourseCamera' || name === './editorGoals') return modules[name];
+  if (name in modules) return modules[name];
   if (name === './campaign') return {defaultStartWarpPad: id => id === 'campaign-test'};
   assert.equal(name, './levelAtmosphere'); return atmosphereExports;
 });
@@ -101,13 +101,38 @@ data = clone(history[0]); env.sync();
 assert.ok(!env.element.children.some(e => e.textContent === 'ocean width'), 'reset must remove stale fields');
 // Scalar/select changes do not alter the form's structure, but must still
 // follow restored or canonicalized data instead of retaining render defaults.
-const select = label => env.element.children.flatMap(row => row.children).find(input => input.attributes?.['aria-label'] === label);
+const select = label => env.element.children.flatMap(row => [row,...row.children]).find(input => input.attributes?.['aria-label'] === label);
 const choose = (label, value) => {
   const field = select(label);
   assert.ok(field, label);
   field.value = value;
   field.listeners.change();
 };
+button('add chase');
+const {validBoulderChase} = modules['./boulderChase'];
+assert.ok(validBoulderChase(data.boulderChase));
+edit('rock radius (m)',3);
+edit('chase speed (m/s)',7);
+choose('opening drop','on');
+assert.ok(data.boulderChase.openingDrop);
+button('insert chase node');
+assert.equal(data.boulderChase.path.length,3);
+button('remove chase node');
+assert.equal(data.boulderChase.path.length,2);
+data.boulderChase.path[1][2] = -245;
+env.sync();
+choose('pace per run','on');
+button('add refuge');
+assert.equal(data.boulderChase.paces.length,2);
+assert.ok(validBoulderChase(data.boulderChase));
+choose('run','1');
+edit('run speed (m/s)',11);
+assert.deepEqual(data.boulderChase.paces,[7,11]);
+button('remove refuge');
+assert.equal(data.boulderChase.shelters,undefined);
+assert.ok(validBoulderChase(data.boulderChase));
+button('remove chase');
+assert.equal(data.boulderChase,undefined);
 assert.equal(select('beginner rules').value,'off');
 choose('beginner rules','on');
 assert.equal(data.gentle,true);

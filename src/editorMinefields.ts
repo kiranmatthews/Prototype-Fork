@@ -56,8 +56,8 @@ export function planMinefieldChange(course: Course, change: unknown): { id: numb
   return { id, fields };
 }
 
-interface Rows {
-  data(): Course;
+export interface ProjectRows {
+  data(): CustomLevelData;
   at(): Point;
   focus(point: readonly number[]): void;
   heading(text: string): void;
@@ -98,7 +98,7 @@ export class EditorMinefields {
     this.spot = this.rect = this.charge = 0;
   }
 
-  render(rows: Rows): void {
+  render(rows: ProjectRows): void {
     const { data, heading, at, note, num, list, focus, button, change } = rows;
     const fields = data().minefields ?? [];
     const canCharge = fields.reduce((n, f) => n + (f.charges?.length ?? 0), 0) < MAX_CHARGES;
@@ -140,7 +140,7 @@ export class EditorMinefields {
     else this.safety(rows, field);
   }
 
-  private safety({ note, button, change, list, num, focus }: Rows, field: () => MinefieldData): void {
+  private safety({ note, button, change, list, num, focus }: ProjectRows, field: () => MinefieldData): void {
     note("One step outside a safe area sets off the entire red field. Outlines only appear in work views.");
     for (const circle of [true, false]) {
       const name = circle ? "circle" : "rectangle";
@@ -163,7 +163,7 @@ export class EditorMinefields {
     }
   }
 
-  private charges({ heading, button, list, change, choice, num, note, at, focus }: Rows,
+  private charges({ heading, button, list, change, choice, num, note, at, focus }: ProjectRows,
     field: () => MinefieldData, canAdd: boolean): void {
     note("Only charges fire. Field size tracks nearby deaths. A plate needs a supporting floor.");
     const count = field().charges!.length;

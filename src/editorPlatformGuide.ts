@@ -7,6 +7,7 @@ import { SHELL_BODY, SPINE_RAIL } from './enemies/grindosaurus';
 import { CRATE_SIZE } from './crateDimensions';
 import { finishGlowBounds, FINISH_DOOR_DEPTH } from './warpPad';
 import type { CustomComponent } from './level';
+import type { BoulderChase } from './boulderChase';
 import type { Minefields } from './minefields';
 import { FOOT_REACH } from './buriedCharges';
 
@@ -42,6 +43,47 @@ export function minefieldGuide(mines: Minefields): THREE.LineSegments {
       box(color, x+(right-left)/2, y, z+(behind-ahead)/2, left+right, ahead+behind);
     } else circle(color, x, y, z, FOOT_REACH);
   }
+  return courseLines(positions, colors);
+}
+
+/** Use the runtime's projected stations, including the reserved refuge
+ * intervals. Keep the overlay independent of the visible rolling stones. */
+export function chaseGuide(chase: BoulderChase): THREE.LineSegments {
+  const positions: number[] = [], colors: number[] = [];
+  const road = new THREE.Color(0xff924c), refuge = new THREE.Color(0x54ffe5), fork = new THREE.Color(0xffce69);
+  const line = (a: THREE.Vector3, b: THREE.Vector3, color: THREE.Color) => {
+    positions.push(a.x,a.y+.08,a.z,b.x,b.y+.08,b.z);
+    for (let i=0;i<2;i++) colors.push(color.r,color.g,color.b);
+  };
+  const stations = [...chase.lengths,chase.finish,...chase.shelters.flatMap(room=>[room.entry,room.exit])].sort((a,b)=>a-b);
+  for (let i=1;i<stations.length;i++) {
+    const start=stations[i-1], end=stations[i];
+    if (start===end || start>=chase.finish) continue;
+    const safe = chase.shelters.some(room => start >= room.entry && end <= room.exit);
+    const a = chase.sample(start), b = chase.sample(end), color = safe ? refuge : road;
+    line(a,b,color);
+    if (end-start<2) continue;
+    const mid = a.clone().lerp(b,.5), back = a.clone().sub(b).normalize();
+    for (const sign of [-1,1]) line(mid,mid.clone().add(back).add(new THREE.Vector3(-back.z,0,back.x).multiplyScalar(sign*.5)),color);
+  }
+  for (const branch of chase.forks) for (const path of branch.paths)
+    for (let i=1;i<path.points.length;i++) line(path.points[i-1],path.points[i],fork);
+  for (const actor of chase.actors) {
+    const base=chase.sample(actor.start), r=actor.stone.r, centre=base.clone().setY(base.y+r+actor.hang);
+    line(base,centre,road);
+    const at = (i:number,axis:'x'|'z') => {
+      const angle=i*Math.PI/12;
+      const p=centre.clone();
+      p[axis]+=r*Math.cos(angle);
+      p.y+=r*Math.sin(angle);
+      return p;
+    };
+    for (const axis of ['x','z'] as const) for (let i=0;i<24;i++) line(at(i,axis),at(i+1,axis),road);
+  }
+  return courseLines(positions,colors);
+}
+
+function courseLines(positions:number[], colors:number[]) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));

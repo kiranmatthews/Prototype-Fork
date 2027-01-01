@@ -128,6 +128,8 @@ console.log(result.saved, result.storageHealthy)
 | `await editor.create(spec?, expectedLevel?)` | Add and select a piece, or place the current preview when spec is omitted. |
 | `await editor.cancelPreview()` | Remove the preview. |
 | `await editor.editCourse(values, expectedLevel?)` | Change spawn, traversal, the exit goal or follow camera in one undo step. Keeps the component selection. |
+| `await editor.chase(expectedLevel?)` | Read a copy of the course's pursuit route and staging, or `null`. |
+| `await editor.editChase(change, expectedLevel?)` | Create or patch the pursuit, or use `{remove:true}` alone. |
 | `await editor.copyAsPark(expectedLevel)` | Save the course and open a separate skatepark. Requires the source ID. Read the returned `level` before editing. |
 | `await editor.minefields(expectedLevel?)` | Read an independent copy of the course's [mined ground](#mined-ground). |
 | `await editor.editMinefield(change, expectedLevel?)` | Create, update or remove one field. Returns the current selection and `minefieldId`. |
@@ -416,6 +418,40 @@ greater than twice that distance. A `camnode` still adds a lane point.
 | Either volume | `width`, `height`, `depth`, `yaw`, `blendDistance` |
 | Follow volume | `eyeX`, `eyeY`, `eyeZ`, `targetX`, `targetY`, `targetZ`, `followDistance`, `targetHeight`, `lookAhead`, `followAcross`, `cameraFov`, `cameraAspect`, `cameraEaseSteps` |
 | Steering and lens | `changeMovement` lets yaw steer the rider. Otherwise `cameraFollowCourse` preserves the live heading. Enable `cameraKeepDistance` and `cameraTelephoto` together for distances above 18 m, up to 100 m. |
+
+For a **continuous pursuit**, open **PROJECT → Environment → Boulder chase**.
+**Add chase** starts a stone behind spawn and aims it toward the gate.
+**Use selected path** copies the nodes of a terrain, wood path or triggered
+boulder. Later edits to the original path leave the chase independent.
+The orange arrows in a work view follow the chase. Teal marks the refuges.
+Match each node to the height of the road under the stone. A chase supplies
+no ground of its own.
+
+Adjust the opening drop, radius (1–12 m), speed (2–35 m/s) and head start
+(up to 100 m and at least two radii plus 4 m). The flat length of the route
+must exceed twice the head start. The last stone rolls off the end.
+**Add refuge** appears when the route has room for a safe interval and a
+new run. A rock stops before the refuge. Another waits beyond it. Select
+**Pace per run** for independent speeds.
+
+```js
+const editor = window.__game.editorApi
+const {level} = await editor.context()
+await editor.editChase({
+  path: [[0,0,12], [0,0,-60], [8,-2,-150]],
+  radius: 3, headStart: 14, speed: 9,
+  shelters: [{entry: [0,0,-40], exit: [0,0,-60]}],
+  paces: [8, 11]
+}, level)
+```
+
+Read `await editor.chase(level)` before patching an existing route.
+Use `{fromSelection:true}` instead of a path to copy the selected line.
+An array replaces its entire list. Set an optional field to `null` to
+remove it. Omitted fields keep their existing values, including authored
+release, shot and lighting keys. See [the native file format](LEVEL_FILE_FORMAT.md)
+for advanced staging. Editing the route restarts the pursuit at the rider.
+Editing unrelated geometry keeps the current run and moving stone.
 
 Use **Triggered boulder** (`routedStone`) to roll once along an editable
 path of floor points. Shift the whole route with XYZ. Double-click and

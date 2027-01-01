@@ -3670,6 +3670,7 @@ const editorApi = {
       objectives: "Use editCourse with gentle for beginner rules, or objective from courseOptions.objective. Archive allows independent crystals. Challenge requires all crystals. Tokens turns Wumpa into park goals. copyAsPark(level) saves this course and switches to a separate skatepark without the trial clock and combo orb. Only use it when asked for a new park.",
       camera: "Use editCourse to set camDist, camHeight, camPitch, camFov and holdJumpHeight. Set cameraLookAhead (0–30 m), cameraAirLift (0–1), trampolineWeight (0–1) or trampolineSideTilt (0–60 degrees). Disable cameraRig, airLiftOverride or trampolineCamera to restore automatic settings.",
       verticalWrap: "Use editCourse with wrapHeight 32 to 2048 m to repeat a course vertically. Keep a clear gap at wrapBottom and the top. wrapHeight 0 turns this off. wrapYaw rotates successive copies by up to 45 degrees either way around wrapCenterX, wrapCenterZ. wrapCamera enables the spring camera. landingPool selects a soft landing marker.",
+      chase: "Use chase(level) to read the pursuit. editChase({path:[[x,y,z],...], radius:2.5, speed:8, headStart:12},level) sets a rolling floor route. Use fromSelection:true to copy a terrain, wood path or routed boulder. Arrays replace whole lists. Use {remove:true} alone to remove the chase.",
       minefields: "Read minefields(level). Use editMinefield({p:[x,y,z],s:[width,depth]}, level) for mined ground. Add spots [[x,z,radius]] and rectangles [[x,z,width,depth]] for safe areas, or charges [{p:[x,y,z],plate:[width,depth],cover:'hatch'}] for individual TNT (kind 'nitro' or 'dud' optional). Pass id from minefieldIds to update. Moving p carries children unless replacing their lists in world coordinates. Wire a rail with minefieldTrap set to an id or 'off'. Remove with {id,remove:true}.",
       tides: "Inspect a tidal pool for tideId. On a wood, Nitro or TNT crate, edit tidePool and landings (2 to 8). stop2X, stop2Z etc. are offsets from its dry home. Use tidePool: 'off' to detach.",
       path: "When inspect() returns path, use editPath(path, index, level). Replace nodes as a list in world metres. Keep x and z, plus y, radius, bank (degrees) and width where shown. Use closed or curve (corner/spline) only where shown.",
@@ -3682,7 +3683,7 @@ const editorApi = {
         motion: "Set axis and orbit before or with the matching radius fields. A Y orbit uses radiusX and radiusZ. Enable pickupLift on an eligible vertical mover, disable it before changing its route. Use walkableTop on visible solid walls.",
       },
       methods: [
-        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])", "editCourse(values, level)", "copyAsPark(level)", "minefields(level)", "editMinefield(change, level)",
+        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])", "editCourse(values, level)", "copyAsPark(level)", "chase(level)", "editChase(change, level)", "minefields(level)", "editMinefield(change, level)",
         "editPath({nodes: [{x: 0, y: 1, z: 0}, {x: 3, y: 2, z: -10}]}, railIndex, level)",
         "edit({y: '+=0.25'}, index, level)", "edit({kind: 'tnt'}, [index, ...], level)",
         "edit({tidePool: pool.tideId, landings: 3, stop2X: 3, stop3Z: 2}, crate, level)",
@@ -3725,6 +3726,14 @@ const editorApi = {
     if (Array.isArray(target)) throw new Error("Edit one path at a time");
     instance.selectTarget(target);
     instance.editPath(value);
+    return instance.inspectSelection();
+  },
+  async chase(expectedLevel?: string) {
+    return (await editingCourse(expectedLevel)).chase();
+  },
+  async editChase(change: unknown, expectedLevel?: string) {
+    const instance = await editingCourse(expectedLevel);
+    instance.editChase(change);
     return instance.inspectSelection();
   },
   async minefields(expectedLevel?: string) {

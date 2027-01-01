@@ -1,5 +1,6 @@
+import { chaseDraft } from "./editorChase";
 import { planMinefieldChange } from "./editorMinefields";
-import { minefieldGuide, moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
+import { chaseGuide, minefieldGuide, moverHandles, platformGuide, traversalHandles } from "./editorPlatformGuide";
 import { defaultPathPoints, drawPath, inspectPath, nodeLocalOffset, nodeWorldPosition, planPath, type EditorPath } from "./editorPaths";
 import {
   canConvertDeck, convertDeck, deckDimension, deckVariants, fitsDeck, makePlatform, mechanismOffset,
@@ -2299,6 +2300,7 @@ export class Editor {
   private selBoxes: THREE.Box3Helper[] = [];
   private spawnMarker: THREE.Group | null = null;
   private mineGuide?: THREE.LineSegments;
+  private pursuitGuide?: THREE.LineSegments;
   private snap = true;
   // drag state — a grab on any selected component moves the WHOLE selection
   private dragging = false;
@@ -2835,6 +2837,7 @@ export class Editor {
       courseSettings: courseSettings(this.data, this.targetId),
       courseOptions: { objective: goalOptions(this.data), copyAsPark: canCopyAsPark(this.data) },
       minefieldIds: this.data.minefields?.map(f => f.id) ?? [],
+      chaseNodes: this.data.boulderChase?.path.length ?? 0,
       group, groupIndices: group === undefined ? [] : this.groupMembers(group),
       switchLinks: c && this.switchLinks(c),
       enemyReview: single && (single.t === "enemy" || single.t === "grindosaurus") ? {
@@ -2935,6 +2938,28 @@ export class Editor {
     if (!this.commit()) throw new Error(this.statusEl?.textContent || "Platform change rejected");
     this.setSelection(indices);
     if (this.playtest) this.showPlaytestStatus();
+  }
+
+  chase() {
+    return structuredClone(this.data.boulderChase ?? null);
+  }
+
+  editChase(change: unknown) {
+    this.requireLiveTools();
+    this.changeChase(change);
+  }
+
+  private changeChase(change: unknown) {
+    const draft = chaseDraft(this.data, change, () => {
+      const c = this.data.components[this.selected];
+      if (this.sel.length !== 1 || !c ||
+          (c.t !== "terrain" && c.t !== "woodpath" && !(c.t === "stone" && c.cue))) return;
+      return inspectPath(c)?.nodes.map(({x,y,z}): CustomComponent["p"] => [x,y ?? c.p[1],z]);
+    });
+    if (JSON.stringify(draft) === JSON.stringify(this.data.boulderChase)) return;
+    if (draft) this.data.boulderChase = draft;
+    else delete this.data.boulderChase;
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Chase change rejected");
   }
 
   minefields() {
@@ -3579,7 +3604,7 @@ export class Editor {
     if (this.spawnMarker) {
       this.removeHelper(this.spawnMarker);
       this.spawnMarker = null;
-      this.mineGuide = undefined;
+      this.mineGuide = this.pursuitGuide = undefined;
     }
   }
 
@@ -7440,6 +7465,17 @@ export class Editor {
       this.removeHelper(this.mineGuide);
       this.mineGuide = undefined;
     }
+    if (this.pursuitGuide) {
+      this.pursuitGuide.removeFromParent();
+      this.removeHelper(this.pursuitGuide);
+      this.pursuitGuide = undefined;
+    }
+    const chase = this.data.boulderChase && this.getLevel().boulder?.course;
+    if (chase) {
+      this.pursuitGuide = chaseGuide(chase);
+      this.pursuitGuide.position.copy(this.spawnMarker.position).negate();
+      this.spawnMarker.add(this.pursuitGuide);
+    }
     const fields = this.data.minefields?.length && this.getLevel().minefields;
     if (fields) {
       this.mineGuide = minefieldGuide(fields);
@@ -7667,6 +7703,7 @@ export class Editor {
     // Course-owned objects live outside the layers list. Search them here
     // and open the same controls used by PROJECT without creating duplicates.
     const projectLinks = [
+      ["BOULDER CHASE", "Boulder chase", "pursuit route falling rolling rocks shelters refuges head start"],
       ["COURSE GOAL", "Course goal", "exit objective crystal challenge all crystals practice park tokens skatepark copy exploration"],
       ["BOARD PICKUP", "Board pickup", "lost skateboard start mount"],
       ["MINED GROUND", "Mined ground", "minefields landmines mines pressure fields plates buried TNT nitro traps explosives safe areas"],
@@ -7903,6 +7940,10 @@ export class Editor {
     lvl.appendChild(surfBtn);
     projPane2.appendChild(lvl);
     this.environment = new EditorEnvironment({
+      chaseFromSelection: () => {
+        try { this.changeChase({ fromSelection: true }); }
+        catch (error) { this.showMessage("CHASE REJECTED", (error as Error).message); }
+      },
       copyAsPark: () => {
         try { this.copyAsPark(); }
         catch (error) { this.showMessage("PARK COPY REJECTED", (error as Error).message); }
@@ -10906,7 +10947,7 @@ export class Editor {
       }
       kindSel.addEventListener("change", () => {
         c.dkind = kindSel.value as DecorKind;
-        if (c.dkind !== "roofedtemple" && c.dkind !== "hollowcavebore") delete c.openFloor;
+        if (c.dkind !== "roofedtemple" && !(c.dkind === "hollowcavebore" && c.pts?.length)) delete c.openFloor;
         // carry over the new prop's defaults for anything it needs and the
         // old one never had (a fern has no height; a tree does)
         const bag = c as unknown as Record<string, unknown>;

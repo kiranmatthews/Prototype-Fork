@@ -7284,6 +7284,15 @@ export class Level {
       torch.burn = old.burn;
       torch.wantBurn = old.wantBurn;
     });
+    if (this.boulder?.course) {
+      const course = this.boulder.course;
+      const rider = previous.playerPos.z === -1e9 ? this.spawnPos : previous.playerPos;
+      if (course.inheritPlaytestState(previous.boulder?.course, rider) && previous.chaseLightning)
+        this.chaseLightning?.inheritPlaytestState(previous.chaseLightning);
+      this.boulder.st = course.stone;
+      this.boulder.active = course.active;
+      this.boulder.falling = course.falling;
+    }
     const rocks = match(previous.stones, this.stones);
     const before = new Map(previous.setPieces.stones.map(s => [s.stone, s]));
     const after = new Map(this.setPieces.stones.map(s => [s.stone, s]));

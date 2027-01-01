@@ -33,6 +33,76 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
   };
   const shifted = {t:'platform',p:[-55,0,0],s:[4,1,4]};
   {
+    const {chaseDraft,starterChase} = await server.ssrLoadModule('/src/editorChase.ts');
+    const {chaseGuide} = await server.ssrLoadModule('/src/editorPlatformGuide.ts');
+    const {validBoulderChase} = await server.ssrLoadModule('/src/boulderChase.ts');
+    const course = fixture();
+    const route = [[2,0,14],[2,0,-60],[2,0,-150]];
+    assert.ok(validBoulderChase(starterChase(course)));
+    const copy = chaseDraft(course,{fromSelection:true,radius:3,speed:9},()=>structuredClone(route));
+    assert.deepEqual(copy.path,route);
+    course.boulderChase=copy;
+    const before = structuredClone(course);
+    for (const bad of [{speed:44},{radius:9},{path:[[0,0,0],[0,0,1]]},{path:[[0,0,0],[0,77,0]]},
+      {shelters:[{entry:route[0],exit:route[1]}]},{unknown:null},{paceKeys:[{}]},{remove:true,speed:5},
+      {fromSelection:true,path:route},{fromSelection:true}]) {
+      assert.throws(()=>chaseDraft(course,bad,()=>undefined));
+      assert.deepEqual(course,before);
+    }
+    const patch = {shelters:[{entry:[2,0,-48],exit:[2,0,-72]}],paces:[9,11]};
+    course.boulderChase=chaseDraft(course,patch,()=>undefined);
+    patch.paces[0]=33;
+    assert.equal(course.boulderChase.paces[0],9);
+    const active = load(course), next = load({...course,components:[shifted,...course.components]});
+    const again = load(course);
+    try {
+      const old=active.boulder.course, resumed=next.boulder.course;
+      assert.equal(old.actors.length,2);
+      assert.equal(old.actors[0].phase,'waiting');
+      const lines=chaseGuide(old);
+      assert.ok(lines.geometry.attributes.position.count>100);
+      assert.ok(lines.geometry.attributes.position.array.every(Number.isFinite));
+      assert.equal(lines.geometry.attributes.position.count, lines.geometry.attributes.color.count);
+      lines.material.dispose(); lines.geometry.dispose();
+      active.playerPos.set(2,0,-20);
+      for(let i=0;i<125;i++) active.update(CONST.fixedStep);
+      assert.equal(old.actors[0].phase,'chasing');
+      assert.ok(old.active && old.progress>0 && old.stone.speed>0 && !old.stone.box.isEmpty());
+      next.inheritPlaytestProgress(active);
+      next.playerPos.copy(active.playerPos);
+      for(let i=0;i<60;i++){
+        assert.equal(old.progress,resumed.progress);
+        assert.ok(resumed.stone.mesh.position.equals(old.stone.mesh.position));
+        assert.ok(resumed.stone.box.equals(old.stone.box));
+        active.update(CONST.fixedStep);next.update(CONST.fixedStep);
+      }
+      next.playerPos.set(2,0,-60);
+      for(let i=0;i<490;i++) next.update(CONST.fixedStep);
+      assert.ok(resumed.sheltered);
+      assert.equal(resumed.actors[0].phase,'jammed');
+      assert.equal(resumed.actors[1].phase,'waiting');
+      again.inheritPlaytestProgress(next);
+      const restarted = again.boulder.course;
+      assert.equal(restarted.stage,1);
+      assert.ok(!restarted.actors[0].jamBox.isEmpty());
+      assert.ok(again.walls.includes(restarted.actors[0].jamBox));
+      assert.notEqual(restarted.actors[0].jamBox,resumed.actors[0].jamBox);
+      assert.equal(again.boulder.st,restarted.actors[1].stone);
+      again.playerPos.set(2,0,-115);
+      for(let i=0;i<170;i++) again.update(CONST.fixedStep);
+      assert.equal(restarted.actors[1].phase,'chasing');
+      assert.equal(restarted.actors[1].pace,11);
+      again.reset(true);
+      assert.equal(restarted.stage,0);
+      assert.equal(restarted.actors[0].phase,'waiting');
+      assert.ok(restarted.actors[0].jamBox.isEmpty());
+    } finally {active.dispose();next.dispose();again.dispose();}
+    const cleared=chaseDraft(course,{paces:null,shelters:null},()=>undefined);
+    assert.ok(!cleared.paces&&!cleared.shelters);
+    assert.equal(chaseDraft(course,{remove:true},()=>undefined),undefined);
+    console.log('PASS continuous pursuit, refuge contacts, per-run speeds, editing mid-chase and restart');
+  }
+  {
     const { minefieldGuide } = await server.ssrLoadModule('/src/editorPlatformGuide.ts');
     const { planMinefieldChange } = await server.ssrLoadModule('/src/editorMinefields.ts');
     const data = fixture({...place('rail',-5,1,0),minefieldTrap:1},{...place('rail',5,1,0),minefieldTrap:2});
