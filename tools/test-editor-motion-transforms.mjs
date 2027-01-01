@@ -630,7 +630,37 @@ try {
     assert.equal(c.cameraTelephoto,undefined);
     assert.ok(normalizeCustomLevelData(shot.data));
   });
+  check("triggered deck motion edits keep a valid native cue through action changes", () => {
+    const ed=traversalEditor("arrivalPlatform");
+    const piece=()=>ed.data.components[0];
+    for(const values of [
+      {deckAction:"withdraw",toY:-8,trigger:"checkpoint",ease:"linear"},
+      {deckAction:"temporary",fromX:7,lasts:6,back:.5,leaves:"launch",hiddenUntilTriggered:false},
+      {timedExit:false,trigger:"boulder"},
+      {deckAction:"burst",trigger:"blast",burst:7,shake:.5,delay:1},
+      {deckAction:"arrive",trigger:"runner",hiddenUntilTriggered:true,seconds:1.1},
+    ]) {
+      ed.editSelection(values);
+      assert.ok(normalizeCustomLevelData(ed.data));
+      if(values.deckAction) assert.equal(elementType(piece()),({
+        arrive:"arrivalPlatform",withdraw:"withdrawWall",temporary:"temporaryPlatform",burst:"burstFloor",
+      })[values.deckAction]);
+      if(values.timedExit===false) assert.equal(piece().cue.lasts,undefined);
+    }
+    assert.equal(piece().cue.seconds,1.1);
+    assert.equal(piece().cue.burst,undefined);
+    const before=clone(piece());
+    assert.throws(()=>ed.editSelection({deckAction:"burst",trigger:"runner",fromX:6}));
+    assert.deepEqual(piece(),before);
+  });
   for (const [type, values, expected] of [
+    ["arrivalPlatform",{triggerX:9,triggerZ:1,yaw:90,x:4,delay:.6,shake:.4,fromX:1,fromY:-9,
+       trigger:"checkpoint",seconds:2,hiddenUntilTriggered:false,ease:"launch",width:7,depth:12,height:2},
+      {p:[4,4,0],s:[7,2,12],cue:{by:"checkpoint",zone:[9,4.5,1,7,5,5,90],delay:.6,shake:.4,seconds:2,ease:"launch",from:{move:[1,-9,0]}}}],
+    ["temporaryPlatform",{lasts:4,toX:3,back:.6,leaves:"linear",trigger:"blast"},
+      {cue:{by:"blast",zone:[0,4.5,6,7,5,5],seconds:.75,ease:"slide",from:{move:[0,-6,0]},to:{move:[3,-6,0]},
+        hidden:true,gone:true,lasts:4,back:.6,leaves:"linear"}}],
+    ["burstFloor",{delay:1.5,shake:1.2,burst:9},{cue:{by:"runner",zone:[0,5,0,6,1,6],delay:1.5,shake:1.2,burst:9}}],
     ["cameraView",{eyeY:11,targetY:1,blendDistance:3,cameraFov:35,cameraAspect:1.5,cameraTelephoto:true,
         cameraKeepDistance:true,cameraFollowDistance:32,cameraEaseSteps:true,cameraFollowAcross:.6,cameraFollowCourse:true},
       {cameraPosition:[0,11,12],cameraTarget:[0,1,0],radius:3,cameraFov:35,cameraAspect:1.5,cameraTelephoto:true,

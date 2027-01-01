@@ -216,6 +216,8 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   const flash = await add('bolt',460,{trigger:'beat',every:4,phase:1.5,reach:20});
   const fire = await add('torch',480,{trigger:'boulder',cold:true,triggerX:445});
   assert.equal((await api('inspect',fire.index)).fields.trigger,'boulder');
+  const liftAway = await add('arrivalPlatform',500,{deckAction:'temporary',trigger:'checkpoint',lasts:4,fromY:-5,toX:3,back:.5});
+  assert.equal((await api('inspect',liftAway.index)).preset,'temporaryPlatform');
   assert.equal(trip.fields.checkpointTrip,true);
   assert.equal(trip.fields.yaw,90);
   const wedge = await add('slopedWall',280,{startHeight:0,endHeight:5,length:13,thickness:2.5});
@@ -319,6 +321,7 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   assert.equal((await api('inspect',view.index)).fields.cameraEaseSteps,true);
   assert.deepEqual((await api('inspect',triggered.index)).path.nodes,bends);
   assert.equal((await api('inspect',flash.index)).fields.trigger,'beat');
+  assert.equal((await api('inspect',liftAway.index)).fields.solidSeconds,4);
   assert.equal((await api('inspect',wedge.index)).fields.endHeight,6);
   assert.equal((await api('inspect',glass.index)).fields.breakable,'sign');
   assert.equal((await api('inspect',red.index)).fields.returnYaw,90);

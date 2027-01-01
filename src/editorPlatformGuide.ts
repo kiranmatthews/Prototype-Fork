@@ -56,6 +56,12 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
     for (let i=1; i<c.pts.length; i++)
       line(new THREE.Vector3().fromArray(c.pts[i-1]),new THREE.Vector3().fromArray(c.pts[i]));
   }
+  if (c.t === 'mesh' && c.cue) {
+    for (const pose of [c.cue.from,c.cue.to]) if (pose?.move && !pose.turn) {
+      const end = base.clone().add(new THREE.Vector3(...pose.move));
+      line(base,end);
+    }
+  }
   if (c.drift) {
     const route = [base, ...c.drift.stops.map(([x,z]) => local(x,z,base,0))];
     route.forEach((point,i) => {

@@ -157,6 +157,62 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
       console.log('PASS rider triggers, routed boulder, delayed lightning and boulder-triggered torch');
     } finally { active.dispose(); }
   }
+  {
+    // The complete deck belongs to the world at its solid stop only.
+    const V = THREE.Vector3;
+    const checkSolid = (world,body,expected,label) => {
+      world.prepareWorldSolids();
+      world.meshSideCollisions.resetMotion();
+      const center = body.home.position, [w,h,d] = body.mesh.scale.toArray();
+      const top = center.y+h/2, bottom=center.y-h/2;
+      const down = new THREE.Raycaster(center.clone().setY(top+1),new V(0,-1,0),0,2);
+      assert.equal(world.raycastGround(down).some(hit=>hit.object===body.mesh),expected,label+' landing');
+      assert.equal(world.deckCeiling(center.clone().setY(bottom-1.6),bottom-2.4,2),
+        expected?bottom:Infinity,label+' underside');
+      for(const axis of ['x','z']) for(const sign of [1,-1]) {
+        const dir = new V();
+        dir[axis] = sign;
+        dir.applyQuaternion(body.home.quaternion);
+        const rim = center.clone().addScaledVector(dir,(axis==='x'?w:d)/2);
+        const from = rim.clone().addScaledVector(dir,2);
+        const to = rim.clone().addScaledVector(dir,-.65);
+        const hit = world.meshSideCollisions.resolve(from,to,{x:.4,y:.38,z:.4},new V());
+        assert.equal(hit,expected,label+' '+axis+sign);
+        if(hit) assert.ok(to.sub(rim).dot(dir)>.25,label+' inside side wall');
+      }
+    };
+    for (const type of ['arrivalPlatform','withdrawWall','temporaryPlatform','burstFloor']) {
+      const block = place(type,0,5,0);
+      block.yaw = 32;
+      const cp = place('checkpoint',-8,0,5);
+      const live = load(fixture(block,cp));
+      const other = place('arrivalPlatform',50,3,0);
+      const replay = load(fixture(other,block,cp));
+      try {
+        const body = live.setPieces.bodies[0];
+        const tick = seconds=>{for(let n=0;n<Math.ceil(seconds/CONST.fixedStep);n++) live.update(CONST.fixedStep);};
+        checkSolid(live,body,!block.cue.from,type+' before');
+        live.playerPos.fromArray(block.cue.zone);
+        tick(.1);
+        checkSolid(live,body,type==='burstFloor',type+' moving');
+        tick(1);
+        const present = !!block.cue.from;
+        checkSolid(live,body,present,type+' settled');
+        live.activateCheckpoint(live.checkpoints[0],0,0,0,'silent');
+        replay.inheritPlaytestProgress(live);
+        assert.deepEqual(replay.activeCheckpoint.savedSetPieces,[false,true]);
+        assert.equal(replay.setPieces.bodies[1].phase,body.phase);
+        checkSolid(replay,replay.setPieces.bodies[1],present,type+' after unrelated edit');
+        if(type==='temporaryPlatform') {
+          tick(4);
+          checkSolid(live,body,false,type+' left');
+        }
+        live.reset(true);
+        checkSolid(live,body,!block.cue.from,type+' restarted');
+      } finally { live.dispose(); replay.dispose(); }
+    }
+    console.log('PASS triggered mesh decks on all six faces, phase changes, checkpoint remap and reset');
+  }
   for (const [alias,type] of Object.entries(elementAliases))
     assert.deepEqual(place(alias,1,2,3),place(type,1,2,3),alias);
   const draft = structuredClone(base), ids = {};

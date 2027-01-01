@@ -1,5 +1,6 @@
 import { CARRIED_KINDS, FOLLOWS_LANE_FLOOR, type CustomComponent, type CustomLevelData } from './level';
 import { deckPins, loopProfile, poolCycle, selfPinned, setLoopProfile } from './editorElements';
+import { deckAction, setDeckAction } from './editorCues';
 import { ENEMY_KINDS } from './enemies/types';
 import { ENEMY_ROSTER } from './enemies/catalog';
 import { COLOURED_GEMS, isColouredGemColour } from './colouredGems';
@@ -10,7 +11,7 @@ import { meshScenerySolid } from './worldSurfaceBinding';
 // Keep the order explicit. A selector can reveal a flag, and a flag can
 // reveal numeric rows. The inspector and the page API share these setters.
 export const elementChoices = ['surface','waterUse','waterMotion','tidePool','landings','breakable','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry',
-  'patrolAxis','trigger','visit'] as const;
+  'patrolAxis','deckAction','trigger','visit','ease','leaves'] as const;
 export const elementFlags = [
   'sticky','slippery','customIceGrip','gravitySlide','ledgeGrab','feetOnly','crawlUnder','edgeGrinding',
   'lethal','outOfBounds','fixedReturn','slopedTop','checkpointTrip','solidSides','sweptLanding','ridgeGrinding',
@@ -18,7 +19,7 @@ export const elementFlags = [
   'vert','sideOn','pipeLift','separateWalls','fatalOnFoot','hangLock',
   'scaffold','supports','rails','berms','boards','airOnly','omni','aloft','terrainSupports',
   'changeMovement','cameraFollowCourse','cameraKeepDistance','cameraTelephoto','cameraEaseSteps',
-  'cold','hiddenUntilTriggered','stayInZone',
+  'cold','hiddenUntilTriggered','stayInZone','gone','timedExit',
 ] as const;
 export type ElementFlag = typeof elementFlags[number];
 export type ElementChoice = typeof elementChoices[number];
@@ -86,6 +87,34 @@ export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLe
   const choices: Partial<Record<ElementChoice, Selector>> = {};
   if (c.t === 'stone' && !c.cue)
     choices.patrolAxis = selector(c.axis === 'x' ? 'x' : 'z', ['x','z'], value => { c.axis = value; });
+  if (c.t === 'mesh' && c.cue) {
+    const cue = c.cue, action = deckAction(c);
+    if (action) choices.deckAction = selector(action, ['arrive','withdraw','temporary','burst'], value => setDeckAction(c,value));
+    if (!cue.holds) choices.trigger = selector(cue.by, ['runner','boulder','blast','checkpoint'], value => {
+      cue.by = value;
+      if (!cue.zone && (value === 'runner' || value === 'checkpoint'))
+        cue.zone = [c.p[0],c.p[1]+1,c.p[2],6,5,4];
+    });
+    if (cue.from || cue.to) choices.ease = selector(cue.ease ?? 'fall', ['fall','slide','launch','linear'], value => { cue.ease = value; });
+    if (cue.from && cue.to)
+      choices.leaves = selector(cue.leaves ?? cue.ease ?? 'fall', ['fall','slide','launch','linear'], value => { cue.leaves = value; });
+    if (cue.from && (cue.to || cue.burst !== undefined))
+      flags.timedExit = { value: cue.lasts !== undefined, set(on) {
+        if (on) cue.lasts ??= 3; else delete cue.lasts;
+      }};
+    if ((cue.from || c.solid === false) && !cue.holds)
+      flags.hiddenUntilTriggered = { value: !!cue.hidden, set(on) {
+        if (on) cue.hidden = true; else delete cue.hidden;
+      }};
+    if (cue.to && !c.invisible) flags.gone = { value: !!cue.gone, set(on) {
+      if (on) cue.gone = true; else delete cue.gone;
+    }};
+  }
+  if (c.cue && c.t !== 'stone')
+    choices.visit = selector(c.cue.visit ?? 'every', ['every','first','again'], value => {
+      if (value === 'every') delete c.cue!.visit;
+      else c.cue!.visit = value;
+    });
   if (c.t === 'bolt' || c.t === 'torch' || (c.t === 'stone' && c.cue)) {
     const bolt = c.bolt;
     const options: ('runner'|'boulder'|'beat'|'always')[] = ['runner','boulder'];
@@ -105,11 +134,6 @@ export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLe
         }
         c.cue ??= { by: value, zone: [c.p[0],c.p[1]+1,c.p[2],6,5,4] };
         c.cue.by = value;
-      });
-    if (c.cue && c.t !== 'stone')
-      choices.visit = selector(c.cue.visit ?? 'every', ['every','first','again'], value => {
-        if (value === 'every') delete c.cue!.visit;
-        else c.cue!.visit = value;
       });
     if (c.cue && c.t === 'torch') flags.cold = { value: !!c.cold, set(on) {
       if (on) c.cold = true; else delete c.cold;

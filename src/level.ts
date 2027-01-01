@@ -5105,7 +5105,7 @@ export class Level {
     let y = Infinity;
     for (const mesh of this.groundMeshes) {
       const u = mesh.userData;
-      if (u.pickupLift || (!u.nativeRampDeck && u.undersideThickness === undefined)) continue;
+      if (u.pickupLift || (!u.nativeRampDeck && !u.hasUnderside && u.undersideThickness === undefined)) continue;
       mesh.raycast(ray, hits);
       for (const hit of hits) if (hit.face && hit.face.normal.y < -.01) y = Math.min(y, hit.point.y);
       hits.length = 0;
@@ -7214,7 +7214,9 @@ export class Level {
     match(previous.slotSteps, this.slotSteps);
     match(previous.conveyors, this.conveyors);
     this.storm.inheritPlaytestState(previous.storm);
-    this.setPieces.visited = previous.setPieces.visited;
+    const bodies = match(previous.setPieces.bodies, this.setPieces.bodies);
+    this.setPieces.inheritPlaytestState(previous.setPieces,bodies);
+    const savedBodies = (saved?: boolean[]) => saved && bodies.map(i => saved[i] ?? false);
     const fires = match(roots(previous.torches.map(t => t.group)), roots(this.torches.map(t => t.group)));
     this.torches.forEach((torch, i) => {
       const old = previous.torches[fires[i]];
@@ -7303,7 +7305,7 @@ export class Level {
       savedHitsRemaining: rows.map((i, j) => old.savedHitsRemaining[i] ?? this.crates[j].hitsRemaining),
       savedFuse: old.savedFuse && rows.map(i => old.savedFuse![i]),
       savedSpinBridges: bridges.map(i => old.savedSpinBridges[i] ?? false),
-      savedSetPieces: old.savedSetPieces?.slice(), savedCharges: old.savedCharges?.slice(),
+      savedSetPieces: savedBodies(old.savedSetPieces), savedCharges: old.savedCharges?.slice(),
       savedKiteDistance: old.savedKiteDistance, savedCratesBroken: old.savedCratesBroken,
       savedFruit: old.savedFruit, savedPoints: old.savedPoints,
     });
@@ -7321,7 +7323,9 @@ export class Level {
     if (previous.bonusRoundCompleted) this.setBonusPlatformLocked(true);
     if (this.activeCheckpoint) {
       this.currentSpawn.copy(previous.currentSpawn);
-      this.skippedBackTo = previous.skippedBackTo;
+      this.skippedBackTo = previous.skippedBackTo && {
+        ...previous.skippedBackTo, savedSetPieces: savedBodies(previous.skippedBackTo.savedSetPieces),
+      };
     }
     return decks;
   }

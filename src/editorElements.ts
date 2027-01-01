@@ -3,6 +3,7 @@ import { LADDER, RIGGING } from './ladder';
 import { createLoopMeshData } from './loopRide';
 import { ENEMY_ROSTER } from './enemies/catalog';
 import { THORN_DEFAULT_SIZE } from './proceduralThorns';
+import { cueDeck, deckAction } from './editorCues';
 
 type Point = CustomComponent['p'];
 type Shape = Omit<CustomComponent, 'p'>;
@@ -130,6 +131,18 @@ const panel: Shape = {
 };
 
 export const elementPresets = {
+  arrivalPlatform: preset('Triggered platforms', 'Rising platform', .5,
+    'Place the centre of the finished deck. The rider crossing the trigger brings it into position. It becomes solid when it settles.',
+    p => cueDeck('arrive',p)),
+  withdrawWall: preset('Triggered platforms', 'Withdrawing wall', 2,
+    'Place the centre of the closed wall. The trigger opens it once. Contact ends when it starts to leave.',
+    p => cueDeck('withdraw',p)),
+  temporaryPlatform: preset('Triggered platforms', 'Temporary platform', .5,
+    'Place the centre of the landing. Set the arrival, solid time and departure. A boulder can knock it away early.',
+    p => cueDeck('temporary',p)),
+  burstFloor: preset('Triggered platforms', 'Breakaway floor', .5,
+    'Place the block centre. A rider crossing the box starts the warning shake. Keep the trigger close to the floor.',
+    p => cueDeck('burst',p)),
   ladder: preset(climb, 'Fixed ladder', leg, ladderHint, { t: 'ladder', len: leg }),
   ropeladder: preset(climb, 'Rope ladder', leg, ladderHint, { t: 'ropeladder', len: leg }),
   rigging: preset(climb, 'Climbing net · ship rigging', leg,
@@ -314,6 +327,7 @@ export const elementAliases = {
   safetyWall: 'coastwall', lightning: 'bolt', thorns: 'thorn',
   followCamera: 'cameraView', cameraZone: 'cameraTurn',
   triggeredBoulder: 'routedStone', boulder: 'stone',
+  triggeredPlatform: 'arrivalPlatform', triggeredWall: 'withdrawWall', collapsingFloor: 'burstFloor',
 } as const satisfies Record<string, ElementPreset>;
 
 export function elementKey(value: unknown): ElementPreset | undefined {
@@ -323,6 +337,8 @@ export function elementKey(value: unknown): ElementPreset | undefined {
 }
 
 export function elementType(c: CustomComponent): ElementPreset | undefined {
+  const action = deckAction(c);
+  if (action) return ({ arrive: 'arrivalPlatform', withdraw: 'withdrawWall', temporary: 'temporaryPlatform', burst: 'burstFloor' } as const)[action];
   if (c.t === 'stone' && c.cue) return 'routedStone';
   if (c.t === 'camnode' && c.cameraView) return c.cameraPosition || c.cameraPresentationOnly ? 'cameraView' : 'cameraTurn';
   if (c.t === 'metal') return 'metalBlock';

@@ -120,6 +120,8 @@ export function platformAliases(c: CustomComponent): Record<string, string> {
       cameraFollowLead: 'lookAhead', cameraFollowAcross: 'followAcross' } : { radius: 'cornerRadius' };
     case 'vertramp': return { radius: 'wallRadius', shape: 'vkind', copingRails: 'rails', boardOnly: 'fatalOnFoot' };
     case 'mesh':
+      if (c.cue) return { delay: 'delay (s)', shake: 'shakeSeconds', seconds: 'moveSeconds',
+        burst: 'burstSpeed', lasts: 'solidSeconds', back: 'leaveSeconds', groundSpeedLimit: editorField('soft ground pace (m/s)') };
       if (c.loopRadius !== undefined) return { radius: 'loopRadius', width: 'loopWidth', offset: 'loopExitOffset', loopOffset: 'loopExitOffset', profile: 'loopKind' };
       if (c.swimDepth !== undefined || c.materialStyle === 'water' || c.materialStyle === 'jungle-stream') return { depth: 'waterDepth', tideRise: 'tideRiseM', wake: 'wakeRangeM',
         low: 'lowHoldS', high: 'highHoldS', travel: editorField('rise / fall s'),
@@ -153,6 +155,14 @@ export function planPlatformEdit(c: CustomComponent, values: EditorValues, data?
     for (const [key, value] of [...inputs]) if (key !== 'x' && key !== 'y' && key !== 'z') {
       inputs.delete(key); inputs.set(key, value);
     }
+  }
+  if (c.cue && c.t === 'mesh') {
+    // Rotation carries world-space offsets. Explicit trigger and motion
+    // coordinates override it. Shake is bounded by the updated delay.
+    for (const [key,value] of [...inputs]) if (!['x','y','z','yaw','delay (s)'].includes(key)) {
+      inputs.delete(key); inputs.set(key,value);
+    }
+    if (inputs.has('solidSeconds') && !inputs.has('timedExit')) inputs.set('timedExit',true);
   }
   if (c.t === 'phasepad' || c.t === 'slotstep') {
     // A turn index and a slide duration are bounded by the new clock.
@@ -641,7 +651,8 @@ export class PlaytestTargets {
       }
     }
     if (shape) {
-      mesh.scale.setScalar(1);
+      if (c.t === 'mesh' && c.s) mesh.scale.fromArray(c.s);
+      else mesh.scale.setScalar(1);
       mesh.rotation.y = THREE.MathUtils.degToRad(c.yaw ?? 0);
     } else if (c.t === 'crate') {
       mesh.scale.setScalar(CRATE_SIZE);

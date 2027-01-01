@@ -15523,7 +15523,7 @@ export class Player {
     // A pickup lift opens around a rider jumping out of its recess, then
     // catches the descent through the ordinary landing check below.
     if (hit && this.vVel > 0 && hit.normal.y >= 0.4 && !isPickupLift(hit) &&
-        hit.undersideThickness === undefined && !hit.mesh?.userData.nativeRampDeck) {
+        hit.undersideThickness === undefined && !hit.mesh?.userData.nativeRampDeck && !hit.mesh?.userData.hasUnderside) {
       const underside =
         hit.y -
         (hit.undersideThickness ?? 1) * Math.max(0.1, hit.normal.y);

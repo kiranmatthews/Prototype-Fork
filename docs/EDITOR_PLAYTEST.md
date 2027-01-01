@@ -371,6 +371,27 @@ with `hiddenUntilTriggered: false`. Contact starts when it rolls.
 - For either triggered light, `visit` accepts `"every"`, `"first"` or
   `"again"` for every try, only the first try, or only on retries.
 
+### Triggered platforms
+
+Use **Triggered platforms** for a change that happens once per attempt.
+The solid position is the one you edit. All four sides, the landing and
+the underside activate together. A deck supports the rider once it
+settles, and releases them when it starts to leave.
+
+| Placement | `deckAction` | What to configure |
+| --- | --- | --- |
+| `arrivalPlatform` | `arrive` | Set `fromX`, `fromY`, `fromZ` as offsets in metres. Use `hiddenUntilTriggered` to hide the waiting deck. |
+| `withdrawWall` | `withdraw` | Set `toX`, `toY`, `toZ` for the departure. Use `gone` to hide the block once it leaves. |
+| `temporaryPlatform` | `temporary` | Combine both moves. Set `lasts` in seconds and `back` for departure time. With `timedExit: false`, the deck waits for a boulder to knock it away. |
+| `burstFloor` | `burst` | `delay` precedes the break, `shake` uses the last part of the delay, and `burst` sets debris speed. |
+
+Change the action in place with `deckAction`. Set `width`, `height`,
+`depth` and `yaw` to fit the gap. Use the same trigger box controls as
+the hazards above. Additional triggers are `blast` for an explosion
+and `checkpoint` for an activated checkpoint in the box. Set `seconds`
+for the first move. The `ease` and `leaves` options take `slide`, `fall`,
+`launch` or `linear`. Use the time-based pads below for repeated cycles.
+
 ### Floating crates
 
 Place a **Tidal pool** or give a swimming pool a water cycle. Place a wood,

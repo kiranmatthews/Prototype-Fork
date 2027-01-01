@@ -17,13 +17,20 @@ export class MeshSideCollisions {
     const count = index?.count ?? positions.count, vertices: number[] = [];
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
     const triangle = new THREE.Triangle(a, b, c), normal = new THREE.Vector3();
+    let underside = false;
     for (let i = 0; i + 2 < count; i += 3) {
       a.fromBufferAttribute(positions, index ? index.getX(i) : i);
       b.fromBufferAttribute(positions, index ? index.getX(i + 1) : i + 1);
       c.fromBufferAttribute(positions, index ? index.getX(i + 2) : i + 2);
-      if (triangle.getArea() < 1e-8 || Math.abs(triangle.getNormal(normal).y) > .01) continue;
+      if (triangle.getArea() < 1e-8) continue;
+      triangle.getNormal(normal);
+      if (normal.y < -.01) underside = true;
+      if (Math.abs(normal.y) > .01) continue;
       vertices.push(...a.toArray(), ...b.toArray(), ...c.toArray());
     }
+    // A solid mesh can be much deeper or thinner than the one-metre
+    // fallback for a sheet. Use its actual downward faces for head contact.
+    if (mesh.userData.solidSides) mesh.userData.hasUnderside = underside;
     if (!vertices.length) return;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));

@@ -8,6 +8,7 @@ import {
 import { editorField, editorNumber, liveCrateKind, pieceLabel, planPlatformEdit, platformAliases, PlaytestTargets, type EditorTarget, type EditorValues,
   type EditorSnapshot, type EditorView, type Placement, type PointerSample } from "./editorPlaytest";
 import { elementControls, tideCrateKind, type ElementFlag, type ElementChoice } from "./editorElementControls";
+import { deckAction } from "./editorCues";
 import { elementPresets, elementType, pieceSearch, isElementPreset, makeEnemy, rebuildLoop, loopYaw, resizeSheet, sheetSize, deckPins, selfPinned, type ElementPreset } from "./editorElements";
 import { PlacementControls } from "./editorPlacement";
 import type { Player } from "./player";
@@ -9170,14 +9171,22 @@ export class Editor {
       this.propsEl.appendChild(note);
     };
     const triggerRows = () => {
-      choiceRow("trigger", "trigger", { always: "Always lit", runner: "Rider enters", boulder: "Boulder enters", beat: "Repeat on timer" });
+      choiceRow("trigger", "trigger", { always: "Always lit", runner: "Rider enters", boulder: "Boulder enters",
+        beat: "Repeat on timer", checkpoint: "Active checkpoint", blast: "Explosion" });
       const cue = c.cue;
-      if (!cue?.zone) return;
+      if (!cue) return;
       choiceRow("visit", "on retry", { every: "Every try", first: "First try only", again: "After first try" });
       switchRow("cold", "start unlit");
       switchRow("hiddenUntilTriggered", "hide until triggered");
       switchRow("stayInZone", "require rider at strike");
-      num("delay (s)", () => cue.delay ?? 0, v => cue.delay = THREE.MathUtils.clamp(v,c.bolt?.still ? .05 : 0,30), .05);
+      num("delay (s)", () => cue.delay ?? 0, v => {
+        cue.delay = THREE.MathUtils.clamp(v,c.bolt?.still ? .05 : 0,30);
+        if (cue.shake !== undefined) cue.shake = Math.min(cue.shake, cue.delay);
+      }, .05);
+      if (!cue.zone) {
+        help("An impact on this piece starts the delay.");
+        return;
+      }
       for (const [i, key] of ["x","y","z","width","height","depth","yaw °"].entries())
         num("trigger " + key, () => cue.zone![i] ?? 0, v => cue.zone![i] = THREE.MathUtils.clamp(v, i >= 3 && i < 6 ? 1 : -10000, 10000), i === 6 ? 15 : .5);
       help("The trigger box uses world coordinates and moves with this piece. The delay starts on entry.");
@@ -9225,6 +9234,44 @@ export class Editor {
     // (the board rides a painted part by its park's own rules, and its paint is its whole look: rows it has no use for stay away)
     const painted = this.painted(c);
     if (c.t === "mesh") {
+      if (c.cue) {
+        const cue = c.cue;
+        settings("Triggered motion");
+        if (deckAction(c)) {
+          choiceRow("deckAction", "action", { arrive: "Arrive", withdraw: "Withdraw", temporary: "Arrive then leave", burst: "Break away" });
+          sizeRow(0, "width"); sizeRow(1, "height"); sizeRow(2, "depth");
+          num("yaw °", () => c.yaw ?? 0, v => this.setYaw(c,v), 15);
+          help("XYZ marks the solid position. The deck catches landings after it settles. Contact stops as it leaves.");
+        }
+        triggerRows();
+        num("shake seconds", () => cue.shake ?? 0, v => cue.shake = THREE.MathUtils.clamp(v,0,cue.delay ?? 0), .05);
+        const curves = { fall: "Accelerate", launch: "Slow to a stop", slide: "Ease both ends", linear: "Constant speed" };
+        if (cue.from || cue.to) {
+          choiceRow("ease", "motion", curves);
+          num("move seconds", () => cue.seconds ?? 1.2, v => cue.seconds = THREE.MathUtils.clamp(v,.05,30), .05);
+          help("From and to are world offsets in metres from the solid position.");
+        }
+        for (const end of ["from","to"] as const) {
+          const pose = cue[end];
+          if (!pose) continue;
+          for (const [i,key] of ["x","y","z"].entries())
+            num(end + " " + key, () => pose.move?.[i] ?? 0, v => {
+              (pose.move ??= [0,0,0])[i] = THREE.MathUtils.clamp(v,-400,400);
+            }, .5);
+          if (pose.turn !== undefined)
+            num(end + " turn °", () => pose.turn!, v => pose.turn = THREE.MathUtils.clamp(v,-3600,3600), 15);
+        }
+        switchRow("timedExit", "leave after a delay");
+        if (cue.lasts !== undefined)
+          num("solid seconds", () => cue.lasts!, v => cue.lasts = THREE.MathUtils.clamp(v,0,60), .1);
+        if (cue.from && cue.to) {
+          choiceRow("leaves", "departure", curves);
+          num("leave seconds", () => cue.back ?? cue.seconds ?? 1.2, v => cue.back = THREE.MathUtils.clamp(v,.05,30), .05);
+        }
+        if (cue.burst !== undefined)
+          num("burst speed", () => cue.burst!, v => cue.burst = THREE.MathUtils.clamp(v,0,60), .5);
+        switchRow("gone", "hide after departure");
+      }
       if (c.loopRadius !== undefined) {
         settings("Loop");
         choiceRow("loopKind", "loop profile", { vertical: "Vertical", side: "Side-scrolling", wall: "Banked wall" });
@@ -9589,7 +9636,7 @@ export class Editor {
           }
           else {delete c.materialStyle;delete c.swimDepth;}
         }, "Surface texture"));
-      if (!c.tide && !c.breakable) boolRow("solid collision", () => meshScenerySolid(c), value => {
+      if (!c.tide && !c.breakable && !deckAction(c)) boolRow("solid collision", () => meshScenerySolid(c), value => {
         c.scenerySolid=value;
         if (value) { c.solid = true; delete c.burns; delete c.swimDepth; if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
         else makeScenery();
@@ -9598,7 +9645,7 @@ export class Editor {
       switchRow("solidSides", "solid vertical sides");
       switchRow("sweptLanding", "catch fast landings");
       switchRow("ridgeGrinding", "grind convex ridges");
-      if (!painted && !c.tide && !c.breakable) boolRow("starts as !-switch outline", () => c.outline === true, value => {
+      if (!painted && !c.tide && !c.breakable && !c.cue) boolRow("starts as !-switch outline", () => c.outline === true, value => {
         c.outline = value;
         if (value) { c.solid = true; delete c.burns; delete c.swimDepth; clearLoop(); if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
         this.renderProps();
@@ -9627,7 +9674,7 @@ export class Editor {
         // (what gives way or moves is one thing in each place: its parts and rails would have to be taken apart together)
         this.propsEl.append(where, ...(c.wreck ? [] : [apart]));
       }
-      if (c.loopRadius === undefined && !sheetSize(c)) {
+      if (c.loopRadius === undefined && !sheetSize(c) && !deckAction(c)) {
         for (const [axis, label] of [[0, "scale x"], [1, "scale y"], [2, "scale z"]] as const)
           num(label, () => c.s?.[axis] ?? 1, value => {
             const scale: [number, number, number] = [...(c.s ?? [1, 1, 1])];
@@ -9637,7 +9684,7 @@ export class Editor {
       }
       if (!painted) boolRow("beach sand friction", () => c.beachSand === true, value => { c.beachSand = value; });
       if (!painted) boolRow("double-sided surface", () => c.doubleSided ?? (String(c.materialStyle) === "jungle-stream" || c.materialStyle === "water"), value => { c.doubleSided = value; });
-      if (!c.tide && !c.breakable) boolRow("invisible in play", () => c.invisible === true, value => { c.invisible = value; });
+      if (!c.tide && !c.breakable && !c.cue) boolRow("invisible in play", () => c.invisible === true, value => { c.invisible = value; });
       if (!painted) colorRow();
       if (count > 0 && c.loopRadius === undefined && !c.tide) {
         this.meshVertexIndex = Math.min(count - 1, Math.max(0, this.meshVertexIndex || 0));
