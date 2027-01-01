@@ -127,7 +127,8 @@ console.log(result.saved, result.storageHealthy)
 | `await editor.preview(spec, expectedLevel?)` | Show a temporary preview without committing. |
 | `await editor.create(spec?, expectedLevel?)` | Add and select a piece, or place the current preview when spec is omitted. |
 | `await editor.cancelPreview()` | Remove the preview. |
-| `await editor.editCourse(values, expectedLevel?)` | Change the course's starting point and traversal rules in one undo step. Keeps the component selection. |
+| `await editor.editCourse(values, expectedLevel?)` | Change spawn, traversal, the exit goal or follow camera in one undo step. Keeps the component selection. |
+| `await editor.copyAsPark(expectedLevel)` | Save the course and open a separate skatepark. Requires the source ID. Read the returned `level` before editing. |
 | `await editor.minefields(expectedLevel?)` | Read an independent copy of the course's [mined ground](#mined-ground). |
 | `await editor.editMinefield(change, expectedLevel?)` | Create, update or remove one field. Returns the current selection and `minefieldId`. |
 | `await editor.editPath(path, target = "selected", expectedLevel?)` | Reshape one route or outline. Read `path` from the selection first. |
@@ -227,6 +228,35 @@ console.log(saved.saved, saved.storageHealthy)
   vanishing pads and retracting steps in either mode. Both reset custom lit
   shares and slide durations.
 
+### Exit goals and beginner rules
+
+Open **PROJECT → Environment → Course goal** on a course with a finish gate.
+Skydive can read `state.courseOptions.objective` for the available choices
+and pass one to `editCourse`, for example
+`await editor.editCourse({objective: "archive", gentle: true}, level)`.
+
+| Choose | API value | How it plays |
+| --- | --- | --- |
+| Standard | `standard` | Adding a crystal moves the single crystal. |
+| Open practice | `archive` | Place multiple crystals and leave the exit open. |
+| All crystals | `challenge` | The exit opens when the player collects every crystal. Place at least one first. |
+| All park tokens | `tokens` | In a skatepark, each placed Wumpa marker becomes a token. Collect them all to open the exit. |
+
+For a multi-crystal route, choose **Open practice**, place the crystals,
+then choose **All crystals**. Change the goal before deleting the last
+required pickup. To return to **Standard**, leave at most one crystal.
+The editor keeps the extra pickups until you choose which to remove.
+
+**Copy as skatepark** saves the course and opens a separate park.
+Parks omit trial clocks, combo orbs and arrival pads. The original keeps
+them. If `state.courseOptions.copyAsPark` is true and the author wants a
+new park, call `const park = await editor.copyAsPark(state.level)`.
+Use `park.level` for subsequent edits. The new course has its own history.
+
+**Traversal → Beginner rules** (`gentle`) enables free retries and easier
+encounters. The trial clock and the box gem are inactive. Disable this
+option to get the course's clock back.
+
 ### Climbing, surfaces and skate lines
 
 Under **PROJECT → Environment → Traversal**, set **Start on board** for a
@@ -281,6 +311,7 @@ of the inspector to jump to a piece's settings. Work views show cyan guides.
 | Wire a bridge | `switchCrate`, `switchPlatform`, `nitroSwitch` | Place a switch at its base and an outline platform at its centre. The yellow switch controls outlines. The green switch detonates Nitro. |
 | Build a track | `terrain`, `woodpath` | XYZ is the start of the path. Double-click to move its nodes. Adjust berms, supports, scaffolding or side rails in the inspector. |
 | Loop | `loop`, `sideLoop`, `wallLoop` | XYZ is the entry at floor height. Follow the direction arrows. Double-click to drag radius, width or exit offset. The offset runs across an upright loop and vertically on a banked wall loop. |
+| Curve resolution | Set `arcSteps` on a vert ramp | Use 8–48 segments. The default is 24 in a skatepark and 8 elsewhere. |
 | Skate vert | `quarterpipe`, `halfpipe`, `sidePipe`, `liftPipe`, `bowlCorner`, `bowl` | XYZ is floor height, at mid-travel for a lifting pipe. Click the low stop for that preset. Use the drawn spine for a curved run or bowl. |
 | Grind | `rail`, `movingRail`, `floatingRail`, `turningRail`, `trickrail`, `trickgate` | Place the rail centre at grind height. Use yaw to point a straight rail and the travel axis for motion. A floating log travels downstream and sinks as it cycles. |
 | Guide the route | `zone`, `sideZone`, `camnode`, `returnportal` | A zone covers its footprint. Choose E or W for a side-on line. Camera nodes link in course order. A return portal has a separate destination. |
@@ -289,6 +320,7 @@ of the inspector to jump to a piece's settings. Work views show cyan guides.
 | Break through | `glass`, `breakableSign` | Place the base on the floor. Set width, height and yaw. The player can shatter the panel from either side. Broken pieces stay broken through unrelated edits until the run restarts. |
 | Contain the route | `coastwall`, `metalBlock` | The continuous safety wall starts at its first point and stays invisible during play. Double-click to shape it. A steel block stands on its base and uses the native crate dimensions. |
 | Set a challenge | `grindosaurus`, `enemy`, `bolt`, `thorn` | The Grindosaurus has a rideable spine and a lethal body. The lightning marker sits at impact. Thorns are visual. Place a smaller pit inside to make a lethal core. |
+| Open a floor | Select a modular roofed temple or a fitted Hollowwake bore | Toggle `openFloor` to omit the temple base and steps or leave the tunnel floor open. Provide separate ground wherever the player should land. |
 | Hide a secret | `colouredgem`, `bonusplatform` | Click the floor. The game remembers gem discoveries by course and colour. A course has one bonus entrance. Position the return point on safe ground. |
 | Trip a board | `boardTrip` | The arrow marks the direction of the crossing. Riding, jumping or grinding through it in that direction ejects the board. Walking or crossing back is safe. Turn off **One-way board trip** to use a ragdoll volume. |
 | Add hazards and rewards | `pit`, `crusher`, `stone`, `firetiki`, `torch`, `tumblezone`, `wumpa`, `crystal`, `comboorb`, `clock`, `gate`, `checkpoint` | Read each placement hint for its pivot. Leave a hole above a death pit. Placing another finish gate or clock moves the existing one. A checkpoint can respawn the rider on a board. |
@@ -338,8 +370,9 @@ const result = await editor.inspect(swing.index)
 | Loop | `loopKind` takes `vertical`, `side` or `wall`. Set `radius`, `width`, `offset` and `yaw`. The editor regenerates the ribbon, normals and ride dimensions together. |
 | Zone and pipe | Set `dir` and `sideOn` for a zone. Straight, axis-aligned pipes with a 90° arc can use `sideOn`. Enable `pipeLift` for `liftTravel`, `liftSpeed` and `liftPhase`. On a side-on halfpipe, enable `separateWalls` for `leftRadius`, `rightRadius`, `leftDeck` and `rightDeck`. One radius can be zero. `fatalOnFoot` requires the board below the coping. |
 | Rail | `length`, `yaw`, `axis`, `travel`, `speed`, `phase`, `reverseTravel`, `floating`, `carvedLog`, `drive`, `settle`, `wobble`, `trip` where offered. Rotating bars use `turnAxis` and signed `turnSpeed` in degrees per second. Trick rails and gates list `options.trick`. |
+| Enemy guides | `enemyReview` reports `reach`, `scale` and `approach` for a single enemy or Grindosaurus. Resolve these two links relative to the game URL. Approach tests copy the settings onto a flat lane. Check footing, cover and height on the actual course. |
 | Moving spine | Set `range`, `speed`, `yaw` and `coverage`. Coverage is the fraction of the spine the player must grind to defeat it. |
-| Enemy | Use `options.foe` for the roster. Choose `foe` then inspect its controls. Patrols can expose `range`, `speed`, `yaw`, `aloft` or `terrainSupports`. Cargo bots offer `carry`. Sentries and burst shooters offer `omni`. |
+| Enemy | Preview `{type:"enemy", foe:"railRider", at:"pointer"}` on a rail. `help().foes` lists names and placement heights. `options.foe` lets you change type after placement. Patrols can expose `range`, `speed`, `yaw`, `aloft` or `terrainSupports`. Cargo bots offer `carry`. Sentries and burst shooters offer `omni` and `fireRange` from 8 to 32 m. Use zero to restore the default. |
 | Hazards | Lightning uses `mark`, `flash`, `seconds`. Thorns use `width`, `height`, `depth`, `yaw`, `color` in #rrggbb and an integer `seed`. Set `seed` to an empty string to restore the original variation. |
 | Boundary and rewards | Use `height` and `thickness` for a coast wall. A gem lists `options.gemColour`. The bonus return point travels with the entrance until you adjust it separately. |
 
@@ -348,6 +381,23 @@ player at upright faces. **Catch fast landings** (`sweptLanding`)
 checks the flight between frames for contact with steep slopes. With
 **Grindable edges** on, **Grind convex ridges** (`ridgeGrinding`) also
 lets the rider grind along raised creases in the deck.
+
+### Follow camera
+
+Open **Project → Environment → Follow camera** or search ADD for
+**Follow camera**. Turn on **Custom framing** to adjust the camera for
+this course. Disabling it returns to the player's own tuner. Camera path
+nodes, local view zones and special moves can still change the shot.
+
+Set these values together through `editCourse`. Editing a number enables
+its group. Use the switch on its own to restore automatic framing.
+
+| Control | Fields | Reset |
+| --- | --- | --- |
+| Custom framing | `camDist` (2–18 m), `camHeight` (0.5–12 m), `camPitch` (−10° to 45° down), `camFov` (35°–75°), `holdJumpHeight` | `cameraRig:false` |
+| Look ahead on a camera path | `cameraLookAhead` (0–30 m) | `cameraLookAhead:0` |
+| Rise with the rider in the air | `cameraAirLift` (0–1) | `airLiftOverride:false` |
+| Trampoline view | `trampolineWeight` (0–1 minimum strength), `trampolineSideTilt` (0°–60°) | `trampolineCamera:false` |
 
 ### Camera volumes and triggers
 

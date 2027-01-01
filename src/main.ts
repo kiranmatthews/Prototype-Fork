@@ -166,7 +166,9 @@ import { GrindSparks } from "./grindSparks";
 import { sfx } from "./audio";
 import { Recorder, Replayer, ReplayFile, camYawOf, isReplayFile } from "./replay";
 import type { Editor } from "./editor";
-import { elementAliases, elementPresets } from "./editorElements";
+import { elementAliases, elementPresets, enemyOffset } from "./editorElements";
+import { ENEMY_KINDS } from "./enemies/types";
+import { ENEMY_NAMES } from "./enemies/catalog";
 import { deckVariants, platformFlags, platformPresets, sequenceLabels, type DeckVariant, type PlatformSequence } from "./editorPlatforms";
 import type { EditorTarget, EditorValues, EditorView, Placement, PointerSample } from "./editorPlaytest";
 import type { EditorPath } from "./editorPaths";
@@ -3662,7 +3664,11 @@ const editorApi = {
         ". phasepad vanishes, slotstep withdraws. Use at 'pointer', 'rider' or 'near' (default). Optional x, y, z and snap. Preview pins the spot while the rider moves.",
       fields: "Use state.fields or state.aliases. Numbers accept absolute or relative values. Switches take true or false. Choose selectors from state.options, including axis, loopKind, surface, dir and vkind. liveFields update in place. For crates use kind alone with a value from options.kind. Only change switch kinds on one independent crate at a time.",
       elementAliases: { ...elementAliases },
+      foes: Object.fromEntries(ENEMY_KINDS.map(foe => [foe, { name: ENEMY_NAMES[foe], floorOffset: enemyOffset(foe) }])),
+      enemies: "Use type enemy with foe from help().foes, or edit foe from options.foe. Set range, speed and yaw for patrols. Use fireRange in metres for sentry and burst, or 0 to restore the default. Inspect enemyReview for reach and links to compare size or test the current approach on a flat lane.",
       wiring: "Use switchCrate (yellow !) and switchPlatform, or set outline on a supported mesh or crate. Ungrouped yellow switches activate ungrouped outlines. group([switchIndex, ...targetIndices], level) wires a separate set and automatically outlines ordinary crates in it. Converting a loop to an outline or scenery keeps its mesh and removes its automatic ride. Read switchLinks.targets or .switches. Include all groupIndices to nest or ungroup an existing group. nitroSwitch detonates Nitro course-wide.",
+      objectives: "Use editCourse with gentle for beginner rules, or objective from courseOptions.objective. Archive allows independent crystals. Challenge requires all crystals. Tokens turns Wumpa into park goals. copyAsPark(level) saves this course and switches to a separate skatepark without the trial clock and combo orb. Only use it when asked for a new park.",
+      camera: "Use editCourse to set camDist, camHeight, camPitch, camFov and holdJumpHeight. Set cameraLookAhead (0–30 m), cameraAirLift (0–1), trampolineWeight (0–1) or trampolineSideTilt (0–60 degrees). Disable cameraRig, airLiftOverride or trampolineCamera to restore automatic settings.",
       verticalWrap: "Use editCourse with wrapHeight 32 to 2048 m to repeat a course vertically. Keep a clear gap at wrapBottom and the top. wrapHeight 0 turns this off. wrapYaw rotates successive copies by up to 45 degrees either way around wrapCenterX, wrapCenterZ. wrapCamera enables the spring camera. landingPool selects a soft landing marker.",
       minefields: "Read minefields(level). Use editMinefield({p:[x,y,z],s:[width,depth]}, level) for mined ground. Add spots [[x,z,radius]] and rectangles [[x,z,width,depth]] for safe areas, or charges [{p:[x,y,z],plate:[width,depth],cover:'hatch'}] for individual TNT (kind 'nitro' or 'dud' optional). Pass id from minefieldIds to update. Moving p carries children unless replacing their lists in world coordinates. Wire a rail with minefieldTrap set to an id or 'off'. Remove with {id,remove:true}.",
       tides: "Inspect a tidal pool for tideId. On a wood, Nitro or TNT crate, edit tidePool and landings (2 to 8). stop2X, stop2Z etc. are offsets from its dry home. Use tidePool: 'off' to detach.",
@@ -3676,7 +3682,7 @@ const editorApi = {
         motion: "Set axis and orbit before or with the matching radius fields. A Y orbit uses radiusX and radiusZ. Enable pickupLift on an eligible vertical mover, disable it before changing its route. Use walkableTop on visible solid walls.",
       },
       methods: [
-        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])", "editCourse(values, level)", "minefields(level)", "editMinefield(change, level)",
+        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])", "editCourse(values, level)", "copyAsPark(level)", "minefields(level)", "editMinefield(change, level)",
         "editPath({nodes: [{x: 0, y: 1, z: 0}, {x: 3, y: 2, z: -10}]}, railIndex, level)",
         "edit({y: '+=0.25'}, index, level)", "edit({kind: 'tnt'}, [index, ...], level)",
         "edit({tidePool: pool.tideId, landings: 3, stop2X: 3, stop3Z: 2}, crate, level)",
@@ -3728,6 +3734,12 @@ const editorApi = {
     const instance = await editingCourse(expectedLevel);
     const minefieldId = instance.editMinefield(change);
     return { ...instance.inspectSelection(), minefieldId };
+  },
+  async copyAsPark(expectedLevel: string) {
+    if (!expectedLevel) throw new Error("Pass the source level ID to copy as a skatepark");
+    const instance = await editingCourse(expectedLevel);
+    instance.copyAsPark();
+    return instance.inspectSelection();
   },
   async editCourse(values: EditorValues, expectedLevel?: string) {
     const instance = await editingCourse(expectedLevel);

@@ -111,6 +111,10 @@ const vertHint = 'XYZ marks the floor. Set wall radius, arc, lip and deck. Use t
 const pathHint = 'XYZ marks the start. Double-click in a work view to move nodes, change heights and bend the path.';
 const leg = LADDER.length;
 
+export function enemyOffset(foe: CustomComponent['foe']): number {
+  return foe === 'skimmer' || foe === 'railRider' ? 0 : .5;
+}
+
 export function makeEnemy(foe: NonNullable<CustomComponent['foe']>, p: Point): CustomComponent {
   return { t: 'enemy', p, foe, ...corridorLane(foe),
     ...(foe === 'runner' ? { yaw: 90 } : foe === 'sideswipe' ? { yaw: 180 } : {}) };
@@ -231,7 +235,7 @@ export const elementPresets = {
     'XYZ marks the patrol centre. Grind the required fraction of the spine to defeat it. The body is lethal.',
     { t: 'grindosaurus', range: 4, speed: 1.5, coverage: .65, yaw: 0 }),
 
-  enemy: preset(danger, 'Enemy patrol', .5, 'Choose an enemy after placement. Check the counter and patrol settings for its movement.',
+  enemy: preset(danger, 'Enemy patrol', enemyOffset('grunt'), 'Choose the enemy and check its reach. Aim rail riders at a grind line and skimmers at the waterline. Other enemies start 0.5 m above the marked floor.',
     p => makeEnemy('grunt', p)),
   thorn: preset(danger, 'Thorn cluster', 0,
     'XYZ marks the base. Thorns are visual. Place a smaller death pit inside the cluster for a lethal centre.',

@@ -3,10 +3,11 @@ import { isPlatformPreset, makePlatform, placementOffset, platformControls, plat
 import { elementControls, elementChoices, elementFlags } from './editorElementControls';
 import { isDeckBlock } from './editorCues';
 import { elementPreview } from './editorElementPreview';
-import { elementKey, elementPresets, elementType, pieceSearch, isElementPreset, type ElementPreset } from './editorElements';
+import { elementKey, elementPresets, elementType, pieceSearch, isElementPreset, makeEnemy, type ElementPreset } from './editorElements';
 import * as THREE from 'three';
 import { CRATE_SIZE } from './crateDimensions';
 import { ENEMY_NAMES } from './enemies/catalog';
+import { ENEMY_KINDS } from './enemies/types';
 import { COLOURED_GEMS } from './colouredGems';
 import { buildBendyWallGeometry, type Crate, type CustomComponent, type CustomLevelData, type Level } from './level';
 import type { Player } from './player';
@@ -29,6 +30,7 @@ export function switchKind(kind: unknown): kind is 'bang' | 'nitrobang' {
 export interface Placement {
   type: 'crate' | PlatformPreset | ElementPreset;
   kind?: keyof typeof liveCrates | 'bang' | 'nitrobang';
+  foe?: CustomComponent['foe'];
   at?: 'near' | 'rider' | 'pointer';
   x?: number;
   y?: number;
@@ -637,11 +639,12 @@ export class PlaytestTargets {
     const type = elementKey(spec?.type);
     if (type && spec.type !== type && !Array.isArray(spec)) spec = { ...spec, type };
     if (!spec || typeof spec !== 'object' || Array.isArray(spec) ||
-        Object.keys(spec).some(key => !['type', 'kind', 'at', 'x', 'y', 'z', 'snap'].includes(key)) ||
+        Object.keys(spec).some(key => !['type', 'kind', 'foe', 'at', 'x', 'y', 'z', 'snap'].includes(key)) ||
         (spec.type !== 'crate' && !isPlatformPreset(spec.type) && !isElementPreset(spec.type)) ||
         !['near', 'rider', 'pointer'].includes(spec.at ?? 'near') ||
         (spec.snap !== undefined && typeof spec.snap !== 'boolean') ||
-        (spec.kind !== undefined && (spec.type !== 'crate' || (!liveCrateKind(spec.kind) && !switchKind(spec.kind))))) throw new Error('Invalid placement or crate kind');
+        (spec.foe !== undefined && (spec.type !== 'enemy' || !ENEMY_KINDS.includes(spec.foe))) ||
+        (spec.kind !== undefined && (spec.type !== 'crate' || (!liveCrateKind(spec.kind) && !switchKind(spec.kind))))) throw new Error('Invalid placement, enemy or crate kind');
     if (spec.at === 'pointer' && !pointer) throw new Error('Point at a surface in the game');
     for (const v of [spec.x, spec.y, spec.z])
       if (v !== undefined && (!Number.isFinite(v) || Math.abs(v) > 100000)) throw new Error('Invalid placement coordinates');
@@ -652,11 +655,12 @@ export class PlaytestTargets {
     let y = spec.y;
     if (y === undefined) {
       const floor = spec.at === 'pointer' ? at.y : this.floorAt(x, at.y, z);
-      y = +(floor + placementOffset(spec.type)).toFixed(4);
+      y = +(floor + placementOffset(spec.type, spec.foe)).toFixed(4);
     }
     if (![x,y,z].every(v => Number.isFinite(v) && Math.abs(v) <= 100000)) throw new Error('Invalid placement coordinates');
     const origin: Point = [spec.x ?? at.x, y, spec.z ?? at.z], p: Point = [x,y,z];
     const piece: CustomComponent = spec.type === 'crate' ? { t: 'crate', kind: spec.kind ?? 'wood', p } :
+      spec.type === 'enemy' ? makeEnemy(spec.foe ?? 'grunt',p) :
       isElementPreset(spec.type) ? elementPresets[spec.type].make(p) : makePlatform(spec.type, p);
     if (piece.t === 'crate' && spec.snap === false && Math.abs(this.level.playtestCrateBase(p) - y) > 1e-5)
       piece.exactCrateY = true;
@@ -667,10 +671,12 @@ export class PlaytestTargets {
     mesh.position.fromArray(c.p);
     mesh.rotation.set(0,0,0);
     const preset = c.t !== 'platform' && c.t !== 'crate' && elementType(c);
-    const shape = preset || (c.t === 'wallpath' ? 'wallpath' : undefined);
+    const shape = c.t === 'enemy' ? 'enemy:' + c.foe :
+      c.t === 'vertramp' ? preset + ':' + (c.arcSteps ?? (this.level.skatepark ? 24 : 8)) :
+      preset || (c.t === 'wallpath' ? 'wallpath' : undefined);
     if (mesh.userData.previewShape !== shape) {
       const geometry = c.t === 'wallpath' ? buildBendyWallGeometry({ ...c, p: [0, 0, 0] }).geometry :
-        shape ? elementPreview(c) : new THREE.BoxGeometry();
+        shape ? elementPreview(c, this.level.skatepark) : new THREE.BoxGeometry();
       mesh.geometry.dispose();
       mesh.geometry = geometry;
       mesh.userData.previewShape = shape;

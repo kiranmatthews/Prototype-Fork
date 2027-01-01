@@ -516,6 +516,72 @@ try {
       }
     }
   });
+  check("guard extra crystals and required park tokens when changing exit goals", () => {
+    const editor = editorFor(fixture([{t:"crystal",p:[0,1,-3]},{t:"crystal",p:[0,1,-7]}]));
+    editor.requireLiveTools = () => ({});
+    editor.showMessage = () => {};
+    editor.data.crystalTrials = "archive";
+    const source = JSON.stringify(editor.data);
+    for (const objective of ["standard","tokens",true,"invalid"]) {
+      assert.throws(()=>editor.editCourse({spawnX:9,objective}));
+      assert.equal(JSON.stringify(editor.data),source);
+    }
+    editor.editCourse({objective:"challenge",gentle:true});
+    assert.equal(editor.data.gentle,true);
+    assert.equal(editor.data.crystalTrials,"challenge");
+    assert.equal(editor.commits,1);
+    editor.sel=[0,1];
+    editor.deleteSelected();
+    assert.equal(editor.commits,1);
+    assert.equal(editor.data.components.filter(c=>c.t==="crystal").length,2);
+    editor.data.components.splice(0,1);
+    editor.editCourse({objective:"standard",gentle:false});
+    assert.equal(editor.data.crystalTrials,undefined);
+    assert.equal(editor.data.gentle,undefined);
+    editor.data.skatepark=true;
+    assert.throws(()=>editor.editCourse({objective:"tokens"}));
+    editor.data.components.push({t:"wumpa",p:[4,1,-5]});
+    editor.editCourse({objective:"tokens"});
+    assert.equal(editor.data.skateCollectathon,true);
+    editor.sel=[editor.data.components.length-1];
+    editor.deleteSelected();
+    assert.equal(editor.data.components.at(-1).t,"wumpa");
+    assert.ok(!editor.addBatch([{t:"clock",p:[0,1,0]}]));
+    assert.ok(!editor.addBatch([{t:"comboorb",p:[0,1,0]}]));
+    editor.editCourse({objective:"archive"});
+    assert.equal(editor.data.skateCollectathon,undefined);
+    assert.equal(editor.data.crystalTrials,"archive");
+  });
+  check("camera overrides commit together, reset independently and leave old settings intact on errors", () => {
+    const editor = editorFor(fixture([elementPresets.ladder.make([0,7,0])]));
+    editor.requireLiveTools = () => ({});
+    const patch = { camDist:7,camHeight:6,camPitch:22,camFov:54,holdJumpHeight:true,
+      cameraLookAhead:5,cameraAirLift:0,trampolineSideTilt:32,trampolineWeight:.5 };
+    editor.editCourse(patch);
+    assert.equal(editor.commits,1);
+    assert.deepEqual(editor.data.cameraRig,{camDist:7,camHeight:6,camPitch:22,camFov:54,holdJumpHeight:true});
+    assert.deepEqual(editor.data.trampolineCamera,{weight:.5,sideTilt:32});
+    assert.equal(editor.data.cameraAirLift,0);
+    assert.equal(editor.data.cameraLookAhead,5);
+    assert.ok(normalizeCustomLevelData(editor.data));
+    const saved = structuredClone(editor.data);
+    editor.editCourse(patch);
+    for (const bad of [{camHeight:true},{camDist:19},{camPitch:"+=24"},{camFov:31},{holdJumpHeight:1},
+      {cameraAirLift:-.01},{cameraLookAhead:31},{trampolineWeight:2},{trampolineSideTilt:61},
+      {cameraRig:false,camPitch:0},{cameraAirLift:.2,airLiftOverride:false},
+      {trampolineCamera:false,trampolineWeight:.5}]) {
+      assert.throws(() => editor.editCourse({spawnX:9,camDist:4,...bad}));
+      assert.deepEqual(editor.data,saved);
+    }
+    assert.equal(editor.commits,1);
+    editor.editCourse({camHeight:"+=.5",trampolineSideTilt:"-=5",airLiftOverride:false});
+    assert.equal(editor.data.cameraRig.camHeight,6.5);
+    assert.equal(editor.data.trampolineCamera.sideTilt,27);
+    assert.equal(editor.data.cameraAirLift,undefined);
+    editor.editCourse({cameraRig:false,cameraLookAhead:0,trampolineCamera:false});
+    for (const key of ["cameraRig","cameraLookAhead","trampolineCamera"]) assert.ok(!(key in editor.data));
+    assert.equal(editor.commits,3);
+  });
   check("course traversal settings validate atomically, preserve selection and ignore no-op edits", () => {
     const editor = editorFor(fixture([elementPresets.ladder.make([0,7,0])]));
     editor.playtest = {};
@@ -851,13 +917,15 @@ try {
     ["halfpipe",{leftRadius:3,rightRadius:5,rightDeck:1.5,liftTravel:2.5,pipeLift:true,separateWalls:true,fatalOnFoot:true,sideOn:true},
       {sideOn:true,fatalOnFoot:true,wallRise:[3,5],wallDeck:[0,1.5],axis:"y",amp:2.5,rails:false}],
     ["liftPipe",{sideOn:false},{sideOn:undefined,axis:undefined,amp:undefined,speed:undefined}],
+    ["quarterpipe",{arcSteps:48},{arcSteps:48}],
+    ["sidePipe",{arcSteps:3},{arcSteps:8}],
     ["quarterpipe",{shape:"half",copingRails:false,radius:8,skateCamera:true},{vkind:"half",rails:false,rise:8,skateCamera:true}],
     ["tumblezone",{yaw:-90,checkpointTrip:true,width:8,height:5},{s:[8,5,6],checkpointTrip:true,yaw:-90}],
     ["boardTrip",{depth:9,checkpointTrip:false},{s:[6,4,9],checkpointTrip:undefined,yaw:undefined}],
     ["checkpoint",{boards:true},{boards:true}],
     ["grindosaurus",{range:5,speed:2,yaw:35,coverage:.7},{range:5,speed:2,yaw:35,coverage:.7}],
     ["enemy",{foe:"carrier",carry:"tnt",range:8,speed:3,yaw:90},{foe:"carrier",carry:"tnt",range:8,speed:3,yaw:90}],
-    ["enemy",{foe:"sentry",omni:true,wake:12},{foe:"sentry",omni:true,wake:12}],
+    ["enemy",{foe:"sentry",omni:true,wake:12,fireRange:23.5},{foe:"sentry",omni:true,wake:12,fireRange:23.5}],
     ["colouredgem",{gemColor:"purple"},{gemColour:"purple"}],
     ["coastwall",{w:.65,rise:8},{w:.65,rise:8}],
     ["thorn",{width:5,height:3,depth:4,yaw:60,seed:-6,color:"#cc4444"},{s:[5,3,4],yaw:60,seed:-6,color:"#cc4444"}],
@@ -888,6 +956,44 @@ try {
         vectorNear(new THREE.Vector3(...c.bridgeSpan[1]),new THREE.Vector3(2,5.5,-8),"pin B");
       }
     }
+  });
+  check("the fitted tunnel and temple can omit their floors without suppressing other collision", () => {
+    for (const prop of [{dkind:"hollowcavebore",pts:[[0,0],[0,-10]]},{dkind:"roofedtemple"}]) {
+      const editor = editorFor(fixture([{t:"decor",p:[0,0,0],...prop}]));
+      editor.renderProps = Editor.prototype.renderProps;
+      editor.renderProps();
+      editor.editSelection({openFloor:true});
+      const c=editor.data.components[0];
+      assert.equal(c.openFloor,true);
+      assert.deepEqual(c.pts,prop.pts);
+      assert.ok(normalizeCustomLevelData(editor.data));
+      editor.editSelection({openFloor:false});
+      assert.equal(editor.data.components[0].openFloor,undefined);
+      assert.ok(normalizeCustomLevelData(editor.data));
+    }
+  });
+  check("enemy edits keep corridor defaults, custom patrols and valid range settings", () => {
+    const editor = traversalEditor("enemy");
+    const c = () => editor.data.components[0];
+    const lane = () => [c().range,c().speed];
+    assert.deepEqual(lane(),[2,1.8]);
+    editor.editSelection({foe:"carrier"});
+    assert.deepEqual(lane(),[2.5,1.8]);
+    editor.editSelection({range:3.25,speed:1.6});
+    editor.editSelection({foe:"grunt"});
+    assert.deepEqual(lane(),[3.25,1.6]);
+    editor.editSelection({fireRange:37,omni:true,foe:"burst"});
+    assert.equal(c().fireRange,32);
+    editor.editSelection({fireRange:0});
+    assert.equal(c().fireRange,undefined);
+    editor.editSelection({fireRange:17});
+    editor.editSelection({foe:"runner"});
+    assert.equal(c().omni,undefined);
+    assert.equal(c().fireRange,undefined);
+    const before = structuredClone(c());
+    assert.throws(() => editor.editSelection({fireRange:19,speed:3}));
+    assert.deepEqual(c(),before);
+    assert.ok(normalizeCustomLevelData(editor.data));
   });
   check("switch errors leave the selection, controls and history unchanged", () => {
     for (const [type,patch] of [

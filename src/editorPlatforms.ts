@@ -1,4 +1,4 @@
-import { elementPresets, isElementPreset, sheetSize, type ElementPreset } from './editorElements';
+import { elementPresets, enemyOffset, isElementPreset, sheetSize, type ElementPreset } from './editorElements';
 import type { CustomComponent } from './level';
 import { EMISSIVE_COMPONENT_TYPES, FALL_AWAY_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
 import { DEFAULT_TRAMPOLINE_BOUNCE } from './trampolineSurface';
@@ -61,7 +61,8 @@ export function mechanismOffset(c: Preset['piece']): number | undefined {
 }
 
 /** Floor point to native origin. Explicit XYZ always means the native origin. */
-export function placementOffset(type: PlatformPreset | ElementPreset | 'crate'): number {
+export function placementOffset(type: PlatformPreset | ElementPreset | 'crate', foe?: CustomComponent['foe']): number {
+  if (type === 'enemy') return enemyOffset(foe);
   if (isElementPreset(type)) return elementPresets[type].offset;
   if (type === 'crate') return 0;
   const { piece }: Preset = platformPresets[type];

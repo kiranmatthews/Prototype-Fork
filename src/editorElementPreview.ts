@@ -11,7 +11,7 @@ import { ENEMY_ROSTER } from './enemies/catalog';
 // Local-space, non-interactive geometry. No game objects, clocks, lights or
 // contacts are registered until the user accepts a preview. Only rebuild when
 // changing preset, never when moving the same preview under the pointer.
-export function elementPreview(c: CustomComponent): THREE.BufferGeometry {
+export function elementPreview(c: CustomComponent, skatepark = false): THREE.BufferGeometry {
   if (c.t === 'mesh' && c.vertices) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(c.vertices, 3));
@@ -20,7 +20,7 @@ export function elementPreview(c: CustomComponent): THREE.BufferGeometry {
   }
   if (c.t === 'vertramp') return buildVertRampGeometry(vertRampSpine({ ...c, p: [0,0,0], yaw: 0 }), {
     radius: c.rise ?? 6, flatHalf: c.w ?? 3, kind: c.vkind ?? 'quarter',
-    arcDeg: c.arc, deck: c.deck, closed: c.closed, lipRise: c.lipRise, outerBank: c.outerBank,
+    arcDeg: c.arc, arcSteps: c.arcSteps ?? (skatepark ? 24 : 8), deck: c.deck, closed: c.closed, lipRise: c.lipRise, outerBank: c.outerBank,
   }).geometry;
 
   const parts: THREE.BufferGeometry[] = [];

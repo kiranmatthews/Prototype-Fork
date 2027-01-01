@@ -10,7 +10,7 @@ import { editorField, editorNumber, liveCrateKind, switchKind, pieceLabel, planP
   type EditorSnapshot, type EditorView, type Placement, type PointerSample } from "./editorPlaytest";
 import { elementControls, makeMeshScenery, tideCrateKind, type ElementFlag, type ElementChoice } from "./editorElementControls";
 import { deckAction, isDeckBlock } from "./editorCues";
-import { elementPresets, elementType, pieceSearch, isElementPreset, makeEnemy, rebuildLoop, loopYaw, resizeSheet, sheetSize, deckPins, selfPinned, type ElementPreset } from "./editorElements";
+import { elementPresets, elementType, pieceSearch, isElementPreset, makeEnemy, enemyOffset, rebuildLoop, loopYaw, resizeSheet, sheetSize, deckPins, selfPinned, type ElementPreset } from "./editorElements";
 import { PlacementControls } from "./editorPlacement";
 import type { Player } from "./player";
 import {decorScenerySolid} from './worldSurfaceBinding';
@@ -39,6 +39,8 @@ import { enemyGuide, reachText } from './enemies/placementGuide';
 import { reviewPath } from './enemies/corridor';
 import {fireReach, GUN} from './enemies/ranges';
 import {enemyQuarter, enemyFacingLabel, isDirectionalEnemy} from './enemies/direction';
+import { canCopyAsPark, goalOptions, parkCopy, setCourseGoal } from "./editorGoals";
+import { cameraSettingKeys, editCourseCamera } from "./editorCourseCamera";
 import { validVerticalLoop } from "./verticalLoop";
 import { EditorEnvironment, courseSettings, portableCourseCopy, setTraversalSwitch, traversalSwitches, wrapForSpawn } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
@@ -1619,9 +1621,9 @@ export const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
     items: [
       ...ENEMY_KINDS.map((kind):PalItem=>({
         label: ENEMY_NAMES[kind],
-        preview: kind === "grunt" ? "enemy" : undefined,
+        preview: "enemy",
         keywords: `enemy ${kind}`,
-        make: at => makeEnemy(kind, [at.x, at.y + (kind === 'skimmer' || kind === 'railRider' ? 0 : .5), at.z]),
+        make: at => makeEnemy(kind, [at.x, at.y + enemyOffset(kind), at.z]),
       })),
       {
         label: "Grindosaurus · moving spine",
@@ -2831,6 +2833,7 @@ export class Editor {
     return {
       level: this.targetId, course: this.targetName, mode: "editor", view: this.view,
       courseSettings: courseSettings(this.data, this.targetId),
+      courseOptions: { objective: goalOptions(this.data), copyAsPark: canCopyAsPark(this.data) },
       minefieldIds: this.data.minefields?.map(f => f.id) ?? [],
       group, groupIndices: group === undefined ? [] : this.groupMembers(group),
       switchLinks: c && this.switchLinks(c),
@@ -2845,7 +2848,7 @@ export class Editor {
         pointer: this.pointerContext(),
         camera: { position: this.camera.position.toArray(), direction: this.camera.getWorldDirection(new THREE.Vector3()).toArray(),
           viewport: this.dom.getBoundingClientRect().toJSON() },
-        preview: preview ? { type: preview.t, preset: elementType(preview), kind: preview.kind, position: preview.p.slice(), applied: false } : null,
+        preview: preview ? { type: preview.t, preset: elementType(preview), kind: preview.kind, ...(preview.foe && { foe: preview.foe }), position: preview.p.slice(), applied: false } : null,
         applied: !!c, renderState: this.renderState, rendered: this.renderState === "rendered",
         // Report each member of a batch. The top-level fields describe
         // the primary selection only, even when the rest are off camera.
@@ -2984,7 +2987,11 @@ export class Editor {
     const wrapKeys = ["wrapHeight", "wrapBottom", "wrapCamera", "wrapYaw", "wrapCenterX", "wrapCenterZ"];
     const current = courseSettings(draft, this.targetId);
     for (const [key, value] of Object.entries(values)) {
-      if (key === "boardPickup" || boardKeys.includes(key) || wrapKeys.includes(key)) continue;
+      if (key === "objective") {
+        if (setCourseGoal(draft, value)) changed = true;
+        continue;
+      }
+      if (key === "boardPickup" || boardKeys.includes(key) || wrapKeys.includes(key) || cameraSettingKeys.has(key)) continue;
       const option = traversalSwitches.find(([name]) => name === key);
       if (option) {
         if (typeof value !== "boolean") throw new Error("Expected true or false for " + key);
@@ -3040,6 +3047,7 @@ export class Editor {
       }
       changed ||= JSON.stringify(draft.verticalLoop) !== JSON.stringify(this.data.verticalLoop);
     }
+    if (editCourseCamera(draft, values, editorNumber)) changed = true;
     if (!changed) return;
     this.data = draft;
     if (!this.commit()) throw new Error(this.statusEl?.textContent || "Course change rejected");
@@ -3665,6 +3673,16 @@ export class Editor {
     return this.pick({ clientX, clientY } as PointerEvent);
   }
 
+  copyAsPark(): void {
+    if (!this.active || this.cancelScrub || this.editPointerId != null || this.archived())
+      throw new Error("Finish the current edit on a playable course first");
+    const original = this.targetId;
+    const copy = parkCopy(portableCourseCopy(this.data, this.targetId));
+    this.importLevel(copy, copy.name);
+    if (original === this.targetId) throw new Error(this.statusEl?.textContent || "Park copy rejected");
+    if (userLevelStorageHealthy()) this.showMessage("SKATEPARK CREATED", this.targetName);
+  }
+
   // Adopt a level file as a NEW level in the menu, then edit it. Never
   // overwrites the level that happens to be open.
   importLevel(d: CustomLevelData, name?: string): void {
@@ -4164,6 +4182,7 @@ export class Editor {
   private addComponent(c: CustomComponent, preset?: Placement["type"]): void {
     const kind = c.kind ?? "wood";
     let spec: Placement | undefined = preset ? { type: preset } : undefined;
+    if (preset === "enemy") spec = { type: preset, foe: c.foe };
     if (c.t === "crate" && liveCrateKind(kind) && Object.keys(c).every(k => ["t", "p", "kind"].includes(k)))
       spec = { type: "crate", kind };
     if (this.playtest && spec) {
@@ -4213,6 +4232,11 @@ export class Editor {
     sourceGroups: CustomGroup[] = this.data.groups ?? [],
   ): boolean {
     if (batch.length === 0) return false;
+    const noTrial = this.data.skatepark || this.data.hudMode === "bonus" || this.data.hudMode === "hub";
+    if (batch.some(c => c.t === "clock" && (noTrial || this.data.gentle) || c.t === "comboorb" && noTrial)) {
+      this.showMessage("ACTIVATOR UNAVAILABLE", noTrial ? "trial activators need a standard course" : "turn off beginner rules to place a clock");
+      return false;
+    }
     let clean = batch;
     const replacing = new Set<string>();
     for (const t of ["crystal", "gate", "clock", "comboorb", "worldmap", "bonusplatform"] as const) {
@@ -4290,6 +4314,14 @@ export class Editor {
         "every level keeps its gate and stopwatch — move them instead",
       );
     if (dying.length === 0) return;
+    const required = this.data.skateCollectathon ? "wumpa" : this.data.crystalTrials === "challenge" ? "crystal" : undefined;
+    if (required) {
+      const removing = new Set(dying);
+      if (!this.data.components.some((c,i) => c.t === required && !removing.has(i))) {
+        this.showMessage("LAST GOAL", "change the exit goal in Project before removing all " + (required === "wumpa" ? "tokens" : "crystals"));
+        return;
+      }
+    }
     for (const i of dying) this.data.components.splice(i, 1);
     this.select(-1);
     this.commit();
@@ -7635,9 +7667,11 @@ export class Editor {
     // Course-owned objects live outside the layers list. Search them here
     // and open the same controls used by PROJECT without creating duplicates.
     const projectLinks = [
+      ["COURSE GOAL", "Course goal", "exit objective crystal challenge all crystals practice park tokens skatepark copy exploration"],
       ["BOARD PICKUP", "Board pickup", "lost skateboard start mount"],
       ["MINED GROUND", "Mined ground", "minefields landmines mines pressure fields plates buried TNT nitro traps explosives safe areas"],
-      ["TRAVERSAL", "Traversal", "wall plants ledge grabs balance grinds start on board arrival warp pad"],
+      ["TRAVERSAL", "Traversal", "wall plants ledge grabs balance grinds start on board arrival warp pad gentle beginner rules free retries"],
+      ["FOLLOW CAMERA", "Follow camera", "rig framing jump height trampoline launch field of view fov lens pitch tilt look ahead"],
       ["VERTICAL WRAP", "Vertical wrap", "endless falling vertical loops repeat course twist"],
       ["OCEAN", "Ocean", "water waves sea shoreline"],
       ["SAND PATCHES", "Sand patches", "beach island sand"],
@@ -7869,6 +7903,10 @@ export class Editor {
     lvl.appendChild(surfBtn);
     projPane2.appendChild(lvl);
     this.environment = new EditorEnvironment({
+      copyAsPark: () => {
+        try { this.copyAsPark(); }
+        catch (error) { this.showMessage("PARK COPY REJECTED", (error as Error).message); }
+      },
       levelId: () => this.targetId,
       data: () => this.data,
       number: (label, get, set, step) => this.numRow(label, get, set, step),
@@ -10635,6 +10673,8 @@ export class Editor {
         (v) => (c.arc = Math.max(5, Math.min(90, v))),
         5,
       );
+      num("curve segments", () => c.arcSteps ?? (this.data.skatepark ? 24 : 8),
+        v => { c.arcSteps = Math.max(8, Math.min(48, Math.round(v))); }, 1, "arcSteps");
       if (!elements.flags.separateWalls?.value) num(
         "deck",
         () => c.deck ?? 0,
@@ -10866,6 +10906,7 @@ export class Editor {
       }
       kindSel.addEventListener("change", () => {
         c.dkind = kindSel.value as DecorKind;
+        if (c.dkind !== "roofedtemple" && c.dkind !== "hollowcavebore") delete c.openFloor;
         // carry over the new prop's defaults for anything it needs and the
         // old one never had (a fern has no height; a tree does)
         const bag = c as unknown as Record<string, unknown>;
@@ -10876,6 +10917,7 @@ export class Editor {
       });
       this.propsEl.appendChild(kindSel);
       const dk = (c.dkind ?? "fern") as DecorKind;
+      switchRow("openFloor", dk === "roofedtemple" ? "omit base and steps" : "open tunnel floor");
       // LIBRARY FAMILIES. One kind, many models: the panel gets a model picker
       // and a colour picker, plus the size/spin/lean every one of them takes.
       // 'any' on both means the prop keeps rolling its own from where it

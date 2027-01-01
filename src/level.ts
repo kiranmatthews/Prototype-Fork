@@ -7256,6 +7256,11 @@ export class Level {
       for (const seg of r.segs) seg.visible = r.state !== "gone";
       this.syncRope(r);
     });
+    const goals = this.skateCollectathon, oldGoals = previous.skateCollectathon;
+    if (goals && oldGoals && (goals.mode === "tokens") === (oldGoals.mode === "tokens")) {
+      const indices = match(roots(oldGoals.tokens.map(t => t.group)), roots(goals.tokens.map(t => t.group)));
+      goals.inheritPlaytestProgress(oldGoals, indices);
+    }
     const pickups = match(previous.pickups, this.pickups);
     this.pickups.forEach((fruit, i) => {
       if (previous.pickups[pickups[i]]?.alive === false) fruit.alive = fruit.mesh.visible = false;

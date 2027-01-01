@@ -26,8 +26,8 @@ new Function('exports', 'require', atmosphereCode)(atmosphereExports, name => {
   if (name === './nightworksRocks') return { isNightworksSurface: kind => !!kind && Object.hasOwn(nightworksShapes, kind) };
   assert.equal(name, 'three'); return THREE;
 });
-const modules = { three: THREE, './audio': {}, './puffs': {}, './tuning': {} };
-for (const file of ['buriedCharges', 'minefields', 'editorMinefields']) {
+const modules = { three: THREE, './audio': {}, './puffs': {}, './tuning': {TUNING:{camDist:6,camHeight:4,camPitch:23,camFov:50,camAirLift:.15}} };
+for (const file of ['buriedCharges', 'minefields', 'editorMinefields', 'editorCourseCamera', 'editorGoals']) {
   const compiled = ts.transpileModule(await readFile(new URL('../src/' + file + '.ts', import.meta.url), 'utf8'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
@@ -38,7 +38,7 @@ for (const file of ['buriedCharges', 'minefields', 'editorMinefields']) {
   });
 }
 new Function('exports', 'document', 'require', code)(exports, { createElement: tag => new Element(tag) }, name => {
-  if (name === './editorMinefields') return modules[name];
+  if (name === './editorMinefields' || name === './editorCourseCamera' || name === './editorGoals') return modules[name];
   if (name === './campaign') return {defaultStartWarpPad: id => id === 'campaign-test'};
   assert.equal(name, './levelAtmosphere'); return atmosphereExports;
 });
@@ -108,6 +108,53 @@ const choose = (label, value) => {
   field.value = value;
   field.listeners.change();
 };
+assert.equal(select('beginner rules').value,'off');
+choose('beginner rules','on');
+assert.equal(data.gentle,true);
+choose('beginner rules','off');
+assert.equal(data.gentle,undefined);
+assert.equal(select('exit goal').value,'standard');
+choose('exit goal','archive');
+assert.equal(data.crystalTrials,'archive');
+data.components.push({t:'crystal',p:[0,0,-8]},{t:'crystal',p:[0,0,-10]});
+env.sync();
+assert.deepEqual(select('exit goal').children.map(o=>o.value),['challenge','archive']);
+choose('exit goal','challenge');
+assert.equal(data.crystalTrials,'challenge');
+data.components.pop(); env.sync();
+choose('exit goal','standard');
+assert.equal(data.crystalTrials,undefined);
+data.components.pop(); env.sync();
+assert.equal(select('custom framing').value,'off');
+assert.equal(select('hold takeoff height'),undefined);
+assert.equal(data.cameraRig,undefined);
+choose('custom framing','on');
+assert.equal(data.cameraRig.camDist,6);
+edit('camera height (m)',7.5);
+edit('field of view °',60);
+choose('hold takeoff height','on');
+edit('look ahead (m)',4);
+choose('custom jump follow','on');
+edit('follow jump 0–1',0);
+choose('trampoline view','on');
+edit('side tilt °',27);
+edit('minimum view 0–1',.5);
+const framing = clone(data);
+assert.deepEqual(data.cameraRig,{camDist:6,camHeight:7.5,camPitch:23,camFov:60,holdJumpHeight:true});
+assert.deepEqual(data.trampolineCamera,{weight:.5,sideTilt:27});
+assert.equal(data.cameraAirLift,0);
+assert.equal(data.cameraLookAhead,4);
+assert.equal(modules['./tuning'].TUNING.camHeight,4,'a course may not replace the global tuner');
+const clearCamera = () => {
+  for (const key of ['custom framing','trampoline view','custom jump follow']) choose(key,'off');
+  edit('look ahead (m)',0);
+  for (const key of ['cameraRig','trampolineCamera','cameraAirLift','cameraLookAhead']) assert.ok(!(key in data));
+};
+clearCamera();
+data = framing; env.sync();
+assert.equal(select('hold takeoff height').value,'on');
+assert.equal(select('custom jump follow').value,'on');
+clearCamera();
 assert.equal(select('start on board').value, 'off');
 assert.equal(select('arrival pad at spawn').value, 'off');
 choose('arrival pad at spawn','on');

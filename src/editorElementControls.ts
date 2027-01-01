@@ -21,7 +21,7 @@ export const elementFlags = [
   'scaffold','supports','rails','berms','boards','airOnly','omni','aloft','terrainSupports',
   'fixedFoot','cameraCutaway','coping','beachSand','doubleSided','fog','castShadow',
   'changeMovement','cameraFollowCourse','cameraKeepDistance','cameraTelephoto','cameraEaseSteps',
-  'cold','hiddenUntilTriggered','stayInZone','gone','timedExit',
+  'cold','hiddenUntilTriggered','stayInZone','gone','timedExit','openFloor',
 ] as const;
 export type ElementFlag = typeof elementFlags[number];
 export type ElementChoice = typeof elementChoices[number];
@@ -109,6 +109,8 @@ function setLandings(drift: NonNullable<CustomComponent['drift']>, count: number
 
 export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLevelData,'toonPark'|'skatepark'|'components'|'minefields'|'encounter'|'downhill'>>) {
   const flags: Partial<Record<ElementFlag, Toggle>> = {};
+  if (c.t === 'decor' && (c.dkind === 'roofedtemple' || (c.dkind === 'hollowcavebore' && c.pts?.length)))
+    flags.openFloor = { value: !!c.openFloor, set(on) { if (on) c.openFloor = true; else delete c.openFloor; } };
   const choices: Partial<Record<ElementChoice, Selector>> = {};
   if (c.t === 'rail' && !c.turning && data?.minefields?.length) {
     choices.minefieldTrap = selector(c.minefieldTrap ? String(c.minefieldTrap) : 'off',

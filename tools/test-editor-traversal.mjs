@@ -463,6 +463,51 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
   assert.ok(new Set(initialFaces).size>1,'carrier blinks are staggered');
   assert.deepEqual(faces(),initialFaces,'loading a course twice starts the same animation');
 
+  // A course may have many independent goals. A rebuild must not turn
+  // already collected markers back on or confuse a new marker for an old one.
+  {
+    const {parkCopy, setCourseGoal} = await server.ssrLoadModule('/src/editorGoals.ts');
+    for (const goal of ['tokens','challenge','archive']) {
+      const park = goal==='tokens', item = park ? 'wumpa' : 'crystal', height = park ? 1.2 : 0;
+      const source = fixture({...place(item,2,height,0),nm:'Start'}, {...place(item,2,height,-8),nm:'Finish'},
+        place('clock',6,0,5),place('comboorb',6,0,7));
+      const data = park ? parkCopy(source) : source;
+      if (park) {
+        assert.equal(source.skatepark,undefined);
+        assert.ok(source.components.some(c=>c.t==='clock'));
+        assert.ok(source.components.some(c=>c.t==='comboorb'));
+        assert.ok(!data.components.some(c=>c.t==='clock'||c.t==='comboorb'));
+      }
+      setCourseGoal(data,goal);
+      const first = load(data), next = load({...data,components:[shifted,...data.components]});
+      try {
+        const old = first.skateCollectathon, goals = next.skateCollectathon;
+        assert.equal(first.skatepark,park);
+        assert.equal(old.tokens.length,2);
+        assert.equal(old.exitReady,goal==='archive');
+        player.respawn(first,true);
+        for (let i=0;i<8;i++) step(first);
+        assert.equal(old.collected,1,goal+' collects the starting marker');
+        moveWorld(first,next);
+        assert.equal(goals.collected,1,goal+' progress after insertion');
+        assert.equal(goals.tokens[0].group.visible,false);
+        assert.equal(goals.tokens[1].group.visible,true);
+        next.reset(false);
+        assert.equal(goals.collected,1);
+        const target = goals.tokens[1];
+        assert.deepEqual(goals.collect(target.box),['Finish']);
+        assert.equal(goals.exitReady,true);
+        next.reset(true);
+        assert.equal(goals.collected,0);
+        assert.equal(goals.exitReady,goal==='archive');
+      } finally {first.dispose(); next.dispose();}
+    }
+    const gentle = load({...fixture(place('clock',5,0,0)),gentle:true});
+    try {
+      assert.ok(gentle.gentle && !gentle.clockPickup,'beginner rules suppress trials');
+    } finally {gentle.dispose();}
+    console.log('PASS park copy, independent crystals, exit locks, goal progress, checkpoint, fresh start and beginner rules');
+  }
   const threats = fixture(place('grindosaurus',0,0,-12),place('colouredgem',6,0,5),
     {...place('enemy',0,0,12),foe:'carrier',carry:'tnt'},place('enemy',0,0,6));
   const shiftedThreats = {...threats,components:[shifted,...threats.components]};

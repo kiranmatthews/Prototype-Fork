@@ -1,5 +1,7 @@
 import type { CustomLevelData, CustomOceanData } from "./level";
 import { defaultStartWarpPad } from "./campaign";
+import { canCopyAsPark, courseGoal, goalHint, goalLabels, goalOptions, ordinaryCourse, setCourseGoal } from "./editorGoals";
+import { cameraNumbers, clampCamera, courseCameraSettings, editCourseCamera } from "./editorCourseCamera";
 import { EditorMinefields } from "./editorMinefields";
 import { ATMOSPHERE_NUMBERS, ATMOSPHERE_COLORS, SKY_PRESETS, atmosphereColorHex, resolveDataAtmosphere, usesNightworksAtmosphere, withPortableAtmosphere,
   type AtmosphereColor, type CustomAtmosphereData } from "./levelAtmosphere";
@@ -32,6 +34,7 @@ export function straightenOceanShoreline(ocean: CustomOceanData): boolean {
 
 type Point = [number, number, number];
 export const traversalSwitches = [
+  ["gentle", "beginner rules"],
   ["startOnBoard", "start on board"],
   ["startWarpPad", "arrival pad at spawn"],
   ["ledgeGrabs", "automatic ledge grabs"],
@@ -61,6 +64,8 @@ export function portableCourseCopy(data: CustomLevelData, sourceId: string): Cus
 /** Reflect the play build's defaults without writing them into an untouched file. */
 export function courseSettings(d: CustomLevelData, id = "") {
   return {
+    ...courseCameraSettings(d),
+    objective: courseGoal(d), gentle: !!d.gentle,
     spawnX: d.spawn[0], spawnY: d.spawn[1], spawnZ: d.spawn[2], killY: d.killY,
     startOnBoard: !d.lostBoard && (d.alwaysSkate ?? !!d.skatepark),
     boardPickup: !!d.lostBoard,
@@ -98,6 +103,7 @@ interface EnvironmentHooks {
   cameraFocus: () => Point;
   riderFeet?: () => Point | undefined;
   nearGround?: () => Point | undefined;
+  copyAsPark?: () => void;
 }
 
 /** Level-owned scenery has the same transactions as components. List selectors
@@ -122,7 +128,8 @@ export class EditorEnvironment {
 
   private structureKey(): string {
     const d = this.hooks.data();
-    return `${this.mines.structureKey(d)}:${!!d.verticalLoop}:${!!d.verticalLoop?.twist}:${!!d.lostBoard}:${!!this.hooks.riderFeet?.()}:${canUseArrivalPad(d)}:${!!d.fallRecoveryDrop}:${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
+    const goal = [courseGoal(d), ...goalOptions(d), canCopyAsPark(d), !!d.skatepark].join(",");
+    return `${goal}:${this.mines.structureKey(d)}:${!!d.cameraRig}:${d.cameraAirLift !== undefined}:${!!d.trampolineCamera}:${!!d.verticalLoop}:${!!d.verticalLoop?.twist}:${!!d.lostBoard}:${!!this.hooks.riderFeet?.()}:${canUseArrivalPad(d)}:${!!d.fallRecoveryDrop}:${d.components.some(c => c.t === "worldmap")}: ${!!d.ocean}:${d.ocean?.shore?.length ?? 0}:${d.unitySand?.length ?? 0}:${d.shoreFoam?.length ?? 0}:${!!d.atmosphere}:${d.atmosphere?.fallbackSunColor === null}:${d.sky ?? ""}:${!!d.jungleAtmosphere}`;
   }
 
   sync(): void {
@@ -153,11 +160,12 @@ export class EditorEnvironment {
     const num = (label: string, get: () => number, set: (v: number) => void, step = 0.5): void => {
       this.element.append(number(label, get, set, step));
     };
-    const choice = (label: string, values: readonly string[], current: () => string, set: (v: string) => void): void => {
+    const choice = (label: string, values: readonly string[], current: () => string, set: (v: string) => void,
+        names?: Record<string,string>): void => {
       const row = document.createElement("label"); row.className = "ed-row";
       const text = document.createElement("span"); text.textContent = label;
       const select = document.createElement("select"); select.setAttribute("aria-label", label);
-      for (const v of values) { const o = document.createElement("option"); o.value = v; o.textContent = v; select.append(o); }
+      for (const v of values) { const o = document.createElement("option"); o.value = v; o.textContent = names?.[v] ?? v; select.append(o); }
       select.value = current(); this.choices.push({ element: select, get: current });
       select.addEventListener("change", () => change(() => set(select.value)));
       row.append(text, select); this.element.append(row);
@@ -192,6 +200,21 @@ export class EditorEnvironment {
       ["gasTorches", "gas flames on torches"],
     ] as const)
       choice(label, ["off", "on"], () => (data()[key] ?? (key === "keepPlayFog" && (this.hooks.levelId?.() === "sky" || !!data().jungleAtmosphere || usesNightworksAtmosphere(data())))) ? "on" : "off", v => { data()[key] = v === "on"; });
+    if (ordinaryCourse(d)) {
+      heading("COURSE GOAL");
+      choice("exit goal", goalOptions(d), () => courseGoal(data()), v => { setCourseGoal(data(), v); }, goalLabels);
+      const hint = document.createElement("div");
+      hint.className = "ed-dim";
+      hint.textContent = goalHint(d);
+      this.element.append(hint);
+      if (this.hooks.copyAsPark && canCopyAsPark(d)) {
+        button("Copy as skatepark", this.hooks.copyAsPark);
+        const note = document.createElement("div");
+        note.className = "ed-dim";
+        note.textContent = "Saves this course and opens a separate park. The park omits the trial clock and combo orb.";
+        this.element.append(note);
+      }
+    }
     heading("TRAVERSAL");
     for (const [key, label] of traversalSwitches) {
       if (key === "startWarpPad" && !canUseArrivalPad(d)) continue;
@@ -199,6 +222,10 @@ export class EditorEnvironment {
       choice(label, ["off", "on"], () => courseSettings(data(), this.hooks.levelId?.())[key] ? "on" : "off",
         v => setTraversalSwitch(data(), key, v === "on", this.hooks.levelId?.()));
     }
+    const gentle = document.createElement("div");
+    gentle.className = "ed-dim";
+    gentle.textContent = "Beginner rules give free retries and easier encounters. Trial clocks and the box gem are disabled.";
+    this.element.append(gentle);
     num("ledge assist", () => data().ledgeAssist ?? 0, v => { data().ledgeAssist = Math.min(1, Math.max(0, v)); }, 0.05);
     if (!d.verticalLoop) choice("end void falls", ["off", "on"], () => data().fallRecoveryDrop ? "on" : "off", v => {
       if (v === "off") delete data().fallRecoveryDrop;
@@ -213,6 +240,32 @@ export class EditorEnvironment {
       note.textContent = "End the fall after 8–120 m if the rider can no longer reach a landing.";
       this.element.append(note);
     }
+    heading("FOLLOW CAMERA");
+    const shot = (key: "cameraRig" | "holdJumpHeight" | "airLiftOverride" | "trampolineCamera", label: string) =>
+      choice(label, ["off", "on"], () => courseCameraSettings(data())[key] ? "on" : "off",
+        v => { editCourseCamera(data(), { [key]: v === "on" }); });
+    const amount = (key: keyof typeof cameraNumbers) => {
+      const [label,,,step] = cameraNumbers[key];
+      num(label, () => courseCameraSettings(data())[key],
+        v => { editCourseCamera(data(), { [key]: clampCamera(key, v) }); }, step);
+    };
+    shot("cameraRig", "custom framing");
+    if (d.cameraRig) {
+      for (const key of ["camDist","camHeight","camPitch","camFov"] as const) amount(key);
+      shot("holdJumpHeight", "hold takeoff height");
+    }
+    amount("cameraLookAhead");
+    shot("airLiftOverride", "custom jump follow");
+    if (d.cameraAirLift !== undefined) amount("cameraAirLift");
+    shot("trampolineCamera", "trampoline view");
+    if (d.trampolineCamera) {
+      amount("trampolineWeight");
+      amount("trampolineSideTilt");
+    }
+    const cameraHelp = document.createElement("div");
+    cameraHelp.className = "ed-dim";
+    cameraHelp.textContent = "Look ahead follows a camera path. Jump follow rises with the rider. Trampolines can pull back farther on high launches.";
+    this.element.append(cameraHelp);
     heading("VERTICAL WRAP");
     choice("repeat vertically", ["off", "on"], () => data().verticalLoop ? "on" : "off", v => {
       if (v === "off") delete data().verticalLoop;
