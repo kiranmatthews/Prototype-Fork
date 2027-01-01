@@ -25242,3 +25242,45 @@ off here so the rider cannot catch the balcony from underneath. Both
 lanes passed 4,320 floor probes and the balconies passed 18 landings,
 24 side approaches and 12 underside checks. No competing finishes
 shared an exposed face in the cladding scan.
+
+## 2027-01-01 — Powderkeg Peak (Grey Box) Bonus · Two firing heights
+
+About **four minutes from prompt to a first playable 31/31** in the
+20-minute pass. The [summit room](../src/levels/powderkeg-peak-greybox-bonus.json)
+keeps its count and on-foot route. Two boxes from the dock became the
+TNT and cargo inside the high magazine. Shorter ice leaves dry ground
+to stop and line up the second shot. Moving the pit and return 5.5 m
+to the right gives the player room to stand up after the crawl.
+
+Holding forward and tapping spin used to clear all seven crates on the
+freight shelf and ice chute. Now the striped lid needs both supports.
+Bounce, jump again for the high parcel, then unload the stack. Lower the
+first TNT onto its gold plate. Hold jump on the wooden arrow and jump
+again for the three prizes. At the second plate, look up. Land on the
+TNT at full height and retreat to the teal ledge. Cutting a support here
+wastes the shot. A low fruit trail leads out even after a miss.
+
+| Choice | At the gate |
+| --- | ---: |
+| Spin through the freight or cut one support first | 30/31 |
+| Lower the second TNT by one crate | 29/31 |
+| Make both mistakes | 28/31 |
+| Break the wooden arrow before collecting the prizes | 28/31 |
+| Save the stack, lower the first charge and keep the second high | 31/31 |
+
+A boosted crouch jump used to reach all three prizes without the arrow.
+Raising them 1.8 m closed that route. Recessing the magazine stopped
+spins reaching it through the floor. All 36 attacks against the housing
+failed to bypass the shot. Eight jump timings reached the parcel with
+the freight stack intact. None reached it with a support missing.
+
+The validator passed with 136 components and all seven outlines wired.
+Scanning 822 triangles and a full press cycle found no overlapping faces
+pointing the same way. All 59 platforms had side colliders. The player
+passed 274 collision checks and 28 seam crossings. A fall at 28 awarded
+zero and preserved the summit inventory. The retry paid 31.
+
+From MENU in Chromium at MAX/native (1280 × 720), the run earned the gem
+with 31/31 in 66.9 seconds, with no deaths, bails or console errors.
+Replaying all 4,014 frames produced the same finish. At 15, 30 and 60 fps
+the high parcel cleared the HUD before the player hit the striped lid.
