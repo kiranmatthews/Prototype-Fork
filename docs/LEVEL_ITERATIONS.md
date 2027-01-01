@@ -25915,3 +25915,51 @@ room download left the loading screen up until it arrived. A separate
 Cinder Sanctum launch registered Cinder Vault and counted 137 crates.
 The startup, level switch, greybox edit, campaign, save preview, level
 select, production build and release size checks passed.
+
+## 2027-01-01 — Keep control at raised crates
+
+The shared player change was playable about **four minutes after the report**.
+All seven falls in the supplied Resonance Vault take started when the
+side of a raised box caught the player's head. Running the same 24,794
+inputs on the original layout produced zero bails after the change.
+The route changes after the first contact because control stays live.
+Chromium at MAX confirmed the first contact on frame 7,316 kept the
+fall speed and 38 crates.
+
+A raised crate or checkpoint stops inward movement on foot. Head-height
+metal deflects the board. Spins, underside hits and mounted wood breaks
+still work. The crate direction, impact, jump and TypeScript checks passed,
+including a spin on the tick after a midair graze and genuine steel trips
+and wall impacts.
+
+## 2027-01-01 — Tribal Run (Grey Box) Bonus · Over the fuses
+
+The first 52-crate clear took about **six minutes from the puzzle request**.
+In [The Resonance Vault](../src/levels/tribal-run-greybox-bonus.json),
+ring the bell, hold Jump on the next drum and follow the fruit onto
+the four pairs of wooden crates. Each landing breaks a lid and exposes
+TNT. Bounce forward and double jump from the last step to the gallery.
+The old steel spring on the riverbank is gone.
+
+Leap over green and use the arrow to reach the high trio. Come back for
+green. Its Nitro blast starts the fuse chain, clears the leftover wood and
+rings the steel switch. Seven steel crates close the jump above the arrow
+and the last four boxes appear near the exit. Firing any of the eight
+TNTs early closed the same shutter. With the spring still intact, 54
+jump and spin attempts under the closed shutter missed the trio.
+
+| Order tested | Exit tally |
+| --- | ---: |
+| Land twice on the first step, then take the riverbank | 41/52 |
+| Reach the gallery and hit green before using the arrow | 49/52 |
+| Use the stairs and collect the trio before hitting green | 52/52 |
+
+[The input test](../tools/test-resonance-vault-bonus.mjs) checks the lit
+fuse, switch, retry and complete route. Keyboard and analog runs cleared
+the room. At MAX/native in Chromium, Retry Level restored all 39 outlines
+after the 41-crate run. The next run earned the gem in 31.73 seconds
+with no bails, deaths, failed loads or console errors.
+
+The level check passed. Across 5,127 triangles the face scan found no
+visible coplanar overlap. All 54,672 support samples, 430 movement checks,
+600 moving side contacts and 96 switch and spring landings passed.
