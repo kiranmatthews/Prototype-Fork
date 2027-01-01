@@ -24653,6 +24653,46 @@ The level validator passed and all 16 outlines had a switch. The linked
 test returned to the bell tower with nothing banked on failure and all
 34 on success. The normal bonus still has 22 crates.
 
+### Moonbone Vault · Save the spare
+
+About **4 minutes 20 seconds from the follow-up to the first 34/34
+clear**. The second ball travels 4.35 metres on its fuse. Dropping
+straight off the switch clears the pins but misses the bell. Wait on
+the lid and stomp at the fruit marks. Letting the ball come round again
+also works. A full sweep in 1 mm steps confirmed that the bell and hand
+agree across the lane and every strike clears all ten pins.
+
+The purple bands link two wooden springs. Leave the entire first
+stack standing. Boost off the far spring and double jump to ring the
+high switch. Follow the amber arrows back through the three newly
+solid pins. Take the life and both neighbours from the first spring,
+then clear its supports.
+
+In the garden, the player can hit the side of the striped box by
+jumping too close. Two red takeoff marks and fruit show where to start
+a double jump from either side. Steer the bounces into the split before
+breaking the box. The green has four more metres of landing room.
+
+A crouch double jump could reach the switch and the split after
+breaking the launch crates. Raising both targets closed those shortcuts.
+Early and late shots finished at 24/34. A floor slam cleared the pins
+without opening the hand. Breaking the far spring first locked six
+prizes. Losing even one support or spinning through the striped box
+left 31/34. Five vertical bounces left both outside pins and gave
+32/34. The lower route stayed open.
+
+The level validator passed all 157 components. Checked 18 landings,
+a six-second lift ride, side impacts, jumps below the loft and fingers,
+and seven positions at each steel spring. No player collision box
+crossed a deck. A scan of five hand positions found no competing
+exposed faces. Falling after 30 restored all 16 outlines on retry.
+
+Five takeoffs across each red mark landed on the striped box.
+Chromium at MAX (1600 × 900) from MENU earned 34/34 and the gem
+in 69.9 seconds without a death, bail, failed load or console error.
+The linked return credited 0 on a fall and exactly 24, 25, 31, 32 or
+34 on the corresponding finishes. The normal bonus still has 22.
+
 ## 2027-01-01 — The Ancient Gates Bonus · The Gatekeeper’s Hoard
 
 The first 52/52 ride took about **18 minutes from the prompt**, including
