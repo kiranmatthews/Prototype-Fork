@@ -25048,3 +25048,27 @@ awarded zero. Retrying paid all 31 at the summit checkpoint.
 From MENU at MAX/native (1280 × 720), Chromium reached the gate with
 31/31 and the gem in 50.6 seconds without deaths, bails or console
 errors. Replaying the 3,034 recorded frames reproduced the clear.
+
+## 2027-01-01 — Hogsworth Harbour (Grey Box) Bonus · Reading the sorter
+
+About **three minutes from the request to a playable 40/40 with signals**.
+Running to the winch used to collect three of the five fruit under the
+fuse. Four now survive the crossing in a column matching the practice
+spring. The low trail ends at the winch under a left turn arrow. On the
+way back, the first pair of parcels reaches the player before the steel
+spring. The winch lights the upright signal. The blast lights the diagonal
+one beside the fruit arc and opens the sail.
+
+Taking the diagonal launch early passed through the outline and landed
+back on the quay. That attempt recovered all 40. Turning late left a
+parcel on the belt. Waiting for it under the upright arrow and spinning
+on its return saved the gem. Missing two circuits and restarting both
+gave full clears. The lower route took 18.6 seconds for 19/40 without a
+switch.
+
+The [contact checks](../tools/hogsworth-harbour-greybox/bonus-contacts.mjs)
+now check the winch signal while the sail is still an outline. They passed,
+as did the level validator. The crate audit found no unwired outlines.
+From MENU at MAX (1600 × 900), the input replay earned the gem with
+40/40 in 33.4 seconds, no deaths and no console errors. The linked run
+banked the 40 alongside all 191 harbour crates.

@@ -13,7 +13,13 @@ const levelEntry = { id, name: data.name, data };
 await withSkateRuntime(({ THREE, player: p, level: l, CONST }) => {
   p.enterLevel(id);
   p.competitionMode = false;
-  const sail = l.outlinedSurfaces.filter(s => !s.component.invisible);
+  // The two signal faces stand behind the lane. Only the sail spans it.
+  const inLane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -data.spawn[2]);
+  const visible = l.outlinedSurfaces.filter(s => !s.component.invisible);
+  const crossesLane = s => new THREE.Box3().setFromObject(s.mesh).intersectsPlane(inLane);
+  const sail = visible.filter(crossesLane);
+  const [up, diagonal] = visible.filter(s => !crossesLane(s)).sort((a, b) => a.mesh.position.x - b.mesh.position.x);
+  assert.ok(up && diagonal, 'Missing spring signals');
   const surface = sail.find(s => !s.component.solidSides);
   assert.ok(surface, 'Missing topsail deck');
   const deck = new THREE.Box3().setFromObject(surface.mesh);
@@ -46,6 +52,14 @@ await withSkateRuntime(({ THREE, player: p, level: l, CONST }) => {
   // The posed head reaches higher than the short movement collider.
   for (const open of [false, true]) {
     reset(lip - 1.1, bottom - 2.5, open);
+    if (!open) {
+      // Starting the belt should light only the straight jump. The sail and
+      // its diagonal signal wait for the overhead blast.
+      const winch = l.crates.find(b => b.bang && b.mesh.position.y < landing);
+      l.triggerBang(winch);
+      l.update(0);
+      assert.ok(up.active && !diagonal.active && sail.every(s => !s.active), 'Wrong signal at the winch');
+    }
     p.state = 'air';
     p.grounded = false;
     p.walkVelocity.set(9, 0, 0);
@@ -86,5 +100,5 @@ await withSkateRuntime(({ THREE, player: p, level: l, CONST }) => {
     }
     assert.ok(p.grounded && p.groundHit?.mesh === surface.mesh, 'Missed the solid landing');
   }
-  console.log('PASS Storm Parlour outline, glancing impact, lower jumps and high-speed landings');
+  console.log('PASS Storm Parlour signals, outline, glancing impact, lower jumps and high-speed landings');
 }, { levelEntry, animationScheme: 'D' });
