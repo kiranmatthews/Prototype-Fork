@@ -25498,3 +25498,41 @@ total. Failing restored the parent inventory and allowed a retry.
 From the level menu at MAX (1280 × 720), Chromium cleared 48/48 and
 finished the early-spin run with 40/48. Neither run had a death,
 a failed load or a console error.
+
+## 2027-01-01 — Ripcord River (Grey Box) Bonus · Two trips upstream
+
+About **three minutes to the first playable 42-box route** and **eight
+minutes to clear the revised wharf and finish** in the
+[sluice house](../src/levels/ripcord-river-greybox-bonus.json).
+
+Save the striped stack. The first blast lowers the bridge and fills
+outlines in both directions. Go back for the three high boxes. Bounce,
+jump again and spin, then break the supports. If you hit just the middle
+box, the striped lid gives you another try. A charged jump from the gold
+band starts five rebounds up the wharf. Ride the waterwheel to fire the
+next charge and use the spring to open the high route. At the loft,
+cross the hatch to the switch, bounce back to the life and slam last.
+
+Spinning through the stack left 39/42. Slamming early left 37/42.
+Doing both left 34/42. Skipping the wheel fuse gave 25 and breaking
+the spring too soon gave 29. All five routes reached the gate without
+the gem. The parent banked 34 on a partial clear. A fall with 37 kept
+the checkpoint and inventory intact, and the retry banked 42.
+
+All 25 repeated jump and spin patterns broke the starting stack early.
+None of 140 attempts reached the high boxes from the floor or a shortened
+stack. Eight takeoffs around the gold band carried the player across all
+five crates. A crouch jump and second jump from the new wharf lit the
+wheel fuse in 30 of 40 attempts. After raising both charges by 75 cm,
+none of the same jumps reached it. None of 24 jumps from below reached
+the loft switch after the hatch broke.
+
+The validator passed. All 66 drops, 41,745 support checks and 18,120
+bucket side contacts passed. In 18 approaches the player climbed onto
+the wharf steps before crossing the edge. Checks of 37 bridge and wheel
+poses and 8,112 pairs of timber shake timings found no overlapping
+coplanar faces.
+
+From MENU in Chromium at MAX (1600 × 900), the full clear earned the
+gem in 62.35 seconds. The 34-box run took 46.17 seconds and earned
+no gem. Both finished without a death or a console error.
