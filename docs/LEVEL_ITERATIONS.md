@@ -23903,6 +23903,20 @@ The level validator and editor reload passed. Chromium at MAX from MENU
 finished 28/28 in 64.3 seconds. The linked run returned zero crates
 after a fall and banked 28 at Mill Pool on the retry.
 
+**Treetop skate ride.** About four minutes from the follow-up to a
+playable 28/28 run. The rider starts on the board above Mill Pool.
+Follow the fruit off the first porch, grind through eight crates on the
+cable to Crown Village, then ollie across the last two gaps. The life
+crate sits over the last gap. All five timber decks are solid from the
+start. Removed both switches and all outlines.
+
+Short taps and longer ollies both collected all 28. Skipping the jumps
+gave 26/28. Chromium at MAX from MENU earned the gem in one grind and
+three ollies with no bails, dismounts, deaths or console errors. Leaving
+the cable early banked nothing at Mill Pool. The retry banked all 28.
+The level validator, editor reload, 765 deck probes and 26 drop tests
+passed. A scan of 17,053 triangles found no competing faces.
+
 ## 2027-01-01 — Cinder Sanctum (Grey Box) Bonus · Cinder Vault
 
 About **14 minutes from the prompt to the first playable 27-box clear**.
