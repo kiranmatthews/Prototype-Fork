@@ -29,7 +29,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyFeetOnlyReplay, legacyPadMountReplay, legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled, ladderHopEnabled, netVaultEnabled, screenNetVaultEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyBailGripReplay, legacyBailLedgeReplay, legacyStoodBoardReplay, legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyBankReachReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyCrateGrindReplay, legacyBailGripReplay, legacyBailLedgeReplay, legacyStoodBoardReplay, legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyGripReplay, legacyBankReachReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -20673,17 +20673,26 @@ export class Player {
     // Deck-level grabs are the normal case (rails sit ~1u above the deck);
     // only block grabbing from far beneath the rail.
     if (this.pos.y < s.point.y - 2.0 - candidate.rail.magnet) return false;
+    // A hop along a row can be entirely sideways in the walking frame.
+    // Forward speed then reads zero, and brushing the first crate can also
+    // erase the measured displacement. Use the same walking vector for the
+    // angle check, the remaining distance and the direction and speed on entry.
+    const footApproach = !this.canLandGrind && !this.slideJumpAir && !this.vertAir &&
+      level.isCrateRail(candidate.rail) && !legacyCrateGrindReplay() && this.walkVelocity.lengthSq() > 1e-8
+      ? this.walkVelocity : undefined;
+    const approachX = footApproach?.x ?? this.lastVelX;
+    const approachZ = footApproach?.z ?? this.lastVelZ;
     // Reviewed production margin: a MOVING approach must have enough velocity
     // along the rail to be meaningfully away from a square/perpendicular hit.
     // `sin(degrees)` is the along-rail alignment at that offset from 90°.
     // Exact zero restores the web/source behavior; stationary catches have no
     // approach angle and remain eligible. Latch a held rejection so solid-rail
     // blocking cannot turn it into a stationary catch on the following tick.
-    const approach = Math.hypot(this.lastVelX, this.lastVelZ);
+    const approach = Math.hypot(approachX, approachZ);
     const railPlanar = Math.hypot(s.tangent.x, s.tangent.z);
     if (approach > 1e-4 && railPlanar > 1e-4) {
       const alignment = Math.abs(
-        (this.lastVelX * s.tangent.x + this.lastVelZ * s.tangent.z) /
+        (approachX * s.tangent.x + approachZ * s.tangent.z) /
           (approach * railPlanar),
       );
       const minimumAlignment = Math.sin(
@@ -20697,12 +20706,12 @@ export class Player {
     }
     // Do not flash a grind/needle for a catch that will run off its endpoint
     // within two physics ticks. Inward catches at the same end remain valid.
-    const velocity = this.railApproachVelocity(this.grindExitAir ? this.grindAirLat : 0);
+    const velocity = footApproach ?? this.railApproachVelocity(this.grindExitAir ? this.grindAirLat : 0);
     const along = velocity.x * s.tangent.x + velocity.z * s.tangent.z;
     const remaining = candidate.rail.entryDirection(along, s.t) > 0 ? candidate.rail.totalLength - s.t : s.t;
     if (remaining <= Math.max(.08, Math.abs(along) * CONST.fixedStep * 2)) return false;
     if (!landing && this.deferNaturalGrind(candidate.rail)) return false;
-    this.enterGrind(candidate.rail, s, level);
+    this.enterGrind(candidate.rail, s, level, footApproach);
     return true;
   }
 
@@ -20752,7 +20761,7 @@ export class Player {
       this.grindCrossDir = this.resolveCrossGrindDirection(this.grindYawDir);
   }
 
-  private enterGrind(rail: Rail, sample: RailSample, level?: Level): void {
+  private enterGrind(rail: Rail, sample: RailSample, level?: Level, footApproach?: THREE.Vector3): void {
     this.clearTightropeState(true);
     // A catch a natural landing completes once Grind is no longer pressed or held takes the
     // trick chosen with the request it carried (deferNaturalGrind), not the stick at contact.
@@ -20773,8 +20782,9 @@ export class Player {
     // Capture that real incoming velocity before ending the flight so either
     // catch direction retains its speed rather than reversing at the rail.
     const railLat = this.grindExitAir ? this.grindAirLat : 0;
-    const { x: worldVx, z: worldVz } = this.railApproachVelocity(railLat);
-    const planarIn = this.vertAir || railLat !== 0 || this.waterRailApproach ? Math.hypot(worldVx, worldVz) : Math.abs(this.speed);
+    const { x: worldVx, z: worldVz } = footApproach ?? this.railApproachVelocity(railLat);
+    const planarIn = footApproach || this.vertAir || railLat !== 0 || this.waterRailApproach
+      ? Math.hypot(worldVx, worldVz) : Math.abs(this.speed);
     if (this.waterRailApproach) {
       this.paddlePose?.captureGrind(this.bodyGroup);
       this.paddle.leave('grind');

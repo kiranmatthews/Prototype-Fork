@@ -23,6 +23,7 @@ const components = [
     { t: 'crate', kind: 'metal', p: [x, 0, 0] },
     { t: 'platform', p: [x, x === 168 ? 3 : 6, -.35], s: [4, .4, 2], edgeGrinding: false },
   ]),
+  ...[-.48, .48].map(dx => ({ t: 'crate', kind: 'wood', p: [-10 + dx, 0, 0] })),
   { t: 'gate', p: [40, 0, -20] },
 ];
 const levelEntry = { id: 'skate-crate-contact', name: 'Skate crate contact',
@@ -331,6 +332,65 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST, TUNING, serve
     assert.equal(player.state, 'grind', 'grinder lost the rail');
   }
 
+  // Jump across the screen with no forward input. The first grind press
+  // reaches the end of the row before the rider is over the first lid.
+  function jumpToRow(moveX, moveY = 0) {
+    approach(-10 - moveX * 3.1, 0, { board: false, z: moveY * 3.1 });
+    player.camDir.set(0, 0, -1);
+    for (let i = 0; i < 9; i++) step(makeInput({ jumpPressed: i === 0, jumpHeld: true }));
+    step(makeInput({ jumpReleased: true, moveX, moveY }));
+    ride({ moveX, moveY }, 7);
+    assert.ok(player.state === 'air' && !player.freeSkate);
+    const incoming = player.walkVelocity.x;
+    step(makeInput({ moveX, moveY, grindPressed: true, grindHeld: true }));
+    return incoming;
+  }
+  const { setGeometryReplayPolicy, GEOMETRY_POLICY } = await server.ssrLoadModule('/src/footMovementPolicy.ts');
+  try {
+    setGeometryReplayPolicy(21);
+    jumpToRow(-1);
+    assert.equal(player.state, 'air', 'an older recording must retain its missed catch');
+  } finally {
+    setGeometryReplayPolicy(GEOMETRY_POLICY);
+  }
+  jumpToRow(0, 1);
+  assert.equal(player.state, 'air', 'a perpendicular jump should cross the row');
+  for (const dir of [-1, 1]) {
+    const incoming = jumpToRow(dir);
+    assert.ok(incoming * dir > CONST.grindMinSpeed);
+    assert.equal(player.state, 'grind', 'inward catch rejected at the end of the row');
+    assert.equal(level.crateRunFor(player.grindRail)?.length, 2);
+    assert.equal(player.grindDir, dir, 'sideways jump reversed on the row');
+    assert.ok(Math.abs(player.grindVel - Math.abs(incoming)) < 1e-5, 'lost lateral speed');
+    assert.equal(ride({ moveX: dir, grindHeld: true }, 24), false);
+    assert.ok(player.state === 'air' && player.axisF.x * dir > .99);
+    assert.equal(player.cratesBroken, 2, 'the dismount must pay the last crate');
+    assert.equal(impacts.length, 2);
+  }
+
+  // Catch the same pair from a board just above the leading edge. Mounted
+  // catches wait for the landing and must still clear the entire row.
+  level.reset(true);
+  level.update(CONST.fixedStep);
+  const row = level.crateRails.find(rail => rail.points.every(pt => pt.x < -8));
+  assert.ok(row, 'missing two-crate row');
+  for (const dir of [-1, 1]) {
+    const end = dir > 0 ? row.points[0] : row.points.at(-1);
+    approach(end.x, 9, { y: end.y + CONST.railRideHeight + .05, z: end.z });
+    player.axisF.set(dir, 0, 0);
+    player.axisL.set(0, 0, -dir);
+    player.grounded = false;
+    player.state = 'air';
+    player.airFromSkate = true;
+    step(makeInput({ grindPressed: true, grindHeld: true }));
+    assert.equal(ride({ grindHeld: true }, 5), false);
+    assert.equal(player.state, 'grind', 'board missed the leading crate');
+    assert.equal(player.grindDir, dir);
+    assert.equal(ride({ grindHeld: true }, 20), false);
+    assert.equal(player.cratesBroken, 2);
+    assert.equal(impacts.length, 2);
+  }
+
   document.body.dataset ??= {};
   const { UI } = await server.ssrLoadModule('/src/ui.ts');
   for (const [__v, defaults, tuning, expected] of [
@@ -344,4 +404,4 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST, TUNING, serve
   }
   localStorage.removeItem('solProtoTuning');
 }, { levelEntry });
-console.log('Passed wood rebounds, head clearance, metal steps and bails, typed launches, checkpoints and grinds.');
+console.log('Passed wood rebounds, head clearance, metal steps and bails, typed launches, checkpoints, rail obstacles and crate grinds.');

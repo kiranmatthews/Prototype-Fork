@@ -26127,3 +26127,23 @@ Both level checks and TypeScript passed. In Chromium at MAX (1280 × 720),
 the direct bonus link opened with 46 boxes and the course opened from MENU
 with 174 total. The two Slimewire Stream rows appeared alongside Waterfall
 Climb and Waterfall Climb Bonus. The console reported no errors.
+
+## 2027-01-01 — Rooftop Deliveries · grind the return row
+
+About **six minutes from the replay to a playable fix**. The rider jumped
+left at 9 m/s with no forward speed. The pier row rejected the first press,
+then sent the rider right at 3.5 m/s and left a crate behind. On foot, a
+crate grind now uses the walking velocity for the angle, direction and
+speed of the catch. Earlier recordings retain the previous grind rules.
+
+In Chromium the same pier jump went from 26 to 28 crates. A parallel
+headbutt change moved an earlier death in the recording. On the combined
+build, replaying the two approaches separately caught both the pier and
+crane pairs on the first press. A fresh MAX run at 1600 × 900 took the pier
+row slowly, stopped before the arrow and finished with 38/38, the gem,
+no deaths and no console errors.
+
+The [crate contact test](../tools/test-skate-crate-direction.mjs) covers
+both directions on foot and on the board, perpendicular rejection and
+the earlier replay rule. All five Powderkeg Peak bridges, the grind input
+buffer checks and TypeScript passed. No level data changed.

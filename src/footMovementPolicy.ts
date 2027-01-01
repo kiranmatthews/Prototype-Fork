@@ -22,8 +22,8 @@ export function legacyRopeLeapReplay(): boolean { return legacyRopeLeap; }
 // Preserve the contact decisions of recordings made before rounded wall
 // slides, stair following, passive roll-off steering and the crack step.
 // Version 1 also treated the hedge guide meshes as solid park geometry.
-export const GEOMETRY_POLICY = 21;
-export type GeometryPolicy = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | typeof GEOMETRY_POLICY;
+export const GEOMETRY_POLICY = 22;
+export type GeometryPolicy = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | typeof GEOMETRY_POLICY;
 let geometry: GeometryPolicy | undefined = GEOMETRY_POLICY;
 export function setGeometryReplayPolicy(value: GeometryPolicy | undefined): void { geometry = value; }
 export function legacyGeometryReplay(): boolean { return geometry === undefined; }
@@ -70,3 +70,5 @@ export function legacyStoodBoardReplay(): boolean { return (geometry ?? 0) < 19;
 export function legacyBailLedgeReplay(): boolean { return (geometry ?? 0) < 20; }
 // The first ragdoll catches accepted recovery inputs and held directions during the catch.
 export function legacyBailGripReplay(): boolean { return (geometry ?? 0) < 21; }
+// Earlier crate grinds lost the sideways component of an on-foot approach.
+export function legacyCrateGrindReplay(): boolean { return (geometry ?? 0) < 22; }
