@@ -20,8 +20,9 @@
 // untextured grey.
 //
 // The published course opens Willowmill Cache. The grey box's Field 5 refuge opens Tripwire
-// Crossing. The first silver switch builds the takeoff. Jump the live lid and land on any of
-// the three silver switches to build the landing row. The green switch clears the field charges.
+// Crossing. The first silver switch builds the takeoff. Jump the live lid and let the centre
+// switch bounce you through the pair before grinding the high row. The green switch clears
+// the field charges.
 // Edit the JSON by hand (or replace it with an export from the in-game editor) and never
 // regenerate it from the published sources.
 //

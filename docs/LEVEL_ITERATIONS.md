@@ -25195,3 +25195,28 @@ The validator and 15 deck landings passed. The scan found no competing
 faces across 65 lift positions.
 From MENU at MAX in Chromium (1280 × 720), the revised balcony run
 collected 49/49 and the gem in 67.6 seconds with no deaths or bails.
+
+## 2027-01-01 — Tripwire Crossing · let the switch bounce
+
+The first full clear on the new rebound took **about two minutes from
+the request**. The [Nightmare Grove grey box bonus](../src/levels/nightmare-grove-greybox-bonus.json)
+now marks both takeoffs with double arrows. Jump from the second mark
+over Nitro and release Grind. Only the middle switch is solid. It fills
+the two steel outlines beside it and ten outlines overhead. Let it
+bounce you through the pair that used to sit at the exit, then grind
+the high row for six more, including the life. The fruit and the last
+picture trace the higher jump through the final pair.
+
+Leaving late missed the switch. Grabbing Grind early hit the switch
+but lost the bounce. Both runs caught the lower rail and finished at
+29/37 without a bail. Taking the lower rail at the fork gave 22/37.
+Skipping green on the upper route gave 30/37. Of 22 repeated-input
+trials, three reached the gate within 15 seconds. None earned more
+than 30 crates.
+
+Chromium at MAX (1600 × 900) reached the gate on the board with
+37/37 and six grinds. The linked runs banked 29 or 37 at the Field 5
+refuge. A death paid zero and left the entrance open for a retry.
+The level check passed. The surface check found no coplanar overlap.
+Drops onto all 11 steel lids, fast falls and side impacts showed no
+clipping.
