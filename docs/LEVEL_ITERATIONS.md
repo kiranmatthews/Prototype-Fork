@@ -25284,3 +25284,36 @@ From MENU in Chromium at MAX/native (1280 × 720), the run earned the gem
 with 31/31 in 66.9 seconds, with no deaths, bails or console errors.
 Replaying all 4,014 frames produced the same finish. At 15, 30 and 60 fps
 the high parcel cleared the HUD before the player hit the striped lid.
+
+## 2027-01-01 — Banana Bay (Grey Box) Bonus · save the charge and the arrow
+
+About **four minutes to the first playable 45/45** and ten to a clear
+on the raised pier in [Lifeguard Lockup](../src/levels/banana-bay-greybox-bonus.json).
+The first bell reveals the steel arrow and fills one of three lockers.
+Jump over the TNT, take the arrow back to the lookout and ring the
+second bell to load the remaining two. Dive through the six crates and
+stomp the charge on the way out. The row now sits to the right of the
+counter with a teal board behind its outlines.
+
+Firing before either bell left 42/45. Firing after just the first left
+43/45 even after three body slams on the deck. On the last watch, use
+the wooden arrow twice. Follow the left fruit to the green switch and
+the right fruit to the parcels. Either order earned the gem. Breaking
+the arrow straight away left 38/45. Breaking it after green left 43/45.
+The low route paid 22/45. Missing the first bell and taking a short
+bounce at the watch still allowed 45/45 on the same attempt.
+
+None of 12 repeated jump and spin patterns, 12 charged crouch jumps
+with a double jump or 16 launches from the second blowhole reached
+the high targets directly. The new pier keeps the mines below the
+walk. All 27 jumping attacks that used to reach through the shelf
+now leave the mines alone. All 271 collision probes on playable
+surfaces and 12 pool recoveries passed. The depth check found no
+competing faces between separate pieces in 40 views.
+
+The level validator passed and the crate audit found all ten outlines
+wired. From MENU at MAX (1600 × 900), Chromium earned 45/45 and the
+gem in 54.5 seconds with no deaths, bails or console errors.
+In the linked run, dying in the blast banked zero and preserved the
+parent checkpoint and inventory. The retry banked 45. A separate
+early blast run banked 43 at Banana Meadow.
