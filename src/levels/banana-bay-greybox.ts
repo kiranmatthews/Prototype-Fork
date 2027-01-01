@@ -23,8 +23,8 @@
 // it records no campaign progress.
 import type { CustomLevelData } from '../level';
 import level from './banana-bay-greybox.json';
-import bonus from './banana-bay-greybox-bonus.json';
+import bonus from './banana-bay-greybox-bonus.json?raw';
 
 export const BANANA_BAY_GREYBOX_LEVEL = level as unknown as CustomLevelData;
 /** The room behind the course's bonus pad. */
-export const BANANA_BAY_GREYBOX_BONUS = bonus as unknown as CustomLevelData;
+export const BANANA_BAY_GREYBOX_BONUS = JSON.parse(bonus) as CustomLevelData;

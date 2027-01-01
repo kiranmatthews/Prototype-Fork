@@ -7,8 +7,6 @@ import { colouredGemCollection, type ColouredGemColour } from './colouredGems';
 // backing level is replaced.
 
 export const DEFAULT_CAMPAIGN_LIVES = 4;
-/** First playable hub; kept separate from append-only editor identities. */
-export const CAMPAIGN_START_LEVEL_KEY = "treehouse-trail";
 export const CAMPAIGN_SAVE_SLOTS = 4;
 /** Placeholder target shared by every canonical trial until authored per-level. */
 export const CAMPAIGN_TIME_RELIC_TARGET_SECONDS = 60;
@@ -462,6 +460,9 @@ export const CAMPAIGN_LEVELS: readonly CampaignLevelDefinition[] = CAMPAIGN_ISLA
     return definition;
   }),
 );
+
+/** Initial map focus follows the first playable stop in campaign order. */
+export const CAMPAIGN_START_LEVEL_KEY = CAMPAIGN_LEVELS.find(level => !level.inactive && !level.placeholder)!.progressKey;
 
 /** A course, or the stub identity of a deleted slot: same key, level ID and map point, no destination. */
 function slotHub(key: string): CampaignLevelDefinition {

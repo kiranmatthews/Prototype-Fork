@@ -8,8 +8,8 @@
 // both with the picker and keeps them outside campaign progress.
 import type { CustomLevelData } from '../level';
 import level from './sunset-safari-greybox.json';
-import bonus from './sunset-safari-greybox-bonus.json';
+import bonus from './sunset-safari-greybox-bonus.json?raw';
 
 export const SUNSET_SAFARI_GREYBOX_LEVEL = level as unknown as CustomLevelData;
 /** The room behind the course's bonus pad. */
-export const SUNSET_SAFARI_GREYBOX_BONUS = bonus as unknown as CustomLevelData;
+export const SUNSET_SAFARI_GREYBOX_BONUS = JSON.parse(bonus) as CustomLevelData;

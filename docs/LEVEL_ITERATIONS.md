@@ -25892,3 +25892,26 @@ level validation and TypeScript all passed.
 After integration, the automated browser run earned the gem with all
 22 crates and no deaths. The tower scan found no overlapping opaque
 faces within 2 mm, including the bell and hatch straps.
+
+## 2027-01-01 — Open playtest links directly
+
+About **17 minutes from the prompt to a playable local release**,
+including Cloud startup. The [Quayside Cargo link](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=bonus-uga-ambush-greybox)
+used to open the saved course or Treehouse Trail before downloading the
+greybox and switching levels. Bootstrap now starts that download alongside
+the game. Startup registers the destination and resolves any local edit
+before constructing the first world. The Island World Map is the fallback.
+Its initial focus follows the campaign order.
+
+A standalone bonus loads just its room. Quayside Cargo used a 270 kB
+module and skipped the 6.15 MB parent module, measured before compression.
+All 20 standalone rooms matched their source files. Opening a parent still
+links its room before counting crates.
+
+At MAX/native in Chromium, the [browser check](../tools/test-playtest-links-browser.mjs)
+started with Treehouse Trail remembered and reached the bonus floor in
+the first world with no Treehouse requests or console errors. Holding the
+room download left the loading screen up until it arrived. A separate
+Cinder Sanctum launch registered Cinder Vault and counted 137 crates.
+The startup, level switch, greybox edit, campaign, save preview, level
+select, production build and release size checks passed.

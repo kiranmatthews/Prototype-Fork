@@ -23,13 +23,14 @@ const { requestedTool } = await import(`data:text/javascript;base64,${Buffer.fro
 const startupStart = source.indexOf("const linkedTool =");
 const startupEnd = source.indexOf("let level: Level;", startupStart);
 assert.ok(startupStart >= 0 && startupEnd > startupStart);
-const startup = new Function(
+const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+const startup = new AsyncFunction(
   "window", "location", "localStorage", "LITE_RENDER", "oceanReview",
   "oceanOverview", "coastPhysicsReview", "ui", "findLevel", "DEFAULT_LEVEL_ID", "requestedTool",
-  "development", "isGreyboxLevel",
+  "development", "isGreyboxLevel", "downloadGreyboxLevel", "defaultLevel", "console",
   // Vite supplies this module-only constant. Bind it explicitly when executing
-  // the same startup code in a classic Function, and exercise both build modes.
-  `${compile(source.slice(startupStart, startupEnd).replaceAll('import.meta.env.DEV', 'development'))}\nreturn { current, shellBypass, playtestUnlockAll, launchReview, startupGreyboxId };`,
+  // the same startup code in an async function, and exercise both build modes.
+  `${compile(source.slice(startupStart, startupEnd).replaceAll('import.meta.env.DEV', 'development'))}\nreturn { current, shellBypass, playtestUnlockAll, launchReview };`,
 );
 const registry = new Map([
   ["jungle", { id: "jungle", name: "Jungle Ruins" }],
@@ -38,49 +39,82 @@ const registry = new Map([
   ["beachfront", { id: "beachfront", name: "Beachside Run" }],
   ["hollowwake-descent", { id: "hollowwake-descent", name: "Tunnelbore Tracks" }],
 ]);
-function select(search, { saved = "waterpark", lite = false, ocean = false, coast = false, editor = false, hostname = "127.0.0.1", development = false } = {}) {
+const course = "jungle-ruins-greybox";
+const room = "bonus-uga-ambush-greybox";
+async function select(search, { saved = "waterpark", lite = false, ocean = false, coast = false,
+  editor = false, target = null, edited, offline = false, hostname = "127.0.0.1", development = false } = {}) {
   const storage = new Map([
-    ["solProtoLevelId", saved], ["solProtoEditorOpen", editor ? "1" : "0"],
+    ["solProtoLevelId", saved], ["solProtoEditorOpen", editor ? "1" : "0"], ["solProtoEditorTarget", target],
   ]);
-  return startup(
+  const levels = new Map(registry);
+  if (edited) levels.set(edited.id, edited);
+  const downloads = [], errors = [];
+  const result = await startup(
     { location: { search } }, { search, hash: "", hostname }, { getItem: (key) => storage.get(key) ?? null },
     lite, ocean, false, coast, { setLifeCheatEnabled() {} },
-    (id) => registry.get(id) ?? null, "jungle", requestedTool, development,
-    // A greybox copy is not in the launch registry; startup fetches it once the game is up.
-    (id) => id === "jungle-ruins-greybox",
+    (id) => levels.get(id) ?? null, "warproom", requestedTool, development,
+    (id) => id === course || id === room,
+    async (id) => {
+      downloads.push(id);
+      await new Promise(resolve => setImmediate(resolve));
+      if (offline) throw new Error("offline");
+      if (!levels.has(id)) levels.set(id, { id, name: "Downloaded level" });
+    },
+    () => registry.get("warproom"), { error: message => errors.push(message) },
   );
+  assert.equal(errors.length, offline ? 1 : 0);
+  return { ...result, downloads };
 }
-assert.equal(select("?playtest&level=hollowwake-descent").current.id, "hollowwake-descent");
-assert.equal(select("?playtest&level=hollowwake-descent").shellBypass, true);
-assert.equal(select("?playtest&level=not-a-level").current.id, "waterpark");
-assert.equal(select("?playtest&level=").current.id, "waterpark");
-assert.equal(select("?playtest").current.id, "waterpark");
-assert.equal(select("?playtest&level=not-a-level", { saved: "deleted" }).current.id, "jungle");
-assert.equal(select("?level=hollowwake-descent").current.id, "warproom");
-assert.equal(select("?level=hollowwake-descent").shellBypass, false);
-assert.equal(select("?lite&level=hollowwake-descent", { lite: true }).current.id, "waterpark");
-assert.equal(select("?level=hollowwake-descent", { editor: true }).current.id, "waterpark");
-assert.equal(select("?playtest&level=%3Cscript%3E").current.id, "waterpark");
-assert.equal(select("?playtest&level=jungle-ruins-greybox").startupGreyboxId, "jungle-ruins-greybox");
-assert.equal(select("?playtest&level=jungle-ruins-greybox").current.id, "waterpark");
-assert.equal(select("?level=jungle-ruins-greybox").startupGreyboxId, null);
-assert.equal(select("?playtest&level=waterpark").startupGreyboxId, null);
-assert.equal(select("?tool=tuning").shellBypass, true);
-assert.equal(select("?tool=unknown").shellBypass, false);
-assert.equal(select("?oceanreview", { ocean: true }).current.id, "beachfront");
-assert.equal(select("?coastphysics", { coast: true }).current.id, "beachfront");
+
+for (const [query, options, expected, downloads = []] of [
+  ["?playtest&level=hollowwake-descent", {}, "hollowwake-descent"],
+  ["?playtest&level=not-a-level", {}, "waterpark"],
+  ["?playtest&level=", {}, "waterpark"],
+  ["?playtest", {}, "waterpark"],
+  ["?playtest&level=not-a-level", { saved: "deleted" }, "warproom"],
+  ["?level=hollowwake-descent", {}, "warproom"],
+  ["?lite&level=hollowwake-descent", { lite: true }, "waterpark"],
+  ["?level=hollowwake-descent", { editor: true }, "waterpark"],
+  ["?playtest&level=%3Cscript%3E", {}, "waterpark"],
+  ["?oceanreview", { ocean: true }, "beachfront"],
+  ["?coastphysics", { coast: true }, "beachfront"],
+  [`?playtest&level=${course}`, {}, course, [course]],
+  [`?playtest&level=${room}`, { saved: null }, room, [room]],
+  [`?playtest&level=${room}`, { saved: course, editor: true, target: course }, room, [room]],
+  [`?playtest&level=${room}`, { ocean: true }, room, [room]],
+  ["?playtest", { saved: course }, course, [course]],
+  ["", { editor: true, target: room }, room, [room]],
+  [`?level=${course}`, { saved: room }, "warproom"],
+  ["?playtest&level=waterpark", { saved: course }, "waterpark"],
+  ["?playtest&level=missing", { saved: course }, course, [course]],
+  [`?playtest&level=${room}`, { offline: true }, "warproom", [room]],
+]) {
+  const result = await select(query, options);
+  assert.equal(result.current.id, expected, query);
+  assert.deepEqual(result.downloads, downloads, query);
+}
+for (const offline of [false, true]) {
+  const edited = { id: room, name: "My edit" };
+  const result = await select(`?playtest&level=${room}`, { edited, offline });
+  assert.equal(result.current, edited);
+  assert.deepEqual(result.downloads, [room]);
+}
+assert.equal((await select("?playtest&level=hollowwake-descent")).shellBypass, true);
+assert.equal((await select("?level=hollowwake-descent")).shellBypass, false);
+assert.equal((await select("?tool=tuning")).shellBypass, true);
+assert.equal((await select("?tool=unknown")).shellBypass, false);
 
 for (const hostname of ['localhost','127.0.0.1','[::1]'])
-  assert.equal(select('?playtest&unlockAll&level=warproom',{hostname}).playtestUnlockAll,true);
+  assert.equal((await select('?playtest&unlockAll&level=warproom',{hostname})).playtestUnlockAll,true);
 for (const search of ['?unlockAll','?lite&unlockAll','?playtest&lockedProgression'])
-  assert.equal(select(search).playtestUnlockAll,false);
-assert.equal(select('?playtest&unlockAll',{hostname:'example.com'}).playtestUnlockAll,false);
-assert.equal(select('?playtest&level=warproom').playtestUnlockAll,true);
-assert.equal(select('?playtest').playtestUnlockAll,true);
-assert.equal(select('?playtest',{hostname:'example.com'}).playtestUnlockAll,false);
-assert.equal(select('?playtest&launchReview').launchReview, null, 'production build must not enable the development review loop');
-assert.equal(select('?playtest&launchReview', {development:true}).launchReview.rate, 1);
-assert.equal(select('?playtest', {development:true}).launchReview, null);
+  assert.equal((await select(search)).playtestUnlockAll,false);
+assert.equal((await select('?playtest&unlockAll',{hostname:'example.com'})).playtestUnlockAll,false);
+assert.equal((await select('?playtest&level=warproom')).playtestUnlockAll,true);
+assert.equal((await select('?playtest')).playtestUnlockAll,true);
+assert.equal((await select('?playtest',{hostname:'example.com'})).playtestUnlockAll,false);
+assert.equal((await select('?playtest&launchReview')).launchReview, null, 'production build must not enable the development review loop');
+assert.equal((await select('?playtest&launchReview', {development:true})).launchReview.rate, 1);
+assert.equal((await select('?playtest', {development:true})).launchReview, null);
 
 const clear = new Function(
   "player", "level", "current", "campaignLevelById", "campaign", "runStartRewards",
@@ -169,13 +203,13 @@ assert.equal(
 );
 
 const medalApi = await import(`data:text/javascript;base64,${Buffer.from(await campaignTestModule()).toString('base64')}`);
-const trial = new Function('player','level','current','recordTT','campaign','campaignLevelById','presentCampaignResults','defaultMedalTimes','medalForTime','isGreyboxLevel','time',
+const trial = new Function('player','level','current','recordTT','campaign','campaignLevelById','presentCampaignResults','defaultMedalTimes','medalForTime','isGreyboxLevel','time','editedPlaytests',
   `${compile(functionSource('showTimeTrialResults'))}\nshowTimeTrialResults(time);`);
 for (const time of [83.75,83.751]) {
   let award, result;
   trial({bankFlyingFruit(){},lives:4,fruit:0,cratesBroken:0}, {relicTime:83.75,totalCrates:0}, {id:'jungle',name:'Trial'},
     () => ({list:[]}), {levelProgress(){return null},commitTimeTrial(_id,rewards){award=rewards},updateInventory(){}},
-    () => ({name:'Jungle Ruins',relicTime:60}), value => {result=value}, medalApi.defaultMedalTimes, medalApi.medalForTime, () => false, time);
+    () => ({name:'Jungle Ruins',relicTime:60}), value => {result=value}, medalApi.defaultMedalTimes, medalApi.medalForTime, () => false, time, new WeakSet());
   assert.equal(result.relicTarget,83.75,'trial results used the campaign fallback over level metadata');
   assert.equal(award.medal,time<=83.75?'gold':'silver','authored medal comparison is not inclusive and exact');
 }

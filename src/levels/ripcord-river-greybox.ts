@@ -23,8 +23,8 @@
 // it records no campaign progress.
 import type { CustomLevelData } from '../level';
 import level from './ripcord-river-greybox.json';
-import bonus from './ripcord-river-greybox-bonus.json';
+import bonus from './ripcord-river-greybox-bonus.json?raw';
 
 export const RIPCORD_RIVER_GREYBOX_LEVEL = level as unknown as CustomLevelData;
 /** The room behind the course's bonus pad. */
-export const RIPCORD_RIVER_GREYBOX_BONUS = bonus as unknown as CustomLevelData;
+export const RIPCORD_RIVER_GREYBOX_BONUS = JSON.parse(bonus) as CustomLevelData;

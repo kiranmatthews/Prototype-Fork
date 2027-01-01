@@ -9,8 +9,8 @@ import type { CustomLevelData } from '../level';
 // Parse the six-megabyte mesh data once when this level opens. Importing it as
 // an object literal makes the build hold a syntax node for every coordinate.
 import level from './tribal-run-greybox.json?raw';
-import bonus from './tribal-run-greybox-bonus.json';
+import bonus from './tribal-run-greybox-bonus.json?raw';
 
 export const TRIBAL_RUN_GREYBOX_LEVEL = JSON.parse(level) as CustomLevelData;
 /** The room behind the course's bonus pad. */
-export const TRIBAL_RUN_GREYBOX_BONUS = bonus as unknown as CustomLevelData;
+export const TRIBAL_RUN_GREYBOX_BONUS = JSON.parse(bonus) as CustomLevelData;

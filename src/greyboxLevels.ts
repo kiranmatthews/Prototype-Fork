@@ -17,7 +17,7 @@
 //   the toon look that those two parks wear, src/toonPark.ts: about 52 KB compressed). Until
 //   then it is absent from the level list; the M menu's level picker still lists it (by the id and
 //   name below) right below its parent course, and its bonus room right below the course's bonus
-//   room, and downloads the copy when either is picked or edited.
+//   room. Picking or editing the room alone downloads only the room.
 // - It is not a campaign course. It has no entry in src/campaign.ts, so finishing it commits no
 //   clear, crystal, gem or medal, it adds nothing to the totals and it never appears in Level Stats.
 //   Its time-trial times are shown and then dropped (see main.ts).
@@ -245,24 +245,33 @@ export function greyboxParentKey(id: string): string | null {
   return copyFor(id)?.parentKey ?? null;
 }
 
-/** Downloads a greybox copy once, given its id or its bonus room's. The caller adds the copy and its
- * room to the level list and links the room to the copy's pad (registerLevelSource in level.ts,
- * registerBonusLevel in levels/themed-bonuses.ts). */
+// Direct bonus links need only the room. Use the same raw JSON module as the
+// course wrapper so opening the course later can reuse the download.
+async function loadRoom(courseId: string): Promise<GreyboxData> {
+  const rooms = import.meta.glob<string>('./levels/*-greybox-bonus.json', { query: '?raw', import: 'default' });
+  const json = await rooms[`./levels/${courseId}-bonus.json`]();
+  return { level: JSON.parse(json) };
+}
+
+/** Downloads the requested level once. A course also brings its bonus room
+ * for its pad and crate count. A standalone room has no dependents. */
 export function loadGreyboxLevel(id: string): Promise<LoadedGreyboxLevel> {
   const level = copyFor(id);
   if (!level) return Promise.reject(new Error(`No greybox level ${id}`));
-  let pending = loading.get(level.id);
+  let pending = loading.get(id);
   if (!pending) {
-    pending = level.load().then((data): LoadedGreyboxLevel => ({
-      entry: { id: level.id, name: data.level.name, data: data.level },
+    const course = id === level.id;
+    const source = course ? level.load() : loadRoom(level.id);
+    pending = source.then((data): LoadedGreyboxLevel => ({
+      entry: { id, name: data.level.name, data: data.level },
       bonus: data.bonus ?? null,
       bonusEntry: data.bonus && level.bonusName
         ? { id: greyboxBonusId(level.id), name: data.bonus.name, data: data.bonus } : null,
-      outdated: edit => level.outdated?.(edit) ?? false,
+      outdated: edit => course && (level.outdated?.(edit) ?? false),
     }));
     // A failed download can be tried again.
-    pending.catch(() => loading.delete(level.id));
-    loading.set(level.id, pending);
+    pending.catch(() => loading.delete(id));
+    loading.set(id, pending);
   }
   return pending;
 }

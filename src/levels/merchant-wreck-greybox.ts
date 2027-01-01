@@ -11,8 +11,8 @@
 // src/greyboxLevels.ts and stay out of campaign progress.
 import type { CustomLevelData } from '../level';
 import level from './merchant-wreck-greybox.json';
-import bonus from './merchant-wreck-greybox-bonus.json';
+import bonus from './merchant-wreck-greybox-bonus.json?raw';
 
 export const MERCHANT_WRECK_GREYBOX_LEVEL = level as unknown as CustomLevelData;
 /** The room behind the course's bonus pad. */
-export const MERCHANT_WRECK_GREYBOX_BONUS = bonus as unknown as CustomLevelData;
+export const MERCHANT_WRECK_GREYBOX_BONUS = JSON.parse(bonus) as CustomLevelData;

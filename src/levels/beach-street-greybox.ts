@@ -23,8 +23,8 @@
 // it records no campaign progress.
 import type { CustomLevelData } from '../level';
 import level from './beach-street-greybox.json';
-import bonus from './beach-street-greybox-bonus.json';
+import bonus from './beach-street-greybox-bonus.json?raw';
 
 export const BEACH_STREET_GREYBOX_LEVEL = level as unknown as CustomLevelData;
 /** The room behind the course's bonus pad. */
-export const BEACH_STREET_GREYBOX_BONUS = bonus as unknown as CustomLevelData;
+export const BEACH_STREET_GREYBOX_BONUS = JSON.parse(bonus) as CustomLevelData;

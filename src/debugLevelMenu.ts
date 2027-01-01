@@ -21,8 +21,7 @@ export function debugLevelMenu(entries: readonly LevelEntry[]): DebugLevelMenuEn
   const shown = new Set<string>();
   const rows: DebugLevelMenuEntry[] = [];
   let nextNumber = 1;
-  // A grey box copy and its own bonus room are listed before their data is downloaded (main.ts
-  // downloads the copy when either is picked).
+  // A grey box copy and its own bonus room are listed before either is downloaded.
   const appendCopy = (copy: GreyboxMenuEntry): void => {
     for (const { id, name } of [copy, ...copy.archives]) {
       if (shown.has(id)) continue;

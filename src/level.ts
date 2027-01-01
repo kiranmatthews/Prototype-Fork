@@ -3012,7 +3012,8 @@ export interface LevelEntry {
 // when a page attaches those sources (see levelSources.ts): the main game
 // before it reads the registry, Node tools as they load the toolkit.
 export const BUILTIN_LEVELS: LevelEntry[] = [];
-export const DEFAULT_LEVEL_ID = "treehouse-trail";
+// An empty selection belongs on the map, independent of course list order.
+export const DEFAULT_LEVEL_ID = "warproom";
 const BUILTIN_IDS = new Set<string>();
 const RETIRED_PUZZLE_IDS = new Set<string>();
 onLevelSources(sources => {
@@ -3031,6 +3032,10 @@ export function registerLevelSource(entry: LevelEntry): void {
 function builtins(): LevelEntry[] {
   levelSources();
   return BUILTIN_LEVELS;
+}
+/** Bypass browser overrides when recovering from a failed level build. */
+export function defaultLevel(): LevelEntry {
+  return builtins().find(entry => entry.id === DEFAULT_LEVEL_ID)!;
 }
 const RETIRED_ISLAND_HOPPER_IDS = new Set(['island-hopper', 'bonus-island-hopper']);
 const RETIRED_DESCENT_IDS = new Set(['descent', 'bonus-descent']);
@@ -6457,7 +6462,7 @@ export class Level {
 
   constructor(
     scene: THREE.Scene,
-    entry: LevelEntry = builtins()[0],
+    entry: LevelEntry = defaultLevel(),
     preserveResourcesOnFailure?: Level,
   ) {
     if (isRetiredCourse(entry.id)) throw new Error("Inactive campaign slot");

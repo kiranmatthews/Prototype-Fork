@@ -22,8 +22,8 @@
 // it records no campaign progress.
 import type { CustomLevelData } from '../level';
 import level from './treehouse-trail-greybox.json';
-import bonus from './treehouse-trail-greybox-bonus.json';
+import bonus from './treehouse-trail-greybox-bonus.json?raw';
 
 export const TREEHOUSE_TRAIL_GREYBOX_LEVEL = level as unknown as CustomLevelData;
 /** The room behind the course's bonus pad. */
-export const TREEHOUSE_TRAIL_GREYBOX_BONUS = bonus as unknown as CustomLevelData;
+export const TREEHOUSE_TRAIL_GREYBOX_BONUS = JSON.parse(bonus) as CustomLevelData;

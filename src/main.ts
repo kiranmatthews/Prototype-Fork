@@ -84,6 +84,7 @@ import {
   LevelEntry,
   CustomLevelData,
   DEFAULT_LEVEL_ID,
+  defaultLevel,
   setEditorBuild,
   levelList,
   findLevel,
@@ -1726,34 +1727,36 @@ const shellBypass =
   playtestRequested ||
   localStorage.getItem("solProtoEditorOpen") === "1";
 ui.setLifeCheatEnabled(shellBypass);
-// Shared benchmark links select only a registered level, and only when the
-// explicit playtest flag is present. Invalid/missing ids keep normal startup.
-const linkedPlaytestLevel = playtestRequested
-  ? findLevel(playtestParams.get("level") ?? "")
-  : null;
-let current: LevelEntry =
-  linkedPlaytestLevel ??
-  (oceanReview
-    ? findLevel("beachfront")
-    : coastPhysicsReview
-      ? findLevel("beachfront")
-      : null) ??
-  findLevel(
-    shellBypass
-      ? localStorage.getItem("solProtoLevelId") ?? ""
-      : "warproom",
-  ) ??
-  findLevel(DEFAULT_LEVEL_ID)!;
-// A greybox copy is not in the launch download, so the level list above cannot hold it yet. When the
-// address, or the level remembered from the last development session, names one, it is fetched
-// after startup and opened then (see the end of startup).
-const startupGreyboxId = (() => {
-  const requested = playtestRequested ? playtestParams.get("level") ?? "" : "";
-  if (isGreyboxLevel(requested)) return requested;
-  if (linkedPlaytestLevel || !shellBypass || oceanReview || coastPhysicsReview) return null;
-  const remembered = localStorage.getItem("solProtoLevelId") ?? "";
-  return isGreyboxLevel(remembered) ? remembered : null;
-})();
+// Resolve the destination before constructing any world. Even a locally edited
+// greybox needs its source registered first for migrations and Restore Original.
+const linkedLevelId = playtestRequested ? playtestParams.get("level") : null;
+const reopenEditor = !linkedTool && localStorage.getItem("solProtoEditorOpen") === "1";
+const editorTarget = reopenEditor ? localStorage.getItem("solProtoEditorTarget") : null;
+async function resolveStartupLevel(): Promise<LevelEntry> {
+  const candidates = [
+    linkedLevelId,
+    linkedLevelId === null ? editorTarget : null,
+    oceanReview || coastPhysicsReview ? "beachfront" : null,
+    shellBypass ? localStorage.getItem("solProtoLevelId") : null,
+  ];
+  for (const id of candidates) {
+    if (!id) continue;
+    if (isGreyboxLevel(id)) {
+      try {
+        await downloadGreyboxLevel(id);
+      } catch (error) {
+        console.error(`Could not download the greybox level ${id}.`, error);
+        // A saved edit can still be played offline. Never silently open a
+        // different remembered course in place of a known destination.
+        return findLevel(id) ?? defaultLevel();
+      }
+    }
+    const entry = findLevel(id);
+    if (entry) return entry;
+  }
+  return findLevel(DEFAULT_LEVEL_ID)!;
+}
+let current = await resolveStartupLevel();
 let level: Level;
 const initialSceneChildren = new Set(scene.children);
 // Show the menu over open water first. The island streams into the shot
@@ -1765,7 +1768,7 @@ try {
   console.error("Stored level failed to build; loading the safe default.", error);
   for (const child of [...scene.children])
     if (!initialSceneChildren.has(child)) scene.remove(child);
-  current = findLevel(DEFAULT_LEVEL_ID)!;
+  current = defaultLevel();
   localStorage.setItem("solProtoLevelId", current.id);
   level = new Level(scene, current);
 }
@@ -4224,16 +4227,15 @@ ui.onLevelImport = (txt: string, filename: string) => {
 // Refresh-proof editing: if the page reloads mid-edit, walk straight back into
 // the editor on the SAME level (camera pose restored by Editor.enter()).
 // Deferred past module init — openEditor touches state declared further down.
-if (!linkedTool && localStorage.getItem("solProtoEditorOpen") === "1") {
-  const t = localStorage.getItem("solProtoEditorTarget") ?? "";
+if (reopenEditor) {
   // a stale target (older build, deleted level) must not reopen on the wrong
   // level — the editor autosaves, so that would overwrite it
-  if ((!playtestParams.has("level") || !playtestRequested || playtestParams.get("level") === t) && findLevel(t)) {
+  if (editorTarget && editorTarget === current.id && (linkedLevelId === null || linkedLevelId === editorTarget)) {
     setTimeout(() => {
       // The tools were visible on reload, possibly via R3 or a link that
       // left the normal debug preference hidden. Restore them for this tab.
       gameFlow.showDeveloperTools();
-      openEditor(t, undefined, undefined, localStorage.getItem("solProtoEditorPlayerView") === "1");
+      openEditor(editorTarget, undefined, undefined, localStorage.getItem("solProtoEditorPlayerView") === "1");
     }, 0);
   } else {
     localStorage.removeItem("solProtoEditorOpen");
@@ -6074,15 +6076,6 @@ async function prepareStartupPresentation(): Promise<void> {
   // The title is on screen: the level's scenery now downloads behind it.
   releaseSceneryLoads();
   const requestedCutscene = playtestRequested ? playtestParams.get('cutscene') : null;
-  if (startupGreyboxId) {
-    // Opened like a level picked from the MENU, once its data has arrived.
-    void downloadGreyboxLevel(startupGreyboxId).then(() => {
-      // (the editor came back on this very level: it stays, and its buttons learn that there is an original)
-      if (localStorage.getItem("solProtoEditorOpen") === "1" && localStorage.getItem("solProtoEditorTarget") === startupGreyboxId) { loadedEditor?.syncFileButtons(); return; }
-      queuedDebugLevel = startupGreyboxId;
-      applyQueuedDebugLevel();
-    }, error => console.error(`Could not download the greybox level ${startupGreyboxId}.`, error));
-  }
   if (queuedDebugLevel) applyQueuedDebugLevel();
   else if (requestedCutscene === 'storm' || requestedCutscene === 'storm-trio' || requestedCutscene === 'storm-face-study' || requestedCutscene === 'storm-heads') {
     await openStormDialogue(
