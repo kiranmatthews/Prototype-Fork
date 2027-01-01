@@ -31,6 +31,8 @@ label output{margin-left:auto;color:var(--mint);font:13px monospace}
 button:disabled{cursor:default;opacity:.5}
 #moves{font-size:15px;font-weight:650}#rig{font:12px/1.6 monospace}
 footer{border-top:1px solid var(--rule);padding:14px 18px}
+@media(max-width:1120px){body[data-view=range] footer{gap:6px}body[data-view=range] footer :is(button,select){font-size:12px;padding:7px;min-width:0}}
+@media(max-width:400px){body[data-view=range] footer{gap:4px;padding-inline:9px}body[data-view=range] footer :is(button,select){padding:7px 5px}}
 @media(min-width:801px) and (max-height:1000px){
   aside{padding:15px 18px}hr{margin:13px 0}input[type=range]{margin:5px 0 11px}
   #sample,#notes{gap:8px}#sample{padding-top:11px}#exports{margin-top:10px}
@@ -44,22 +46,154 @@ footer{border-top:1px solid var(--rule);padding:14px 18px}
   small{margin-bottom:5px}
 }
 @media(max-width:800px){main{display:block;height:auto}#stage{flex:none;height:52vh}aside{border:0}header,footer{padding:12px 14px;gap:7px}#card{left:14px;top:14px}#keys{font-size:10px;left:10px;max-width:calc(100% - 20px);gap:5px 9px}#time{display:none}}
+[hidden]{display:none!important}
+h1 span{font-weight:400;color:var(--soft)}
+header{padding-block:11px}
+nav{display:flex;padding:3px;border-radius:9px;background:#0d1521}
+nav button{font-size:13px;border:0;border-radius:6px;background:transparent;color:var(--soft);padding:7px 13px}
+nav [aria-pressed=true]{color:#142536;background:var(--mint)}
+#stage>canvas{position:absolute;inset:0;z-index:0}
+#stage>:not(canvas){z-index:1}#stage #card{z-index:2}
+#scale-guide{position:absolute;inset:0;pointer-events:none}
+#ruler span{position:absolute;width:100%;transform:translateY(-50%);display:flex;align-items:center;gap:12px;font:12px monospace;color:#b1c7df;padding-left:18px}
+#ruler span::after{content:'';flex:1;border-bottom:1px dashed #84b8de40}
+#ruler span:nth-child(2)::after{border-bottom:1px solid #98b8d6a6}
+.dimension{position:absolute;left:var(--hero);top:var(--heroTop);width:clamp(58px,10%,128px);transform:translate(-50%,-5px);border-top:2px solid #9fc2ff}
+#enemy-line{left:var(--actor);top:var(--actorTop);border-color:var(--mint)}
+#scale-summary,#approach{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);background:#101c2bf5;border:1px solid #40536a;border-radius:12px}
+#scale-summary{padding:13px 20px;display:flex;justify-content:center;align-items:center;gap:22px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#scale-summary>div+div{border-left:1px solid #344253;padding-left:22px}
+#scale-summary>div:first-child small{color:#9fc2ff}
+#scale-summary div:last-child{display:grid;gap:3px;font-size:13px;color:var(--soft)}
+#scale-summary b{color:white}#scale-summary strong{font-size:20px}
+#scale-summary small,#measure small{margin:0 0 3px;letter-spacing:1px}
+#approach{padding:15px 18px;width:min(700px,95%);box-shadow:0 10px 28px #0003}
+#approach button,#approach select{padding:6px 8px;font-size:13px;min-width:0}
+#setup-info{color:var(--soft);margin-top:9px;font-size:12px}
+#approach #pass{background:var(--mint);color:#142536;font-weight:700}
+#travel{font:12px monospace;color:var(--soft);margin-left:auto}
+#measure{display:grid;grid-template-columns:repeat(4,1fr);margin:12px 0;gap:10px}
+#measure>div+div{border-left:1px solid var(--rule);padding-left:14px}
+#measure strong{font:600 15px/1.25 monospace}
+#trace{height:5px;background:#34465e;position:relative;margin:15px 3px 10px;border-radius:5px}
+#trace i{position:absolute;top:-3px;margin-left:-2px;width:4px;height:11px;border-radius:3px}
+#trace #probe-dot{width:10px;height:10px;border-radius:50%;background:white;margin-left:-5px;z-index:2;box-shadow:0 0 0 2px #101c2b}
+#observation{color:var(--soft);font-size:13px}
+#measure div:nth-child(2) small{color:#9fc2ff}#measure div:nth-child(3) small{color:#ffd278}#measure div:nth-child(4) small{color:#ff937e}
+body[data-view=scale] #keys,body[data-view=range] #keys{top:12px;right:12px;left:auto;bottom:auto;max-width:43%}
+@media(max-width:1130px){
+  h1 span{display:none}
+  #scale-summary{padding:10px 14px;gap:14px}
+  #scale-summary>div+div{padding-left:14px}
+  #scale-summary small{font-size:10px}
+  #measure strong{font-size:13px}
+  #approach{padding:11px}#travel{margin-left:0}#setup-info{margin-top:6px}
+  #approach .row{gap:8px}
+}
+@media(max-width:800px){
+  header{padding:10px 14px}nav{order:3;flex:1 0 100%;justify-content:center}nav button{flex:1 1 auto;padding:7px 4px}
+  #scale-summary{font-size:11px;gap:9px;bottom:7px}
+  #scale-summary>div+div{padding-left:9px}#scale-summary div:last-child{font-size:11px}
+  #scale-summary strong{font-size:16px}
+  #scale-summary small{font-size:9px;letter-spacing:.4px}
+  #ruler span{font-size:10px;padding-left:5px}
+  body[data-view=range] #stage{height:70dvh;min-height:470px}
+  body[data-view=scale] #stage{min-height:410px}
+  body:not([data-view=motion]) #card h2{font-size:20px}
+  body:not([data-view=motion]) #state{margin-top:6px;font-size:12px}
+  #measure{gap:4px;margin:10px 0}#measure>div+div{padding-left:6px}
+  #measure small{font-size:9px;letter-spacing:0}
+  #measure strong{font-size:11px}
+  #approach{bottom:7px}
+  #approach .row{gap:6px}#travel{width:100%;font-size:11px}
+  #approach select{flex:1 1 0;padding:6px 3px;font-size:11px}#setup-info{font-size:11px}
+  #observation{font-size:11px}
+  body[data-view=scale] #keys,body[data-view=range] #keys{display:none!important}
+}
+@media(max-width:480px),(min-width:801px) and (max-width:886px){
+  #scale-summary{display:grid;grid-template-columns:auto auto;row-gap:5px;padding:7px 12px;bottom:8px}
+  #scale-summary div:last-child{grid-column:span 2;border:0;text-align:center;padding:0;font-size:11px}
+  #span-size{display:none}
+  #scale-summary small{font-size:9px;margin-bottom:0}#scale-summary strong{font-size:16px}
+  #measure>div+div{padding-left:4px}
+}
+@media(max-width:350px){
+  #measure small{font-size:8px}
+  #measure strong{font-size:10px}
+  #approach{padding:8px}
+}
+#trace #post-mark{background:#a2b4c7;height:16px;width:1px;top:50%;transform:translateY(-50%)}
+.type-row,.course-head,.course-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.type-row{margin-bottom:5px}.type-row small{margin:0}
+#browse-courses{padding:1px 2px;color:var(--mint);background:none;border:0;font-size:13px}
+#browse-courses:hover{text-decoration:underline}
+#courses{width:min(536px,95vw);max-height:94dvh;border:1px solid #456077;border-radius:15px;padding:22px 25px;background:#172332;color:inherit}
+#courses::backdrop{background:#050b14bd}
+#courses select{width:100%;min-width:0;text-overflow:ellipsis}
+#courses label{margin:15px 0 6px}
+#course-status{font-size:13px}
+#post-card{padding:14px 16px;border-radius:9px;background:#0f1926;border:1px solid var(--rule);margin-top:14px}
+#post-card h3{margin:0 0 5px;font-size:19px}
+#post-card p,#course-help{font-size:13px;line-height:1.45}
+#post-reach{color:#92eaff}
+#post-location{font:12px/1.5 monospace;color:#bdd0e1;white-space:pre-wrap;overflow-wrap:anywhere}
+#post-timing:empty{display:none}
+#post-wake{display:block;margin:12px 0 0;border-top:1px solid var(--rule);padding-top:10px;font-weight:650;color:#d2b2ff}
+#post-speeds{display:flex;gap:6px;margin-top:8px}
+#post-speeds div{flex:1;min-width:0}
+#post-speeds small{color:#afc3da;font-size:10px;letter-spacing:.45px;margin:0 0 2px}
+#post-speeds strong{font:600 16px monospace}
+.course-actions{margin-top:16px}
+#test-placement{background:var(--mint);color:#112537;font-weight:700}
+#test-placement:disabled{background:#455a6c;color:#d1deee}
+@media(max-width:520px){
+  #courses{padding:15px}#post-card{padding:12px}#courses h2{font-size:19px}
+  #post-speeds small{font-size:9px;letter-spacing:0}#courses button{font-size:13px}
+}
 </style>
 </head>
 <body>
-<header><h1>Enemy lab <span style="font-weight:400;color:var(--soft)"> / Movement and combat</span></h1><a id="play-encounter" href="./?playtest&amp;level=enemy-lab">Play this encounter →</a></header>
+<header><h1>Enemy lab <span> / Movement and combat</span></h1>
+<nav aria-label="Review view"><button id="motion" aria-pressed="true">Motion</button><button id="scale" aria-pressed="false">Size vs Boneman</button><button id="range" aria-pressed="false">Approach</button></nav>
+<a id="play-encounter" href="./?playtest&amp;level=enemy-lab">Play this encounter →</a></header>
 <main>
 <section>
 <div id="stage">
 <div id="card"><small id="number">Loading simulation</small><h2 id="name"></h2><span id="state">Preparing rig</span></div>
-<div id="keys"><b style="color:#74fbe1">Target</b><b style="color:#d999ff">Landing</b><b style="color:#f4ca4f">Contact</b><b style="color:#ff7861">Attack</b><b style="color:#9fc2ff">Test player</b></div>
+<div id="scale-guide" hidden>
+  <div id="ruler" aria-hidden="true"></div>
+  <div class="dimension" id="hero-line"></div><div class="dimension" id="enemy-line"></div>
+  <div id="scale-summary">
+    <div><small>Boneman · idle</small><strong id="hero-size">Loading…</strong></div>
+    <div><small id="relative-size"></small><strong id="enemy-size"></strong></div>
+    <div><b id="span-size"></b><span id="contact-size"></span></div>
+  </div>
 </div>
-<footer><button id="play">Pause</button><button id="step">Step</button><button id="reset">Reset</button>
+<div id="approach" hidden>
+  <div class="row">
+    <select id="setup" aria-label="Encounter settings"></select>
+    <select id="pace" aria-label="Approach speed"></select>
+    <button id="pass">Start pass</button>
+    <span id="travel"></span>
+  </div>
+  <div id="setup-info"></div>
+  <div id="measure">
+    <div><small>To post</small><strong id="to-post">—</strong></div>
+    <div><small>First change</small><strong id="change">—</strong></div>
+    <div><small>First lock</small><strong id="lock">—</strong></div>
+    <div><small>First contact</small><strong id="touch">—</strong></div>
+  </div>
+  <div id="trace"><i id="post-mark" title="Post · 0 m"></i><i id="probe-dot"></i></div>
+  <output id="observation">Straight pass at constant speed. Move across the lane to dodge.</output>
+</div>
+<div id="keys"><b style="color:#74fbe1">Target</b><b style="color:#d999ff">Landing</b><b style="color:#f4ca4f">Body bounds</b><b style="color:#ff7861">Attack</b><b style="color:#9fc2ff">Test player</b></div>
+</div>
+<footer><button id="play">Pause</button><button id="step">Step</button><button id="reset">Reset</button><button id="finish-pass" hidden>Finish pass</button>
 <select id="rate" aria-label="Playback speed"><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1" selected>1× speed</option></select>
 <button id="reaction" hidden></button><span id="time"></span></footer>
 </section>
 <aside>
-<small>Behaviour type</small><select id="role" aria-label="Behaviour type"></select><p id="hint"></p>
+<div class="type-row"><small>Behaviour type</small><button id="browse-courses" aria-haspopup="dialog">Browse courses…</button></div><select id="role" aria-label="Behaviour type"></select><p id="hint"></p>
 <hr><small>Available counters</small><div id="moves"></div>
 <hr><small>Test player</small>
 <label for="x">Across lane<output id="read-x" for="x"></output></label><input id="x" type="range" min="-7" max="7" step=".1" value="0">
@@ -77,12 +211,32 @@ footer{border-top:1px solid var(--rule);padding:14px 18px}
 <label><input type="checkbox" id="bind">Bind pose</label>
 <label><input type="checkbox" id="cover">Place cover at 3 m</label>
 </div>
-<p>Drag to orbit. Scroll to zoom.</p><p id="rig"></p>
+<p id="view-help">Drag to orbit. Scroll to zoom.</p><p id="rig"></p>
 <div id="exports">
 <button id="export" title="Download the current rig in its bind pose">Export bind · GLB</button>
 <button id="export-all" title="Download every rig, joint hierarchy and skinning notes" aria-live="polite">All rigs · ZIP</button>
 </div><output id="export-error" role="alert" hidden></output>
 </aside></main>
+<dialog id="courses" aria-labelledby="course-title" aria-describedby="course-help">
+  <div class="course-head"><h2 id="course-title">Campaign placements</h2><form method="dialog"><button>Close</button></form></div>
+  <label for="course">Course</label><select id="course" autofocus></select>
+  <label for="placement">Enemy or moving rail</label><select id="placement" disabled></select>
+  <p id="course-status" role="status">Loading courses…</p>
+  <div id="post-card" hidden>
+    <h3 id="post-heading"></h3><div id="post-reach"></div>
+    <p id="post-location"></p><p id="post-timing"></p>
+    <span id="post-wake"></span>
+    <div id="post-times">
+      <p>Time from wake to the post on a straight, level approach</p>
+      <div id="post-speeds"></div>
+    </div>
+  </div>
+  <p id="course-help">Test one opponent with its course settings on a flat lane, facing the attack. Open the course for the actual height, slopes, cover and nearby enemies.</p>
+  <div class="course-actions">
+    <a id="play-course" target="_blank" rel="noopener">Open course →</a>
+    <button id="test-placement" disabled>Test approach</button>
+  </div>
+</dialog>
 <script type="module" src="../../src/enemies/review.ts"></script>
 <script>
   // Vite's entry and styles resolve from this page. The shared level loaders

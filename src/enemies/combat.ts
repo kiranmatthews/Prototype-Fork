@@ -13,7 +13,8 @@ import { fitDropperBoxes, touchesDropper } from './dropper';
 import { fitShoverBox, fitShoverBoxes, shoverHits } from './shover';
 import { fitAirlaneBoxes } from './airlane';
 import { fitGuardBox, fitGuardBoxes, guardHits } from './guard';
-import { fitSliderBox, touchesSlider } from './slider';
+import { fitSliderBox } from './slider';
+import { touchesRoundBody } from './contact';
 import { spikerTopTime, fitSpikerBoxes, touchesSpiker } from './spiker';
 import { fitStompOnlyBox } from './stompOnly';
 import { fitDuelistBox, fitDuelistBoxes, provokeDuelist } from './duelist';
@@ -39,6 +40,11 @@ const size = new THREE.Vector3(), centre = new THREE.Vector3(), tip = new THREE.
 // The movement hull is 1 m wide. The vulnerable core is 80 cm wide.
 // A landing needs 8 cm of sole on a lid, or just 2 cm on a spring.
 const SIDE_INSET = .1, VERTICAL_INSET = .06;
+// Only raised weapons query these shoulders. Foot contacts still use
+// the much shorter movement hull, including on a skateboard.
+export function enemyTorsoHeight(mounted:boolean, low:boolean, scale=1):number {
+  return low ? 0 : (mounted ? 2 : 2.25) * scale;
+}
 const HURT_INSET = new THREE.Vector3(-SIDE_INSET, -VERTICAL_INSET, -SIDE_INSET);
 const TARGET_PADDING = new THREE.Vector3(.12, .065, .12);
 const SOLE = .42, SPRING_SOLE = .48;
@@ -86,7 +92,7 @@ export function enemyBodyHits(e:Enemy, hurt:THREE.Box3):boolean {
   if(e.kind==='spiker')return touchesSpiker(e,hurt);
   if(e.kind==='crossing')return touchesCrossing(e,hurt);
   if(e.kind==='orbit')return touchesOrbit(e,hurt);
-  if(e.kind==='slider')return touchesSlider(e,hurt);
+  if(e.kind==='slider'||e.kind==='grunt'||e.kind==='shutters'||e.kind==='duelist')return touchesRoundBody(e,hurt);
   if(e.kind==='sweeper')return touchesSweeper(e,hurt);
   if(e.kind==='spinner')return touchesSpinner(e,hurt);
   if(e.kind==='dropper')return touchesDropper(e,hurt);

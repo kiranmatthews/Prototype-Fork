@@ -9,10 +9,11 @@ import { enter, sees } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
 type World=Pick<Level,'enemyTargetLive'|'enemyTargetBoard'|'enemyBoardVelocity'|'playerPos'|
-  'nearbyFloorY'|'projectilePathBlocked'|'walls'|'crates'>;
+  'nearbyFloorY'|'projectilePathBlocked'|'walls'|'crates'|'isLaneGuide'>;
 const {size:[width,height]}=ENEMY_ROSTER.roadblock;
 const {clamp,lerp}=MathUtils;
 const WIND=.55, EXTEND=.3, HOLD=1, RETRACT=.25, REST=.9, EPS=1e-6;
+export const BARRIER_SIGHT=40, BARRIER_WIDTH=6, BARRIER_SLIDE=2.3;
 const OFFSET=.39, DEPTH=.17, LOW=.06, HIGH=.46, FOLDED=.54, REACH=1.76;
 const point=new Vector3(), wheel=new Vector3(), hub=new Vector3();
 
@@ -29,7 +30,8 @@ function supported(e:Enemy,world:World,f:EnemyFacing,d:number,front:number){
 
 const sweep=new Box3();
 function blocked(world:World){
-  for(const wall of world.walls)if(wall.intersectsBox(sweep))return true;
+  // Even the folded bar can span both guides on a side-view deck.
+  for(const wall of world.walls)if(wall.intersectsBox(sweep)&&!world.isLaneGuide(wall))return true;
   for(const c of world.crates)if(c.alive&&!c.pending&&c.box.intersectsBox(sweep))return true;
   return false;
 }
@@ -108,13 +110,13 @@ export function stepRoadblock(e:Enemy,world:World,dt:number){
     if(e.state==='idle'||e.state==='track'){
       const v=world.enemyBoardVelocity;
       const speed=board?-sign*v[forward]:0;
-      const track=speed>=2&&depth>.65&&Math.abs(q[side]-home)<6&&sees(e,world,40,2.5,.64);
+      const track=speed>=2&&depth>.65&&Math.abs(q[side]-home)<BARRIER_WIDTH&&sees(e,world,BARRIER_SIGHT,2.5,.64);
       if(track){
         if(e.state==='idle')enter(e,'track');
         // Lead the lateral component of the actual board velocity. Bound
         // both the prediction and the slide so both outer lines stay open.
         const lead=clamp(v[side]*Math.min(.55,depth/speed),-1.4,1.4);
-        const lane=clamp(q[side]+lead,Math.max(e.x0,home-2.3),Math.min(e.x1,home+2.3));
+        const lane=clamp(q[side]+lead,Math.max(e.x0,home-BARRIER_SLIDE),Math.min(e.x1,home+BARRIER_SLIDE));
         steer(e,world,f,lane,dt);
         if(depth<=.65+speed*(wind+.42))commit(e,world,f);
       }else{

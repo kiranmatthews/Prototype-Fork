@@ -87,6 +87,7 @@ export function editorNumber(input: string | number, current: number): number {
 }
 
 export function editorField(label: string): string {
+  if (label === 'fire reach (m)') return 'fireRange';
   if (label === 'spin °/s') return 'spin';
   if (label === 'cycle (s)') return 'cycle';
   if (label === 'return (s)') return 'returnSeconds';

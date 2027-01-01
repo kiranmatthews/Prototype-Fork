@@ -13,6 +13,8 @@ components.push(
   {t:'ramp',p:[0,-.8,rampZ],w:24,len:16,rise:1.6},
   {t:'enemy',foe:'grunt',yaw:90,p:[-7,0,rampZ],terrainSupports:true},
   {t:'enemy',foe:'turtle',yaw:90,p:[7,0,rampZ],terrainSupports:true},
+  {t:'enemy',foe:'grunt',p:[0,0,rampZ-3],range:3,terrainSupports:true},
+  {t:'enemy',foe:'turtle',p:[0,0,rampZ+3],range:3,terrainSupports:true},
   {t:'gate',p:[0,0,-114]},
 );
 const levelEntry={id:'stride-test',name:'Walker',data:{
@@ -44,7 +46,7 @@ await withSkateRuntime(async({server,level,player,CONST,TUNING})=>{
     }
     return {e,mesh,feet,cap,head,turns:0,dir:1,speed:e.speed};
   });
-  assert.equal(actors.length,2*kinds.length+2);
+  assert.equal(actors.length,2*kinds.length+4);
   const a=new Vector3(),b=new Vector3(),c=new Vector3();
   let samples=0,drift=0,extension=0,topError=0;
   function tick(){
@@ -65,16 +67,16 @@ await withSkateRuntime(async({server,level,player,CONST,TUNING})=>{
       a.setFromMatrixPosition(ankle.matrixWorld);
       b.setFromMatrixPosition(toe.matrixWorld);
       c.setFromMatrixPosition(hip.matrixWorld);
-      // Once both feet have stepped onto the grade, the boot and toe
-      // must each be exactly one ankle height normal to the deck.
-      const slope=e.terrainSupports&&e.stateT>.4;
+      // From the first frame, including across the ramp, the boot and
+      // toe must each be exactly one ankle height normal to the deck.
+      const slope=e.terrainSupports;
       const sole=slope?(a.y+.1*(a.z-rampZ))/Math.hypot(1,.1)-.06*h:a.y-p.y-.06*h;
       extension=Math.max(extension,a.distanceTo(c)/(2*length));
       assert.ok(extension<.99,e.kind+' leg overextension');
-      if(!e.terrainSupports||slope)assert.ok(sole> -1e-6,e.kind+' floor penetration');
+      assert.ok(sole> -1e-6,e.kind+' floor penetration');
       if(on){
         support++;
-        if(!e.terrainSupports||slope)assert.ok(Math.abs(sole)<1e-6,e.kind+' planted above the floor');
+        assert.ok(Math.abs(sole)<1e-6,e.kind+' planted above the floor');
         if(slope)assert.ok(Math.abs(b.y-a.y+.1*(b.z-a.z))<1e-6,'toe failed to match ramp angle');
         if(foot.held){
           foot.contacts++;
@@ -83,7 +85,7 @@ await withSkateRuntime(async({server,level,player,CONST,TUNING})=>{
         }
       }else{
         if(foot.held)foot.steps++;
-        if(!e.terrainSupports||slope)assert.ok(sole>0,e.kind+' unplanted without lift');
+        assert.ok(sole>0,e.kind+' unplanted without lift');
       }
       foot.held=on;
       last.copy(a);tip.copy(b);
@@ -102,12 +104,20 @@ await withSkateRuntime(async({server,level,player,CONST,TUNING})=>{
     assert.ok(topError<1e-6&&peak<e.box.max.y&&peak>e.box.max.y-.098*h,'detached or buried crown');
   }
   function trace(){
-    return actors.slice(0,2).flatMap(({e,feet})=>[
+    return actors.filter(({e},i)=>i<2||e.terrainSupports).flatMap(({e,feet})=>[
       e.group.position[e.axis],e.group.rotation.y,...feet.flatMap(({ankle})=>ankle.getWorldPosition(a).toArray()),
     ]);
   }
   const replay=[];
   for(let n=0;n<630;n++){
+    if(n===315){
+      // Same plane in world space, now with nonuniform mesh scale.
+      const ramp=level.groundMeshes.find(m=>m.userData.nativeRampDeck);
+      ramp.geometry.rotateX(ramp.rotation.x).scale(1,.5,1);
+      ramp.rotation.x=0;
+      ramp.scale.y=2;
+      ramp.updateMatrixWorld();
+    }
     tick();
     for(const actor of actors)review(actor);
     if(n<130)replay.push(trace());

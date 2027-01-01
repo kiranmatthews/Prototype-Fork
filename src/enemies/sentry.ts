@@ -7,15 +7,15 @@ import { enemyFacing, shortestTurn } from './direction';
 import { LASER, laserVisible, traceLaser } from './laser';
 import { frame, shell, metal, pad, hazard, tool, light, type Joints, type Joint, type Part } from './proxy';
 import { enter } from './tactics';
+import { fireReach, GUN } from './ranges';
 import type { EnemyAnimationFrame } from './types';
 
 type World=Pick<Level,'playerPos'|'enemyTargetLive'|'projectilePathBlocked'|'enemyMuzzle'|'walls'|'crates'|'groundMeshes'>;
 const {clamp}=T.MathUtils;
-const {lock:LOCK,pivot:PIVOT,range:RANGE}=LASER;
+const {lock:LOCK,pivot:PIVOT,tracking:TRACK,charge:CHARGE,inner:MIN}=GUN;
 // Direct fire keeps the fixed-step beats in Pier Pressure. Its orb's
 // travel supplies the rest of the dodge window after the 14-tick hold.
-const TRACK=78/60, CHARGE=34/60, KICK=10/60, HEIGHT=10, EPS=1e-6;
-const MIN=5.8, CLEARANCE=4.8;
+const KICK=10/60, HEIGHT=10, EPS=1e-6, CLEARANCE=4.8;
 const pivot=new T.Vector3(), aim=new T.Vector3(), delta=new T.Vector3();
 
 function cancel(e:Enemy,dt:number){
@@ -33,7 +33,7 @@ function release(e:Enemy,world:World):boolean {
   enter(e,'fire');
   const muzzle=world.enemyMuzzle(e);
   const depth=delta.subVectors(m.target,muzzle).dot(m.velocity);
-  const valid=depth>=CLEARANCE && depth<RANGE && Math.abs(delta.y)<HEIGHT &&
+  const valid=depth>=CLEARANCE && Math.abs(delta.y)<HEIGHT &&
     delta.addScaledVector(m.velocity,-depth).lengthSq()<EPS*EPS &&
     delta.subVectors(aim,muzzle).lengthSq()>=CLEARANCE**2 &&
     delta.x*m.velocity.x+delta.z*m.velocity.z>EPS &&
@@ -75,10 +75,10 @@ export function stepSentry(e:Enemy,world:World,dt:number,canAim=true,rearReach=I
   pivot.copy(p).y+=PIVOT*ENEMY_ROSTER[e.kind].size[1];
   aim.copy(world.playerPos).y+=.7;
   const dx=aim.x-p.x, dz=aim.z-p.z, dy=aim.y-pivot.y, d=Math.hypot(dx,dz);
-  const charging=e.state==='charge', depth=aim.distanceTo(pivot);
+  const charging=e.state==='charge', depth=aim.distanceTo(pivot), reach=fireReach(e.kind,e.fireRange);
   const behind=!e.omni&&(aim[facing.forward]-p[facing.forward])*facing.sign<=0;
   const close=!canAim||!world.enemyTargetLive||d<.01||depth<MIN;
-  if(close||!m.locked&&(behind||Math.abs(dy)>=HEIGHT+1||(laser?depth>RANGE:d>RANGE+1))){
+  if(close||!m.locked&&(behind||Math.abs(dy)>=HEIGHT+1||depth>reach)){
     if(charging)cancel(e,dt);
     else if(!e.omni){
       e.body.rotation.y+=clamp(-e.body.rotation.y,-12*dt,12*dt);
@@ -111,7 +111,7 @@ export function stepSentry(e:Enemy,world:World,dt:number,canAim=true,rearReach=I
     }
   }
   if(laser){
-    const limit=m.velocity.z<0?Math.min(RANGE,-rearReach/m.velocity.z):RANGE;
+    const limit=m.velocity.z<0?Math.min(reach,-rearReach/m.velocity.z):reach;
     traceLaser(e,world,tracking?limit:m.pathPhase);
     if(tracking&&m.locked&&m.pathPhase<depth-EPS){
       cancel(e,dt);

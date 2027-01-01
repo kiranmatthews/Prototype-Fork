@@ -1568,16 +1568,21 @@ export function createPlayerStarterClips(
   return buildPlayerStarterClips(rig, true);
 }
 
+/** A standing preview needs the same joint filtering and elasticity as play. */
+export function createPlayerIdleClip(rig: RigDefinition): AnimationClip {
+  return buildPlayerStarterClips(rig, true, 'idle')[0];
+}
+
 // Retain the pre-study factories for exact saved-starter matching. A user's
 // changed keys, speed, contacts or drivers must never be replaced by this update.
-function buildPlayerStarterClips(rig: string | RigDefinition, referenceMotion: boolean): AnimationClip[] {
+function buildPlayerStarterClips(rig: string | RigDefinition, referenceMotion: boolean, scope: 'all' | 'idle' = 'all'): AnimationClip[] {
   const rigId = typeof rig === 'string' ? rig : rig.id;
   const includeTorsoRoot = typeof rig === 'string' ||
     rig.joints.some((joint) => joint.id === 'torsoRoot');
   const availableJoints = typeof rig === 'string' ? null : new Set(
     rig.joints.flatMap(joint => [joint.id, ...(joint.aliases ?? [])]));
-  return [
-    buildIdle(rigId, includeTorsoRoot),
+  const clips = [buildIdle(rigId, includeTorsoRoot)];
+  if (scope === 'all') clips.push(
     buildWalk(rigId, includeTorsoRoot),
     buildIceWalkClip(rigId, includeTorsoRoot),
     buildIceGlideClip(rigId, includeTorsoRoot),
@@ -1622,7 +1627,8 @@ function buildPlayerStarterClips(rig: string | RigDefinition, referenceMotion: b
     buildDeath(rigId, includeTorsoRoot),
     buildPitFallClip(rigId),
     placeholder('player.spin', 'Spin', 0.8, rigId),
-  ].map(clip=>{
+  );
+  return clips.map(clip=>{
     if(referenceMotion)clip=withJumpReferenceMotion(clip);
     // Starter poses may include optional fingers/tail. Keep them on the live
     // rider, but only author supported joints on smaller/aliased rigs. Saved

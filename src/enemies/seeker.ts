@@ -1,3 +1,4 @@
+import { SHOT_CONE_COS } from './ranges';
 import { frame, shell, metal as seam, pad, tool, hazard, type XYZ, type Part, type Joint } from './proxy';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -12,6 +13,7 @@ import type { EnemyAnimationFrame } from './types';
 type World=Pick<Level,'playerPos'|'enemyTargetLive'|'projectilePathBlocked'>;
 const {clamp}=T.MathUtils;
 const HEIGHT=.7, RANGE=14, MIN=6, TRACK=.45, WIND=.65, KICK=.3, OPEN=1.25, SECOND=.65;
+export { RANGE as SEEKER_SIGHT, MIN as SEEKER_NEAR };
 const SPEED=5.5, TURN=Math.PI/2, COMMIT=4, EPS=1e-6;
 const origin=new T.Vector3(), aim=new T.Vector3(), delta=new T.Vector3(), axis=new T.Vector3();
 
@@ -57,7 +59,7 @@ export function stepSeeker(e:Enemy,world:World & Pick<Level,'projectiles'>,dt:nu
     }else{
       const charge=e.state==='charge', lock=charge&&e.stateT>=TRACK-EPS;
       let valid=world.enemyTargetLive&&d>=MIN-EPS&&d<=(m.locked?20:RANGE)&&
-        sign*(player[forward]-p[forward])>=.75*d&&Math.abs(dy)<=(m.locked?5:2.4);
+        sign*(player[forward]-p[forward])>=SHOT_CONE_COS*d&&Math.abs(dy)<=(m.locked?5:2.4);
       if(!m.locked){
         aim.copy(player).y+=HEIGHT;
         if(valid&&(!charge||lock)){

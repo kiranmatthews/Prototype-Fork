@@ -1330,6 +1330,7 @@ function assertCoastalStreet(data, level) {
 // The campaign reuses the ID for Uga Ambush. Compare its actors to the
 // current source, since their reset homes change with the layout.
 const LEGACY_TEST_ROSTER = {
+  // Migration removes the retired floater that used to stand at -2270.
   corrected: [
     [0, -8.69, -252],
     [0, -13, -556],
@@ -1362,6 +1363,7 @@ function assertTestEnemyReset(data, level, roster) {
       true,
       `corrected Test Course enemy is missing: ${expected.join(",")}`,
     );
+  assert.ok(enemyComponents.length, "Test Course lost its enemies during migration");
   if (roster.source) {
     assert.deepStrictEqual(enemyComponents, roster.source, "editor changed the campaign patrols");
     if (level) assert.equal(level.enemies.length, roster.source.length, "play dropped a campaign patrol");
@@ -1371,6 +1373,11 @@ function assertTestEnemyReset(data, level, roster) {
   if (roster.sentryFixture)
     assert.ok(!enemyComponents.some(c => c.foe === "floater"), "retired floater survived migration");
   if (!level) return;
+  assert.deepEqual(
+    level.enemies.map((enemy) => enemy.kind),
+    enemyComponents.map((component) => component.foe ?? "grunt"),
+    "Test Course runtime roster differs from the imported actors",
+  );
 
   level.root.updateMatrixWorld(true);
   const down = new THREE.Vector3(0, -1, 0);
@@ -1420,62 +1427,39 @@ function assertTestEnemyReset(data, level, roster) {
   const sentry = level.enemies.find((enemy) => enemy.kind === "sentry");
   if (!roster.sentryFixture) return;
   assert.ok(sentry, "Test Course sentry fixture is missing");
-  const muzzle = sentry.group.position.clone().add(new THREE.Vector3(0, 0.72, 0));
-  level.spawnProjectile(
-    sentry,
-    muzzle,
-    muzzle.clone().add(new THREE.Vector3(0, 0, 20)),
-  );
+  assert.equal(sentry.fireRange, undefined, "the legacy post uses the default firing range");
+  // The legacy post faces uphill along +Z. Put the target on the actual
+  // floor and start each case from a fresh track, including the gun's lock.
+  function fireAt(distance, lift = 0) {
+    level.reset(true);
+    const { x, z } = sentry.group.position;
+    ray.set(new THREE.Vector3(x, sentry.baseY + 8, z + distance), down);
+    ray.far = 16;
+    const floor = ray.intersectObjects(level.groundMeshes, false)[0];
+    assert.ok(floor, `missing sentry target floor at ${distance} m`);
+    level.playerPos.copy(floor.point);
+    sentry.group.position.y += lift;
+    for (let frame = 0; frame < 240 && !level.projectiles.length; frame++)
+      level.stepEnemy(sentry, 1 / 60);
+    return level.projectiles[0];
+  }
+  assert.equal(fireAt(19), undefined, "sentry fired beyond its default range");
+  // The same target must be visible with extra reach. At that range the
+  // historical 22 m vertical offset is inside the sphere but too steep.
+  sentry.fireRange = 32;
+  assert.ok(fireAt(19), "extended range did not reach the exposed uphill target");
+  assert.equal(fireAt(10, 22), undefined, "vertically separated sentry fired from an unsupported source");
+  sentry.fireRange = undefined;
+  const shot = fireAt(10);
+  assert.ok(shot, "visible supported sentry can no longer fire");
   let disposed = false;
-  level.projectiles[0].mesh.geometry.addEventListener("dispose", () => {
+  shot.mesh.geometry.addEventListener("dispose", () => {
     disposed = true;
   });
   level.killEnemy(sentry, new THREE.Vector3(1, 2, 3));
   assert.equal(level.projectiles.length, 0, "defeated sentry retained an orphan orb");
   assert.equal(disposed, true, "retired sentry orb leaked its geometry");
 
-  level.reset(true);
-  for (const enemy of level.enemies) enemy.alive = false;
-  sentry.alive = true;
-  sentry.group.position.y = sentry.baseY + 22;
-  sentry.state = "track";
-  sentry.stateT = 0;
-  // The first post of the frozen course faces +Z. Exercise the native
-  // targeting and release path, including its terrain obstruction check.
-  const waitForFire = distance => {
-    // This is an uphill lane. A level ray at the muzzle's elevation would
-    // aim underground, so stand on the terrain at the target point.
-    ray.set(new THREE.Vector3(sentry.group.position.x, sentry.baseY + 9, sentry.group.position.z + distance), down);
-    ray.far = 18;
-    const target = ray.intersectObjects(level.groundMeshes, false)[0];
-    assert.ok(target, "Test Course sentry needs a supported target");
-    level.playerPos.copy(target.point);
-    for (let frame = 0; frame < 240; frame++) level.stepEnemy(sentry, 1 / 60);
-  };
-  waitForFire(20);
-  assert.equal(
-    level.projectiles.length,
-    0,
-    "vertically separated sentry fired from an unsupported/offscreen source",
-  );
-
-  sentry.group.position.y = sentry.baseY;
-  sentry.state = "track";
-  sentry.stateT = 0;
-  waitForFire(40);
-  assert.equal(
-    level.projectiles.length,
-    0,
-    "offscreen sentry fired before its source could be read",
-  );
-  sentry.state = "track";
-  sentry.stateT = 0;
-  waitForFire(20);
-  assert.ok(
-    level.projectiles.length > 0,
-    "visible supported sentry can no longer fire",
-  );
-  level.clearProjectiles();
   level.reset(true);
 }
 

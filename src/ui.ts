@@ -221,6 +221,8 @@ export class UI {
   private enemyLabHud?: EnemyLabHud;
   private readonly enemyLabMenu=document.createElement('div');
   private readonly enemyLabPicker=document.createElement('select');
+  private readonly labScale=document.createElement('a');
+  private readonly labRange=document.createElement('a');
   onEnemyLesson?: (role:number)=>boolean;
   private bonusTransferFrame: BonusTransferFrame|null=null;
   private bonusRevealStartedAt=-Infinity;
@@ -358,13 +360,25 @@ export class UI {
     const retry=document.createElement('button');
     retry.id='enemy-lab-retry';retry.type='button';retry.textContent='RETRY';
     retry.className='hud-levelbtn hud-leveledit';retry.style.flex='0 0 58px';
+    const reviews=div('hud-levelactions');
+    for(const link of [this.labScale,this.labRange]){
+      const scale=link===this.labScale;
+      link.id=scale?'enemy-lab-scale':'enemy-lab-range';
+      link.className='hud-levelbtn';
+      link.target='_blank';link.rel='noopener';
+      link.textContent=scale?'SIZE VS BONEMAN →':'APPROACH →';
+      link.style.cssText='text-align:center;text-decoration:none;font-size:11px;padding:6px 2px';
+      reviews.append(link);
+    }
+    this.updateLessonLinks();
     const jump=()=>{
+      this.updateLessonLinks();
       if(!this.onEnemyLesson?.(Number(picker.value)))return;
       picker.blur();retry.blur();this.sideGroups.left.close();
     };
     picker.addEventListener('change',jump);
     retry.addEventListener('click',jump);
-    row.append(picker,retry);menu.append(heading,row);statsWrap.append(menu);
+    row.append(picker,retry);menu.append(heading,row,reviews);statsWrap.append(menu);
     const directory = document.createElement("a");
     directory.className = "hud-levelbtn";
     directory.textContent = "ALL LABS & TOOLS ↗";
@@ -967,11 +981,26 @@ export class UI {
     this.gameHudLayer.toggleAttribute("data-precrt-composited", composited);
   }
 
+  private updateLessonLinks(){
+    if(!levelSourcesLoaded())return;
+    const lesson=levelSources().LAB_APPROACHES.find(a=>labRoleId(a.kind)===Number(this.enemyLabPicker.value))?.kind;
+    if(!lesson)return;
+    const kind=lesson==='patrolGroup'?'striker':lesson==='sentry360'?'sentry':lesson==='laser360'?'burst':lesson;
+    const setup=lesson==='sentry360'||lesson==='laser360'?'omni':lesson==='patrolGroup'?'group':'wharf';
+    const url=new URL(import.meta.env.BASE_URL+'tools/enemies/motion-review.html', location.href);
+    url.search=new URLSearchParams({kind,view:'scale'}).toString();
+    this.labScale.href=url.href;
+    url.search=new URLSearchParams({kind,view:'range',setup}).toString();
+    this.labRange.href=url.href;
+    this.labRange.title=lesson==='patrolGroup'?'Measure the centre patrol in isolation':'Measure this approach in isolation';
+  }
+
   selectEnemyLesson(kind:string):number {
     const stop=levelSources().LAB_APPROACHES.find(a=>a.kind===kind);
     if(!stop)return 0;
     const role=labRoleId(stop.kind);
     this.enemyLabPicker.value=String(role);
+    this.updateLessonLinks();
     return role;
   }
 

@@ -143,6 +143,7 @@ import { ROOFTOP_KOOK_TEXTURES, applyKookPolygonUVs } from './rooftopKookAssets'
 import {HeightFog} from './heightFog';
 import { ENEMY_KINDS, type EnemyKind, type EnemyVisual } from "./enemies/types";
 import { ENEMY_ROSTER } from "./enemies/catalog";
+import { fireReach, GUN } from "./enemies/ranges";
 import { enemyQuarter, isDirectionalEnemy } from "./enemies/direction";
 import { stepFlungEnemy } from "./enemies/bowling";
 import { clipMeleeToCover, updateCombatBoxes } from "./enemies/combat";
@@ -411,6 +412,7 @@ export interface Enemy {
   dir: number;
   speed: number;
   axis?: "x" | "z";
+  fireRange?: number; // direct fire or laser, from the pivot in metres
   omni?: boolean;
   attackSign?: 1 | -1; // authored heading for an asymmetric attack
   // Spun enemies ping away ballistically and can smash what they hit.
@@ -425,6 +427,7 @@ export interface Enemy {
   stateT: number; // seconds accumulated in the current state / cycle
   baseY: number; // deck level; hop/float/dash offsets work from here
   terrainSupports?: boolean; // opt-in patrol support on curved/sloping ground
+  footing?: { home: THREE.Vector3; normal: THREE.Vector3 }; // world normals for the planted feet
   cross: number; // fixed cross-axis coordinate (facing / aim reference)
   body: THREE.Object3D; // stable aiming pivot; presentation owns segment deformation
   visual: EnemyVisual;
@@ -451,6 +454,7 @@ export interface Enemy {
 }
 /** What the authored data may say about an enemy besides its patrol. */
 interface EnemyOptions {
+  fireRange?: number; // direct fire or laser, from the pivot in metres
   omni?: boolean;
   attackSign?: 1 | -1;
   terrainSupports?: boolean;
@@ -937,6 +941,12 @@ export interface Pickup {
 /** What of a cargo bot meets a wall, and a look ahead of it for the side of a higher floor (Level.stopsCarrier). */
 const CARRIER_BODY = { box: new THREE.Box3(), size: new THREE.Vector3(CARRIER.width - .04, 1, CARRIER.width - .04), ahead: new THREE.Raycaster() };
 
+const FOOT_NORMAL_MATRIX = new THREE.Matrix3();
+function readFootNormal(hit: THREE.Intersection, out: THREE.Vector3): void {
+  if (hit.face) out.copy(hit.face.normal).applyNormalMatrix(FOOT_NORMAL_MATRIX.getNormalMatrix(hit.object.matrixWorld));
+  else out.set(0, 1, 0);
+}
+
 const BURIED_BLAST = new THREE.Vector3();
 const TORCHLIGHT = new THREE.Color(0xffa542);
 /** How far (m) a TNT has to be from a checkpoint to go on burning over a respawn there: well out of its blast. */
@@ -1149,6 +1159,7 @@ export interface CustomComponent {
   exactCrateY?: true; // deliberately lifted or lowered off the automatic support height
   range?: number;
   speed?: number;
+  fireRange?: number; // direct fire or laser, from the pivot in metres
   omni?: boolean; // acquire a target behind the gun as well as ahead
   foe?: EnemyKind; // behaviour type
   windup?: number; // seconds before a committed melee strike
@@ -3191,7 +3202,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "minefieldTrap", "drive", "settle", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "walkableTop", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment", "glide",
   "ledgeGrab", "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
-  "lit", "fire", "cold", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "fatalOnFoot", "wallRise", "wallDeck",
+  "lit", "fire", "cold", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "fireRange", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "fatalOnFoot", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "floating", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
@@ -3464,7 +3475,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const numericKeys: (keyof CustomComponent)[] = [
     "spin", "bounce", "legacyBounce",
     "minefieldTrap", "drive", "settle", "loopRadius", "loopOffset",
-    "len", "rise", "w", "yaw", "arc", "arcSteps", "deck", "lipRise", "outerBank", "depthBias", "bank", "shake", "range", "wake", "windup", "recovery",
+    "len", "rise", "w", "yaw", "arc", "arcSteps", "deck", "lipRise", "outerBank", "depthBias", "bank", "shake", "range", "fireRange", "wake", "windup", "recovery",
     "speed", "cycle", "beats", "beat", "slide", "hold", "phase", "travelPhase", "pathYaw", "amp", "seed", "n", "vr", "tn", "spacing", "wobble",
     "baySpacing", "supportDepth", "exitYaw", "coverage", "radius", "stepDepth",
     "collisionHeight", "supportBaseY", "shoreSeaLevel", "shorePhase", "cameraFollowDistance", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "iceGrip", "slipGravity", "groundSpeedLimit",
@@ -3797,7 +3808,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (component.vkind !== undefined && !vertKinds.has(component.vkind)) ||
       (component.kind !== undefined && !kinds.has(component.kind)) ||
       (component.dkind !== undefined && !decorKinds.has(component.dkind)) ||
-      (component.omni !== undefined && (component.t !== "enemy" || (component.foe !== "sentry" && component.foe !== "burst"))) ||
+      (component.fireRange !== undefined && (component.fireRange < GUN.min || component.fireRange > GUN.max)) ||
+      ((component.omni !== undefined || component.fireRange !== undefined) && (component.t !== "enemy" || (component.foe !== "sentry" && component.foe !== "burst"))) ||
       (component.foe !== undefined && !foes.has(component.foe)) ||
       (component.carry !== undefined && (component.foe !== "carrier" || !CARRIED_KINDS.includes(component.carry))) ||
       ((component.wake !== undefined || component.aloft !== undefined || component.windup !== undefined || component.recovery !== undefined) && component.t !== "enemy") ||
@@ -9154,7 +9166,7 @@ export class Level {
       const range = Math.abs((e.x1 - e.x0) / 2);
       const foe = e.kind !== "grunt" ? e.kind : undefined;
       const round = {
-        windup: e.windup, recovery: e.recovery, wake: e.wake, phase: e.headStart, cycle: e.cycle, aloft: e.aloft || undefined, omni:e.omni || undefined,
+        windup: e.windup, recovery: e.recovery, wake: e.wake, phase: e.headStart, cycle: e.cycle, aloft: e.aloft || undefined, omni:e.omni || undefined, fireRange:e.fireRange,
         carry: e.cargo ? carriedKind(e.cargo) : undefined,
       };
       C.push(
@@ -10620,7 +10632,7 @@ export class Level {
             const quarter = enemyQuarter(c.yaw);
             const options: EnemyOptions = {
               attackSign: isDirectionalEnemy(foe) && quarter >= 2 ? -1 : 1,
-              terrainSupports: c.terrainSupports, aloft: c.aloft, omni:c.omni,
+              terrainSupports: c.terrainSupports, aloft: c.aloft, omni:c.omni, fireRange:c.fireRange,
               windup: c.windup, recovery: c.recovery, wake: c.wake, phase: c.phase, cycle: c.cycle, carry: c.carry,
             };
             if (quarter % 2) {
@@ -15293,14 +15305,14 @@ export class Level {
     fruitAt(-13,-1.5);fruitAt(-13,1.5);
     this.log(gx(-28)-6.5,gx(-28)+6.5,gy(-28),-28);
     for(let i=0;i<5;i++)fruitAt(-33-i*2.6,0,1.6);
-    this.enemy(-3.4,-.2,gy(-64),-64,1.8,'x','grunt'); // roomy debut; pass on the right
+    this.enemy(-3.4,-.2,gy(-64),-64,1.8,'x','grunt',{terrainSupports:true}); // roomy debut; pass on the right
     for(let i=0;i<4;i++)fruitAt(-70-i*2.4,0,1.5);
     this.log(gx(-96)-6.5,gx(-96)+6.5,gy(-96),-96);
     for(let i=0;i<5;i++)fruitAt(-103-i*2.4,0,1.6);
 
     this.checkpoint(gy(-116),-116,gx(-116));
     cargo(-124,-2.4,3,'COUNT / stock just after the checkpoint');
-    this.enemy(.3,2.9,gy(-140),-140,1.6,'x','turtle'); // shell lesson; clear left opt-out
+    this.enemy(.3,2.9,gy(-139),-139,1.6,'x','turtle',{terrainSupports:true}); // shell lesson; clear left opt-out
     cargo(-146,2.4,3,'TEST / harvest beyond the shell patrol');
     for(let i=0;i<4;i++)fruitAt(-146-i*2.4,0,1.5);
     cargo(-164,-2.5,4,'PREPARE / trunk departure harvest');
@@ -15308,7 +15320,7 @@ export class Level {
 
     this.checkpoint(gy(-246),-246,gx(-246));
     cargo(-254,2.4,4,'REST / ravine receiving court');
-    this.enemy(-3.4,-1.4,gy(-266),-266,1.8,'x','grunt'); // repeat beside the optional left harvest
+    this.enemy(-3.4,-1.4,gy(-266),-266,1.8,'x','grunt',{terrainSupports:true}); // repeat beside the optional left harvest
     cargo(-278,-2.4,3,'PREPARE / temple climb stock');
     this.enemy(.4,2.8,0,-314,1.6,'x','turtle'); // right shoulder; first left stair remains clear
     cargo(-354,-3.5,3,'COUNT / third temple course harvest',6.9);
@@ -15326,13 +15338,14 @@ export class Level {
     for(let i=0;i<5;i++)fruitAt(-508-i*2.6,0,1.5);
     this.enemy(.5,2.9,gy(-512),-512,1.45,'x','striker'); // reach reprise after a generous receiving bank
     cargo(-546,-2.4,2,'TEST / guarded last straight harvest');
-    this.enemy(-3.4,-1.4,gy(-548),-548,2,'x','grunt');
+    this.enemy(-3.4,-1.4,gy(-548),-548,2,'x','grunt',{terrainSupports:true});
     for(let i=0;i<5;i++)fruitAt(-565-i*2.4,0,1.6);
 
     this.checkpoint(gy(-580),-580,gx(-580));
     this.log(gx(-592)-6.5,gx(-592)+6.5,gy(-592),-592);
     cargo(-604,2.4,4,'COUNT / harvest behind the log');
-    this.enemy(-3,-.6,gy(-616),-616,1.8,'x','turtle'); // shell reprise; right-hand clear route
+    // Turn inside the bank seam so both diagonal boots stay on the ground.
+    this.enemy(-2.6,-1,gy(-618.5),-618.5,1.8,'x','turtle',{terrainSupports:true});
     for(let i=0;i<4;i++)fruitAt(-622-i*2.4,0,1.5);
     // A visible Nitro frame on the left. The centre/right route stays open;
     // the final green switch credits this optional stock after checkpoint retry.
@@ -15413,6 +15426,10 @@ export class Level {
   }
 
   nearbyFloorY(x: number, z: number, fallback: number): number | null {
+    return this.nearbyFloorHit(x, z, fallback)?.point.y ?? null;
+  }
+
+  private nearbyFloorHit(x: number, z: number, fallback: number): THREE.Intersection | null {
     const ray = new THREE.Raycaster(
       new THREE.Vector3(x, fallback + 6, z),
       new THREE.Vector3(0, -1, 0),
@@ -15421,9 +15438,7 @@ export class Level {
     );
     const hits = ray.intersectObjects(this.groundMeshes, false);
     if (hits.length === 0) return null;
-    return Math.abs(hits[0].point.y - fallback) <= 1.1
-      ? hits[0].point.y
-      : null;
+    return Math.abs(hits[0].point.y - fallback) <= 1.1 ? hits[0] : null;
   }
 
   // Enemies are grounded actors (aerial lanes add their height above this base).
@@ -15431,7 +15446,7 @@ export class Level {
   // entire relocated section away from their support: Test Course shipped an
   // old +22 Y offset. Choose the vertically nearest real floor at this X/Z so
   // one bad scalar cannot become an immutable mid-air reset home.
-  private enemyRestSurface(x: number, z: number, authoredY: number): number {
+  private enemyRestSurface(x: number, z: number, authoredY: number, normal?: THREE.Vector3): number {
     this.root.updateMatrixWorld(true);
     const originY = Math.max(512, authoredY + 256, this.spawnPos.y + 256);
     const ray = new THREE.Raycaster(
@@ -15447,6 +15462,7 @@ export class Level {
       const distance = Math.abs(hit.point.y - authoredY);
       if (distance >= bestDistance) continue;
       best = hit.point.y;
+      if (normal) readFootNormal(hit, normal);
       bestDistance = distance;
     }
     return best;
@@ -21927,8 +21943,10 @@ export class Level {
     const gx = axis === "z" ? cross : mid;
     const gz = axis === "z" ? mid : cross;
     const aloft = options.aloft === true || kind==="railRider";
+    const footing = terrainSupports && !aloft && (kind === "grunt" || kind === "turtle" || kind === "spiker")
+      ? { home: new THREE.Vector3(0, 1, 0), normal: new THREE.Vector3() } : undefined;
     const gy = kind === "skimmer" ? this.swimmingSurfaceAt(gx, gz) ?? deckY :
-      aloft ? deckY : this.enemyRestSurface(gx, gz, deckY);
+      aloft ? deckY : this.enemyRestSurface(gx, gz, deckY, footing?.home);
     group.position.set(gx, gy, gz);
     group.userData.baseY = gy;
     if (ENEMY_ROSTER[kind].movement === "post") {
@@ -21944,7 +21962,7 @@ export class Level {
       speed,
       axis,
       kind,
-      attackSign: options.attackSign, omni:options.omni,
+      attackSign: options.attackSign, omni:options.omni, fireRange:options.fireRange,
       mind: new EnemyMind(),
       signal: ["mortar","pulse","dropper","skimmer","bounder","pounce","swoop","fuse","intercept","disc","seeker","nest","duelist","spinner","sentry","burst","shover","striker","airlane","jet","roadblock","sideswipe","railRider"].includes(kind) ? new EnemySignal(this.root) : undefined,
       slamKill: true,
@@ -21952,6 +21970,7 @@ export class Level {
       stateT: 0,
       baseY: gy,
       terrainSupports,
+      footing,
       cross,
       body,
       visual,
@@ -22027,6 +22046,7 @@ export class Level {
 
   /** Puts an enemy at the start of its round: asleep, if it waits for him, and otherwise as far into it as it was authored. */
   private startEnemyRound(e: Enemy): void {
+    if (e.footing) e.footing.normal.copy(e.footing.home);
     e.asleep = e.wake !== undefined;
     if (ENEMY_ROSTER[e.kind].movement === 'lane') this.faceDir(e,1);
     e.roundT = e.cycle && (e.kind === "sentry" || e.kind === "burst") ? 0 : undefined;
@@ -22135,12 +22155,15 @@ export class Level {
     if (e.terrainSupports && !e.aloft && FOLLOWS_LANE_FLOOR.has(e.kind) &&
         (x !== p.x || z !== p.z)) {
       const lift = p.y - e.baseY;
-      const floor = this.nearbyFloorY(p.x, p.z, e.baseY);
-      if (floor === null || Math.abs(floor - e.baseY) > .48) {
+      const floor = this.nearbyFloorHit(p.x, p.z, e.baseY);
+      if (!floor || Math.abs(floor.point.y - e.baseY) > .48) {
         p.x = x;
         p.z = z;
         e.dir *= -1;
-      } else e.baseY = floor;
+      } else {
+        e.baseY = floor.point.y;
+        if (e.footing) readFootNormal(floor, e.footing.normal);
+      }
       p.y = e.baseY + lift;
     }
     // Seat cargo once, after accepting or rejecting the move. Its delta
@@ -22238,6 +22261,7 @@ export class Level {
     const m=e.mind;
     e.visual.update(dt,{
       state:e.state,stateTime:e.shell?.bounceT ?? (e.shell ? 1 : e.stateT),time:this.time,
+      groundNormal:e.footing?.normal,
       speed,verticalVelocity:e.vy,warning:m.warning,omni:e.omni,aimPitch:m.pitch,blades:m.blades,
       guardRecoil:m.recoil,holding:e.cargo?.held && e.cargo.alive,aloft:e.aloft,
       alive:e.alive,flung:e.flungT!==undefined,burning:e.cargo?.fuse!==undefined,
@@ -22311,11 +22335,20 @@ export class Level {
     const mesh = mode==='disc'?createDisc(dir):mode==='seeker'?createSeeker(dir):new SentryFireball(dir, this.time * 3.7);
     mesh.position.copy(from);
     this.root.add(mesh);
+    let life=mode==='disc'?2.4:mode==='seeker'?2.6:lobTime;
+    if(life===undefined){
+      // The barrel already covers part of the distance. Match the last
+      // centimetre of flight to the reach measured from its pivot.
+      const pivot=SENTRY_ORIGIN.copy(owner.group.position);
+      pivot.y+=GUN.pivot*ENEMY_ROSTER[owner.kind].size[1];
+      life=(fireReach(owner.kind,owner.fireRange)-pivot.distanceTo(from))/SENTRY_FIREBALL_SPEED;
+      if(owner.omni&&dir.z<0)life=Math.min(life,(pivot.z-this.labRearReach(owner)-from.z)/dir.z);
+      if(life<=0){mesh.removeFromParent();mesh.dispose();return;}
+    }
     this.projectiles.push({
       mesh, previous:from.clone(),
       vel: dir,
-      life: mode==='disc'?2.4:mode==='seeker'?2.6:lobTime ??
-        (owner.omni&&dir.z<0?Math.min(3.4,(owner.group.position.z-this.labRearReach(owner)-from.z)/dir.z):3.4),
+      life,
       lob: !!lobTime, mode,
       box: new THREE.Box3(),
       owner,
@@ -22353,14 +22386,17 @@ export class Level {
           puffs.burst("enemyPoof", at.x, at.y, at.z, {});
         }
         this.removeProjectile(i);
-      }
+      } else pr.owner.signal?.flight(pr, this);
     }
   }
 
   /** The solid wheel reverses once. A guided ring breaks on interception. */
   parryProjectile(index:number):void {
     const pr=this.projectiles[index];
-    if(pr.mode==='disc')returnDisc(pr);
+    if(pr.mode==='disc'){
+      pr.owner.signal?.endFlight(pr);
+      returnDisc(pr);
+    }
     else if(pr.mode==='seeker'||pr.mode==='straight')this.removeProjectile(index);
   }
 
@@ -22385,6 +22421,7 @@ export class Level {
         enter(pr.owner, "cooldown");
       }
     }
+    pr.owner.signal?.endFlight(pr);
     pr.mesh.dispose();
     this.projectiles.splice(index, 1);
   }

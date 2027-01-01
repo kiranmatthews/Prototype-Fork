@@ -193,9 +193,9 @@ export function platformGuide(c: CustomComponent, links?: Wiring): THREE.LineSeg
       }
     }
   } else if (c.t === 'grindosaurus') {
-    const range = c.range ?? 4;
-    line(local(-range,0),local(range,0));
-    for (const x of [-range,range]) {
+    const range = c.speed === 0 ? 0 : c.range ?? 4;
+    if (range) line(local(-range,0),local(range,0));
+    for (const x of range ? [-range,range] : [0]) {
       outline(local(x,0), SHELL_BODY.length, SHELL_BODY.width);
       const spine = local(x,0).setY(c.p[1]+SPINE_RAIL.height);
       line(local(-SPINE_RAIL.half,0,spine),local(SPINE_RAIL.half,0,spine));

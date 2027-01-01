@@ -10,7 +10,7 @@ const levelEntry={id:'intercept-test',name:'Interceptor',data:{
     {t:'gate',p:[0,0,-47]},
   ]}};
 const vitePlugins=[{name:'no-hmr',config:()=>({server:{hmr:false,ws:false}})}];
-await withSkateRuntime(async ({THREE:T,level,player:p,CONST,server})=>{
+await withSkateRuntime(async ({THREE:T,level,player:p,CONST,server,step:play})=>{
   const [actor,side]=level.enemies,dt=CONST.fixedStep,player=level.playerPos;
   const {ENEMY_ROSTER:{intercept:{size:[w,h]}}}=await server.ssrLoadModule('/src/enemies/catalog.ts');
   const {crossesEnemyTop}=await server.ssrLoadModule('/src/enemies/combat.ts');
@@ -250,6 +250,26 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,server})=>{
     return pose;
   }
   assert.deepEqual(sample(-3.4),sample(3.4));
+
+  // Run from rest at every phase of the mirror step. Give the player
+  // a quarter second to read the lock, then steer diagonally. Waiting
+  // one tick longer at spawn must not turn either dodge into a hit.
+  const start={position:new T.Vector3(0,.15,8.5),heading:new T.Vector3(0,0,-1)};
+  for(let wait=20;wait<32;wait++)for(const side of [-1,0,1]){
+    level.time=0;level.reset(true);
+    p.respawn(level,true,false,start);
+    for(let n=0;n<wait;n++)play(makeInput());
+    let lock=-1;
+    for(let n=0;n<130&&p.state!=='dead'&&p.pos.z>-1;n++){
+      if(lock<0&&actor.mind.locked)lock=n;
+      const dodge=lock>=0&&(n-lock)*dt>=.25;
+      play(makeInput({moveY:1,moveX:dodge?side:0}));
+    }
+    const label='standing start '+wait+' direction '+side;
+    assert.ok(lock>=0&&actor.alive,label);
+    assert.equal(p.state==='dead',side===0,label);
+    if(side)assert.ok(p.pos.z<=-1&&actor.mind.spent,label);
+  }
   console.log('PASS intercept',frames,'frames, both axes, contact windows, feints,',triangles,'triangles,',
     'slip',slip,'grip',grip,'crown',top);
 },{levelEntry,vitePlugins});

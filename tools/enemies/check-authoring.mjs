@@ -46,9 +46,67 @@ function installEditorInputs(){
 await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
   const {Editor}=await server.ssrLoadModule('/src/editor.ts');
   const {ENEMY_ROSTER:roles}=await server.ssrLoadModule('/src/enemies/catalog.ts');
+  const {enemyGuide,reachText}=await server.ssrLoadModule('/src/enemies/placementGuide.ts');
+  const {corridorLane,reviewPath,editorSettings}=await server.ssrLoadModule('/src/enemies/corridor.ts');
+  const {Rail}=await server.ssrLoadModule('/src/rails.ts');
+  const rail=new Rail([new T.Vector3(-7,-.7,0),new T.Vector3(2,.2,0)],false);
+  const guide=enemyGuide(foe('railRider',0),0,{rails:[rail]});
+  const bounds=new T.Box3().setFromBufferAttribute(guide.geometry.attributes.position);
+  assert.ok(bounds.min.x< -3.3&&bounds.max.x<1.67&&bounds.max.x>1.6,'stop a carriage short of the near end');
+  assert.ok(bounds.max.y-bounds.min.y>.48,'guide follows the pitch');
+  guide.geometry.dispose();guide.material.dispose();
+  const cross=new Rail([new T.Vector3(0,0,-9),new T.Vector3(0,0,9)],false);
+  const invalid=enemyGuide(foe('railRider',0),0,{rails:[rail,cross]});
+  near(new T.Box3().setFromBufferAttribute(invalid.geometry.attributes.position).max.z,.4,'ambiguous perch');
+  invalid.geometry.dispose();invalid.material.dispose();
+  const limits=component=>{
+    const g=enemyGuide(component,2);
+    assert.ok(g,component.foe);
+    const a=g.geometry.attributes.position;
+    assert.equal(g.geometry.attributes.color.count,a.count);
+    assert.ok(a.array.every(Number.isFinite));
+    const bounds=new T.Box3().setFromBufferAttribute(a);
+    near(bounds.min.y,2.055,'snapped base');
+    near(bounds.max.y,2.055,'plan view');
+    g.geometry.dispose();g.material.dispose();
+    return bounds;
+  };
+  assert.equal(enemyGuide(data.components[0]),undefined);
+  const spine=limits({t:'grindosaurus',p:[0,0,0],yaw:45});
+  near(spine.max.x,4.27/Math.sqrt(2),'continuous yaw on moving spine');
+  near(spine.max.z,spine.max.x,'diagonal lane');
+  for(const kind in roles){
+    const c=foe(kind,0);
+    const before=JSON.stringify(c);
+    limits(c);
+    assert.ok(!/undefined|NaN/.test(reachText(kind,c)),kind);
+    assert.equal(JSON.stringify(c),before);
+  }
+  for(const [yaw,axis,side,sign] of [[0,'z','x',1],[45,'x','z',1],[135,'z','x',-1],[-90,'x','z',-1]]){
+    const front=limits(foe('burst',0,{yaw,fireRange:22}));
+    near(front.max[axis],sign===1?22:0,'front positive');
+    near(front.min[axis],sign===1?0:-22,'front negative');
+    near(front.max[side],22,'front width');
+    near(limits(foe('cable',0,{yaw}))[sign===1?'max':'min'][side],sign*5.6,'wire bearing');
+    near(limits(foe('grunt',0,{yaw,range:3})).max[side],3,'travel cap');
+    near(limits(foe('sideswipe',0,{yaw}))[sign===1?'min':'max'][axis],-sign*36,'board approach');
+  }
+  near(limits(foe('sentry',0,{omni:true})).min.z,-18,'omni rear');
+  near(limits(foe('sentry',0,{wake:24})).min.z,-24,'wake');
+  near(limits(foe('pounce',0,{range:8,speed:4})).max.z,3.8,'leap is speed limited');
+  near(limits(foe('duelist',0)).max.z,1.96,'counter includes the padded glove');
+  assert.match(reachText('roadblock',foe('roadblock',0,{range:5})),/shift ±2.3 m/);
+  assert.match(reachText('runner',foe('runner',0,{range:8,speed:3})),/travel ±4.65 m/);
+  assert.match(reachText('runner',foe('runner',0,{range:12,speed:9})),/travel ±9 m/);
+  assert.match(reachText('grunt',foe('grunt',0,{range:2,speed:0})),/Travel ±0 m/);
+  assert.match(reachText('skimmer',foe('skimmer',0,{range:1.25})),/up to 2.5 m/);
+  for(const [key,mode] of [['swoop','Hover only'],['antiAir','Perch only'],['sideswipe','No cut'],['pounce','No jump'],['skimmer','No rush']])
+    assert.ok(reachText(key,foe(key,0,{range:.24,speed:1})).includes(mode));
+  near(limits(foe('antiAir',0,{range:3.2})).max.z,6,'jump interceptor sees both approaches');
+  assert.match(reachText('antiAir',foe('antiAir',0,{range:3.2})),/fly ±2.58 m/);
   const [walker,phased,bot,carrier,live,fuse]=level.enemies;
   const editor=Object.assign(Object.create(Editor.prototype),{
-    data:structuredClone(data),targetId:level.id,getLevel:()=>level,
+    data:structuredClone(data),targetId:level.id,getLevel:()=>level,hooks:{},
     sel:[data.components.findIndex(c=>c.foe==='fuse'&&c.wake)],selVtxs:new Set(),resizeIdx:-1,
     controls:{target:new T.Vector3()},camera:new T.PerspectiveCamera(),onPointerCancel(){},
     numberGetters:new WeakMap(),viewBtns:{},injectStyle(){},commit(){return true;},
@@ -131,9 +189,27 @@ await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
       byKind.set(kind,b);
       if(c.t==='enemy'){
         if(kind==='railRider')assert.equal(c.p[1],editor.controls.target.y,'place on the selected rail');
-        assert.equal(c.range,roles[kind].range,kind);
-        assert.equal(c.speed,roles[kind].speed,kind);
+        const lane=corridorLane(kind);
+        assert.equal(c.range,lane.range,kind);
+        assert.equal(c.speed,lane.speed,kind);
+        if(kind==='sideswipe')assert.equal(c.yaw,180);
+        if(kind==='grunt')assert.deepEqual(lane,{range:2,speed:1.8});
+        if(kind==='striker')assert.deepEqual(lane,{range:2.5,speed:2});
+        const url=new URL(reviewPath({...c,nm:'DO NOT SHARE'},'range'),'https://example.com/');
+        assert.ok(!url.search.includes('SHARE')&&!url.searchParams.has('p'));
+        const config=editorSettings(kind,url.searchParams);
+        assert.equal(config.speed,c.speed);
+        assert.equal(config.range,c.range);
       }
+    }
+    for(const c of [
+      {t:'grindosaurus',p:[0,0,0],yaw:-32,coverage:.4},foe('orbit',0,{yaw:180}),
+      foe('airlane',0,{aloft:true,range:42,speed:41,wake:.001,cycle:.005}),
+    ]){
+      const q=new URL(reviewPath(c,'range'),'https://example.com/').searchParams;
+      const cfg=editorSettings(c.foe??c.t,q);
+      for(const key of ['yaw','coverage','aloft','range','speed','wake','cycle'])
+        if(key in c)assert.equal(cfg[key],c[key],key);
     }
     const kinds=[...Object.keys(roles),'grindosaurus'];
     assert.equal(results('enemy').length,kinds.length);
@@ -170,15 +246,25 @@ await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
     for(const kind of ['sentry','burst']){
       const gun=foe(kind,0);
       inspect(gun);
+      const reach=field('fire reach (m)');
+      const link=()=>editor.propsEl.children.flatMap(row=>row.children).find(a=>a.textContent?.startsWith('Test approach')).href;
+      assert.equal(Number(reach.value),kind==='sentry'?18:20);
+      for(const [value,stored] of [[12.5,12.5],[50,32],[1,8],[0,undefined]]){
+        reach.value=String(value);reach.dispatch('change');
+        assert.equal(gun.fireRange,stored);
+        assert.equal(editorSettings(kind,new URL(link(),'https://example.com').searchParams).fireRange,stored);
+      }
       const aim=field('360° aim');
       assert.ok(aim&&!aim.checked);
       aim.checked=true;aim.dispatch('change');
       assert.equal(gun.omni,true);
+      assert.equal(editorSettings(kind,new URL(link(),'https://example.com').searchParams).omni,true);
       aim.checked=false;aim.dispatch('change');
       assert.ok(!('omni' in gun));
     }
     const patrol=foe('striker',0);
     inspect(patrol);
+    assert.ok(!field('fire reach (m)'));
     editor.propsEl.children.find(b=>b.textContent==='Patrol along X').dispatch('click');
     assert.equal(patrol.yaw,90);
     assert.equal(Number(field('chase radius (m)').value),roles.striker.range);

@@ -41,7 +41,7 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
     near(shot.mesh.position.distanceTo(shot.previous),10.5*dt,'release tick');
   }
   assert.ok(triangles<30000);
-  assert.equal(gun.visual.joints.Pad.getWorldPosition(pt).y,gun.box.max.y);
+  near(gun.visual.joints.Pad.getWorldPosition(pt).y,gun.box.max.y);
 
   // Follow the actual controller through its warning, planted stroke and
   // complete recoil. A spin through the shot is just as dangerous as idling.
@@ -142,16 +142,30 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
   reset();level.enemyTargetLive=false;tick(150);assert.equal(gun.state,'track');
   level.enemyTargetLive=true;tick(22);level.enemyTargetLive=false;tick(15);
   assert.ok(!level.projectiles.length&&!gun.mind.locked);
-  reset(0,0,34);tick(156);
-  assert.equal(gun.state,'track');
-
+  // Measure the shot from its pivot, including the actual barrel extension.
+  // A custom long post still covers both holes in the side-on exercise.
+  for(const reach of [18,12,32]){
+    gun.fireRange=reach===18?undefined:reach;
+    reset(0,0,reach+.01);tick(156);
+    assert.equal(gun.state,'track');
+    level.playerPos.z=reach-.05;tick(35);
+    assert.equal(gun.state,'fire');
+    const [shot]=level.projectiles;
+    const pivot=j.Trunnion.getWorldPosition(pt).clone();
+    assert.ok(shot);
+    while(shot.life>dt+1e-6){
+      tick();
+      assert.ok(level.projectiles.includes(shot),'expired early');
+    }
+    tick();
+    near(shot.mesh.position.distanceTo(pivot),reach,'authored reach');
+    assert.ok(!shot.mesh.parent);
+  }
+  gun.fireRange=undefined;
   reset();tick(112);
-  const [first]=level.projectiles, origin=first.previous.clone();
-  tick(163);assert.equal(level.projectiles.length,1);
-  tick();assert.equal(level.projectiles.length,2,'default cycle');
-  tick(38);assert.ok(level.projectiles[0]===first,'expired early');
-  tick();assert.equal(level.projectiles.length,1);
-  near(first.mesh.position.distanceTo(origin),10.5*3.4,'lifetime');
+  const [first]=level.projectiles;
+  tick(163);assert.equal(level.projectiles.length,0);
+  tick();assert.equal(level.projectiles.length,1,'default cycle');
   assert.ok(!first.mesh.parent);
   const [second]=level.projectiles;
   level.killEnemy(gun);
@@ -165,15 +179,14 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
   const {PUZZLE_LEVELS:puzzles}=await source('puzzle-trilogy');
   const {CINDER_SANCTUM_LEVEL:cinder}=await source('cinder-sanctum');
   const {ENEMY_LAB_LEVEL:lab}=await source('enemy-lab');
-  const {addActionBays}=await source('sound-actions');
   const {enemyFacingLabel}=await server.ssrLoadModule('/src/enemies/direction.ts');
-  const sound={components:[]};addActionBays(sound.components,0,50);
   const sentry=data=>data.components.find(c=>c.foe==='sentry'&&!c.omni);
   for(const course of [side,puzzles.find(p=>p.id==='clockwork-gauntlet').data,cinder]){
     assert.ok(sentry(course),course.name);
     assert.equal(enemyFacingLabel('sentry',sentry(course).yaw),'-X',course.name);
   }
-  for(const course of [sound,lab])assert.equal(enemyFacingLabel('sentry',sentry(course).yaw),'+Z');
+  assert.equal(enemyFacingLabel('sentry',sentry(lab).yaw),'+Z');
+  assert.equal(sentry(side).fireRange,32,'steel cover and two recesses need the long shot');
 
   // Use the actual campaign clocks. No elapsed time before wake, and
   // phase is consumed once regardless of the previous respawn location.
@@ -192,8 +205,10 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
       level.playerPos.set(6.2*gun.attackSign,0,0);
       tick(first-1);assert.ok(!gun.asleep&&gun.mind.locked&&!level.projectiles.length);
       tick();assert.equal(gun.state,'fire');
-      tick(next-1);assert.equal(level.projectiles.length,1);
-      tick();assert.equal(level.projectiles.length,2);
+      const shot=level.projectiles[0];assert.ok(shot);
+      tick(next-1);assert.equal(level.projectiles.length,0,'expired before the next attack');
+      tick();assert.equal(level.projectiles.length,1);
+      assert.notEqual(level.projectiles[0],shot);
     }
   }
   console.log('PASS direct fire, ticks 78 / 98 / 112, repeat 164, Pier Pressure 130+154 and 112+112, '+

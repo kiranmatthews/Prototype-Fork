@@ -10,7 +10,8 @@ const data={v:1,name:'Grip defense',spawn:[0,.1,5],killY:-12,components:[
   {t:'wall',p:[.88,0,-12],s:[.08,6,30]},
   {t:'enemy',foe:'disc',p:[-13,0,-12]},
   {t:'enemy',foe:'seeker',p:[-13,0,-18]},
-  {t:'enemy',foe:'sentry',p:[-13,0,-24]},
+  // This fixture inserts an orb already in flight at each of the three grips.
+  {t:'enemy',foe:'sentry',p:[-13,0,-24],fireRange:32},
   {t:'enemy',foe:'grunt',p:[-13,0,-30],speed:0,range:0},
   {t:'gate',p:[0,0,-34]},
 ]};

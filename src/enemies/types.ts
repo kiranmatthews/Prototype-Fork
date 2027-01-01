@@ -25,6 +25,7 @@ export interface EnemyAnimationFrame {
   time:number;
   speed:number;
   verticalVelocity:number;
+  groundNormal?:Readonly<THREE.Vector3>; // World normal from the accepted patrol support.
   warning?:number;
   guardRecoil?:number;
   aimPitch?:number;

@@ -9,6 +9,7 @@ await withEnemyModules(async server=>{
   const {createEnemyVisual}=await load('runtime');
   const {EnemySignal}=await load('signals');
   const {EnemyMind}=await load('tactics');
+  const {TUNING}=await server.ssrLoadModule('/src/tuning.ts');
   const {stepPounce}=await load('pounce');
   const {updateCombatBoxes,enemyHurtBox,crossesEnemyTop}=await load('combat');
   const {speed,range,size:[w,h]}=pounce,dt=1/60;
@@ -19,6 +20,7 @@ await withEnemyModules(async server=>{
   const wall=(x,z,width=.04)=>new Box3().setFromCenterAndSize(new Vector3(x,1.8,z),new Vector3(width,3.6,.02));
   const world={
     playerPos:player,walls:[],crates:[],nearbyFloorY:()=>0,
+    enemyTargetBoard:false,enemyTargetGrounded:true,enemyBoardVelocity:new Vector3(),
     projectilePathBlocked(a,b){
       ray.origin.copy(a);ray.direction.subVectors(b,a).normalize();
       const blocked=box=>ray.intersectBox(box,point)&&point.distanceTo(a)<=a.distanceTo(b)+.28;
@@ -33,6 +35,8 @@ await withEnemyModules(async server=>{
   function reset(x=0,z=5,options={}){
     world.walls.length=world.crates.length=0;
     world.nearbyFloorY=()=>0;
+    world.enemyTargetBoard=false;
+    world.enemyBoardVelocity.setScalar(0);
     p.setScalar(0);group.rotation.set(0,0,0);visual.reset();
     e={kind:'pounce',state:pounce.start,stateT:0,group,visual,baseY:0,vy:0,alive:true,homePosition:p.clone(),
       x0:-range,x1:range,speed,mind:new EnemyMind(),box:new Box3(),...options};
@@ -156,6 +160,33 @@ await withEnemyModules(async server=>{
     }
   }
   assert.ok(shortest>=12,'too little time to dodge after takeoff');
+
+  // A short restart reaches cruise during the leap. Catch a rider who
+  // stays on line, but leave both turns open a quarter second after lock.
+  let boardWarning=Infinity;
+  for(const start of [17,20])for(const yaw of [0,Math.PI/4,-Math.PI/2,Math.PI])for(const side of [-1,0,1]){
+    const inward=new Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+    const across=new Vector3(inward.z,0,-inward.x);
+    reset(-start*inward.x,-start*inward.z);
+    world.enemyTargetBoard=true;
+    let lock,hit,landing;
+    while(n<200&&e.state!=='recover'){
+      const pace=Math.min(TUNING.cruiseSpeed,TUNING.chargeDecay*(n+1)*dt);
+      const turn=lock===undefined?0:Math.min(1,Math.max(0,((n-lock)*dt-.25)/.2));
+      world.enemyBoardVelocity.copy(inward).multiplyScalar(pace).addScaledVector(across,side*5*turn);
+      player.addScaledVector(world.enemyBoardVelocity,dt);
+      if(tick())hit??=n;
+      if(e.mind.locked&&lock===undefined){lock=n;landing=e.mind.target.clone();}
+    }
+    const label=JSON.stringify({start,yaw,side,lock,hit});
+    assert.ok(landing&&e.state==='recover'&&p.equals(landing),label);
+    if(side)assert.equal(hit,undefined,label);
+    else{
+      boardWarning=Math.min(boardWarning,(hit-lock)*dt);
+      assert.ok(boardWarning>=.5,label);
+    }
+  }
+
   reset(-3.8,17);
   while(!e.mind.locked&&n<90){player.x+=2*dt;player.z-=9*dt;tick();}
   assert.ok(e.mind.locked&&e.mind.target.x>player.x+1.35,'did not lead the player lane');
@@ -163,7 +194,12 @@ await withEnemyModules(async server=>{
   player.set(4,0,-1);until('recover');
   assert.ok(p.equals(mark),'chased a reversal');
   reset(0,17);
-  for(let i=0;i<90;i++){player.z-=23*dt;assert.ok(!tick()&&!e.mind.locked,'fired backwards at a fast pass');}
+  world.enemyTargetBoard=true;
+  world.enemyBoardVelocity.z=-TUNING.maxSpeed;
+  for(let i=0;i<90;i++){
+    player.addScaledVector(world.enemyBoardVelocity,dt);
+    assert.ok(!tick()&&!e.mind.locked,'fired backwards at a fast pass');
+  }
 
   for(const obstacle of ['wall','crate','lip','hole','high','inside']){
     reset();
@@ -224,5 +260,6 @@ await withEnemyModules(async server=>{
   const triangles=mesh.geometry.index.count/3;
   assert.ok(triangles<=30000);
   visual.dispose();signal.dispose();
-  console.log('PASS pounce',frames,'ticks,',poses,'skinned poses,',shortest,'late dodge ticks,',triangles,'triangles');
+  console.log('PASS pounce',frames,'ticks,',poses,'skinned poses,',shortest,'late dodge ticks,',
+    boardWarning.toFixed(2),'s board warning,',triangles,'triangles');
 });

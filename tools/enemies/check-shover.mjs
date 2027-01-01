@@ -4,11 +4,11 @@ import {makeInput,withSkateRuntime} from '../jungle-cup-harness.mjs';
 
 const levelEntry={id:'shover-test',name:'Push',data:{
   v:1,name:'Push',spawn:[0,.1,1.25],killY:-12,components:[
-    {t:'platform',p:[0,-.5,-8],s:[24,1,62]},
+    {t:'platform',p:[0,-.5,0],s:[44,1,84]},
     {t:'enemy',foe:'shover',p:[0,0,0]},{t:'gate',p:[0,0,-28]},
   ]}};
 const vitePlugins=[{name:'no-hmr',config:()=>({server:{hmr:false,ws:false}})}];
-await withSkateRuntime(async({THREE:T,level,player:p,CONST,step,server})=>{
+await withSkateRuntime(async({THREE:T,level,player:p,CONST,TUNING,step,server})=>{
   const {enemyAttackHits}=await server.ssrLoadModule('/src/enemies/combat.ts');
   const {SHOVER}=await server.ssrLoadModule('/src/enemies/shover.ts');
   const {reach:{shover:beat}}=await server.ssrLoadModule('/src/enemies/tactics.ts');
@@ -23,7 +23,7 @@ await withSkateRuntime(async({THREE:T,level,player:p,CONST,step,server})=>{
   const dir=new T.Vector3(),cross=new T.Vector3(),at=new T.Vector3(),tip=new T.Vector3();
   const shape=new T.Box3(),core=new T.Box3(),size=new T.Vector3(),origin=new T.Vector3();
   const stats={frames:0,slip:0,handStep:0,releaseStep:0,palmError:0,reach:0,
-    clearance:Infinity,delayed:Infinity,shift:0,runContact:0};
+    clearance:Infinity,delayed:Infinity,shift:0,runContact:0,cruiseWarning:Infinity};
   const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' vs '+b);
   const pose=()=>v.skeleton.bones.flatMap(b=>[...b.position,...b.quaternion,...b.scale]);
   function place(z,x=0){
@@ -161,6 +161,90 @@ await withSkateRuntime(async({THREE:T,level,player:p,CONST,step,server})=>{
   }
   assert.ok(Number.isFinite(stats.clearance+stats.delayed)&&stats.clearance>.20&&stats.delayed>.04,JSON.stringify(stats));
 
+  // Start facing away. A straight approach from either side should
+  // turn the palms towards the player before the signal fixes the yaw.
+  // Vary the fraction of a tick at which the player enters range.
+  for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/4])for(const pace of [TUNING.walkSpeed,TUNING.cruiseSpeed]){
+    for(const phase of [0,.33,.67]){
+      const start=beat.look+1+phase*pace*dt;
+      reset(start,yaw);
+      group.rotation.y=yaw+Math.PI;
+      level.enemyTargetBoard=pace===TUNING.cruiseSpeed;
+      if(level.enemyTargetBoard)level.enemyBoardVelocity.copy(dir).multiplyScalar(-pace);
+      let lock,contact;
+      for(let i=0;i*pace*dt<start;i++){
+        const distance=start-i*pace*dt;
+        place(distance);
+        tick();
+        if(e.mind.locked){
+          lock??=i;
+          near(Math.cos(group.rotation.y-yaw),1);
+        }
+        if(hit(0,distance))contact??=i;
+      }
+      assert.ok((contact-lock)*dt>=.5,'missing warning or shove '+JSON.stringify({yaw,pace,phase,lock,contact}));
+    }
+  }
+
+  // A rider moving away, passing in a parallel lane or already too close
+  // for the windup must not draw a late shove, even near the post.
+  for(const [start,speed,lane] of [[1.3,-12,0],[18,12,3],[7,12,0],[18,23,0]]){
+    reset(start);
+    level.enemyTargetBoard=true;
+    level.enemyBoardVelocity.set(0,0,-speed);
+    for(let i=0;i<115;i++){
+      place(start-speed*i*dt,lane);
+      tick();
+      assert.equal(e.state,'watch','unreachable board '+JSON.stringify({start,speed,lane}));
+    }
+  }
+  // The early trigger leaves time for an incoming runner. It must not
+  // make a stationary target beyond the fingertips, or a parallel lane
+  // inside the trigger circle, look reachable.
+  const outside=SHOVER.reach+.4+.06;
+  for(const pace of [0,TUNING.walkSpeed,TUNING.cruiseSpeed]){
+    reset(pace?18:outside);
+    level.enemyTargetBoard=pace===TUNING.cruiseSpeed;
+    level.enemyBoardVelocity.set(0,0,-pace);
+    for(let i=0;i<165;i++){
+      if(pace)place(18-i*pace*dt,outside);
+      tick();
+      assert.equal(e.state,'watch','palms cannot reach this lane at '+pace);
+    }
+  }
+  // A short wake from the rear leaves too little time to pivot before
+  // the rider passes. A late sight of a running player must not treat
+  // him as just starting to move. A stationary target gives time to turn.
+  for(const [start,speed] of [[-10,-TUNING.cruiseSpeed],[8,TUNING.walkSpeed]]){
+    reset(start);
+    level.enemyTargetBoard=speed<0;
+    level.enemyBoardVelocity.set(0,0,-speed);
+    for(let i=0;i<110;i++){
+      place(start-i*speed*dt);
+      tick();
+      assert.equal(e.state,'watch','late shove from '+start);
+    }
+  }
+  reset(-1.3);
+  level.enemyTargetBoard=false;
+  level.enemyBoardVelocity.setScalar(0);
+  until(()=>e.mind.locked);
+  near(Math.cos(group.rotation.y),-1);
+  until(extended);
+  assert.ok(hit(0,-1.3),'stationary rear target');
+  // Opening cover after the rider has passed the last useful approach
+  // point must not release a queued strike.
+  reset(16);
+  level.enemyTargetBoard=true;
+  level.enemyBoardVelocity.set(0,0,-TUNING.cruiseSpeed);
+  level.walls.push(new T.Box3(new T.Vector3(-2,0,3),new T.Vector3(2,3,3.1)));
+  for(let i=0;i<100;i++){
+    if(i===45)level.walls.pop();
+    place(16-i*TUNING.cruiseSpeed*dt);
+    tick();
+    assert.equal(e.state,'watch');
+  }
+
   // Running straight into the tell at full foot speed earns one push.
   // Keep running on the same input to pass cleanly on the next attempt.
   for(const spawn of [12,20]){
@@ -179,6 +263,40 @@ await withSkateRuntime(async({THREE:T,level,player:p,CONST,step,server})=>{
       pace=p.walkVelocity.length();
     }
     assert.ok(p.pos.z<=-2&&e.alive&&p.bumps===bumps+1,JSON.stringify(stats));
+  }
+
+  // Use actual inputs, including the board's acceleration from rest.
+  // Wait a quarter second after lock before steering in either direction.
+  // A full charge should already be past the post by the time it could hit.
+  for(const [start,mode,side=0] of [[12,'cruise'],[16,'cruise'],[25,'cruise'],[36,'charge'],
+      [25,'cruise',-1],[25,'cruise',1],[25,'run',-1],[25,'run',1]]){
+    reset(start);
+    if(mode!=='run'){
+      p.resetPosition(level,p.pos,new T.Vector3(0,0,-1));
+      p.invulnTimer=0;
+    }
+    const charge=mode==='charge',before=p.bumps,lives=p.lives;
+    let lock,contact,peak=0;
+    for(let i=0;i<320&&p.pos.z>-2;i++){
+      const steer=lock!==undefined&&(i-lock)*dt>.25&&Math.abs(p.pos.x)<3;
+      step(makeInput({moveY:1,moveX:steer?side:0,
+        jumpPressed:charge&&i===10,jumpHeld:charge&&i>=10}));
+      peak=Math.max(peak,p.speed);
+      if(e.mind.locked&&lock===undefined){
+        lock=i;
+        assert.ok(e.signal.visible);
+      }
+      if(e.mind.spent)contact??=i;
+    }
+    const label=JSON.stringify({start,mode,side,lock,contact,peak});
+    assert.ok(p.pos.z<=-2&&e.alive&&p.lives===lives,label);
+    assert.equal(p.bumps-before,charge||side?0:1,label);
+    if(charge)assert.ok(peak>=TUNING.maxSpeed-.1&&lock===undefined,label);
+    else if(side)assert.ok(lock!==undefined&&p.pos.x*side>1,label);
+    else{
+      stats.cruiseWarning=Math.min(stats.cruiseWarning,(contact-lock)*dt);
+      assert.ok(peak>=TUNING.cruiseSpeed-.1&&stats.cruiseWarning>=.5,label);
+    }
   }
 
   // A glancing and a two-palm touch both send the player down the

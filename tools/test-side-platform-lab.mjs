@@ -61,8 +61,11 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   const entry = findLevel('side-platform-lab');
   assert.ok(entry?.data, 'Side Platform Lab is a registered, data-built level');
   assert.equal(entry.name, 'Side Platform Lab');
-  assert.ok(normalizeCustomLevelData(JSON.parse(JSON.stringify(entry.data))), 'the level data passes the import normaliser');
+  const imported = normalizeCustomLevelData(JSON.parse(JSON.stringify(entry.data)));
+  assert.ok(imported, 'the level data passes the import normaliser');
   const parts = entry.data.components;
+  const fireRange = parts.find(c => c.foe === 'sentry').fireRange;
+  assert.equal(imported.components.find(c => c.foe === 'sentry').fireRange, fireRange, 'import preserves the turret firing range');
   const count = (t, test = () => true) => parts.filter(c => c.t === t && test(c)).length;
   assert.equal(count('gate'), 1, 'one finish gate');
   assert.equal(count('clock'), 1, 'one stopwatch');
@@ -273,18 +276,23 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
 
   const patrolsOnly = process.argv.includes('--patrols');
   const patrols = [
-    { station: S.pursuer, post: S.pursuer.marks.pursuer, range: 9, inside: 5, outside: 13, warm: 3.4 },
-    { station: S.bird, post: S.bird.marks.striker, range: 2.2, inside: 3, outside: 5, warm: 5.1 },
+    { station: S.pursuer, post: S.pursuer.marks.pursuer, range: 9, inside: 5, warm: 3.4 },
+    { station: S.bird, post: S.bird.marks.striker, range: 2.2, inside: 3, warm: 5.1 },
   ];
-  // Five metres from home is inside the long patrol's reach and outside the short one's.
-  for (const { station, post, range, inside, outside, warm } of patrols) {
+  // Both notice a player five metres from home. Only the long patrol can reach him there.
+  for (const { station, post, range, inside, warm } of patrols) {
     const patrol = level.enemies.find(e => e.kind === 'striker' && Math.abs(e.homeX - post) < .01);
     assert.ok(patrol && Math.abs((patrol.x1 - patrol.x0) / 2 - range) < .01, `${station.id} has a ${range} m patrol`);
     const close = stand(post - inside, station.top, 10, patrol);
     assert.ok(close.died && ['chase', 'brace', 'strike'].every(phase => close.phases.has(phase)),
       `${station.id} chases, winds up and lands a punch at ${inside} m (saw ${[...close.phases]})`);
-    const far = stand(post - outside, station.top, 10, patrol);
-    assert.ok(!far.died && !far.phases.has('chase'), `${station.id} leaves a player at ${outside} m alone`);
+    if (station === S.bird) {
+      const watched = stand(post - 5, station.top, 10, patrol);
+      assert.ok(watched.phases.has('chase') && !watched.phases.has('strike') && !watched.died,
+        `the short patrol sees a player at 5 m but cannot punch that far (saw ${[...watched.phases]})`);
+    }
+    const far = stand(post - 13, station.top, 10, patrol);
+    assert.ok(!far.died && !far.phases.has('chase'), `${station.id} leaves a player at 13 m alone`);
     if (patrolsOnly) {
       crossStation(station);
       crossStation(station, warm);
@@ -364,6 +372,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // the turret sees the far end of its own corridor, and not the next station's checkpoint
   {
     const sentry = level.enemies.find(e => e.kind === 'sentry');
+    assert.equal(sentry.fireRange, fireRange, 'the turret uses the authored firing range');
     const open = stand(S.turret.marks.cover + 3, S.turret.top, 6);
     assert.ok(open.fired >= 1 && open.died, 'stood in the open of its corridor, 22 m off, he is fired at and hit');
     const hidden = stand(S.turret.marks.cover - 2, S.turret.top, 6);

@@ -18,9 +18,9 @@ class Footprint {
   readonly grade=new Vector3();
   yaw=0;
   lift=0;
-  set(p:Vector3,yaw:number){
+  set(p:Vector3,yaw:number,grade:Vector3){
     this.at.copy(p);
-    this.grade.setScalar(0);
+    this.grade.copy(grade);
     this.yaw=yaw;
     this.lift=0;
   }
@@ -62,29 +62,34 @@ export function createStride(kind:RigKind,group:Group,j:Readonly<Record<string,B
 
   function sample(dt:number,f:EnemyAnimationFrame){
     if(kind==='bounder'&&f.state!=='patrol')return pose;
-    if(!began||previous.distanceToSquared(p)>4*length*length){
+    const start=!began||previous.distanceToSquared(p)>4*length*length;
+    if(start){
       reset();
       began=true;
       previous.copy(p);
       yaw=group.rotation.y;
-      for(const print of prints)print.set(p,yaw);
     }
-    if(dt<=0)return pose;
+    if(dt<=0&&!start)return pose;
     turn=wrap(group.rotation.y-yaw);
     yaw=group.rotation.y;
     travel.subVectors(p,previous);
     previous.copy(p);
-    // A supported lane already samples the terrain under the root. Recover
-    // its longitudinal grade and retain it through a stop or pivot. Treat
-    // an abrupt step in the deck as a step, never a slope to extrapolate.
     const run=Math.hypot(travel.x,travel.z);
-    if(run>EPS){
+    // A single face can be much steeper than the ground under both boots.
+    // Limit banking to a 1:5 slope to keep the downhill knee in reach.
+    // Steeper climbs retain the grade measured along the actual stride.
+    const n=f.groundNormal;
+    if(n&&Math.abs(n.y)>EPS&&Math.abs(travel.y)<=.2*run){
+      grade.set(-n.x/n.y,0,-n.z/n.y).clampLength(0,.2);
+    }else if(run>EPS){
       if(Math.abs(travel.y)>.65*run)travel.y=0;
       grade.set(travel.x,0,travel.z).multiplyScalar(travel.y/(run*run));
     }
     // The short Walker already crouches below a fixed crown. The other
     // walkers lower the hips before the carrier, punch and pad solves.
     pose.drop=kind==='grunt'?0:Math.min(.095*h,radius*grade.length());
+    if(start)for(const print of prints)print.set(p,yaw,grade);
+    if(dt<=0)return pose;
     const path=Math.max(run+radius*Math.abs(turn),span*Math.abs(turn)/maxPivot);
     const moving=path>EPS;
     stop=moving?0:stop+dt;

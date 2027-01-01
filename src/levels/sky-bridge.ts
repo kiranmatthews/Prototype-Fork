@@ -87,7 +87,8 @@ add({t:'bonusplatform',p:[5.2,0,-138],to:[1.9,.05,-134],grp:3});
 // from checkpoint respawns; the fruit line teaches the safe ice approach.
 add({t:'enemy',p:[-.65,0,-41.5],range:.75,speed:1.8,foe:'grunt',axis:'x',grp:1,nm:'Crab at the first refuge'});
 add({t:'enemy',p:[0,0,-81],range:1.3,speed:2.6,foe:'airlane',axis:'x',grp:2,nm:'Aerial crossing over the anchor rock'});
-add({t:'enemy',p:[.5,0,-175.5],range:1.35,speed:2.1,foe:'spiker',axis:'x',grp:4,nm:'Spin-only walker lookout patrol'});
+// Keep the extended head clear of the supply stack at X=1.9 on the return.
+add({t:'enemy',p:[-.77,0,-175.5],range:1.1,speed:2.1,foe:'spiker',axis:'x',grp:4,nm:'Spin-only walker lookout patrol'});
 add({t:'enemy',p:[2.2,0,-232.3],range:.65,speed:1.4,foe:'turtle',axis:'x',grp:5,nm:'Mobile spring guarding the observatory cache'});
 for(const z of [-7,-15,-39,-49,-58,-90,-100,-149,-157,-166,-215,-224])fruit(z);
 for(const z of [-23,-28,-32])fruit(z,-.95);

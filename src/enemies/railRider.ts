@@ -9,17 +9,19 @@ import { enter } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
 type World=Pick<Level,'rails'|'enemyGrindRail'|'enemyTargetLive'|'enemyTargetBoard'|'enemyBoardVelocity'|
-  'playerPos'|'walls'|'crates'|'projectilePathBlocked'>;
+  'playerPos'|'walls'|'crates'|'projectilePathBlocked'|'isLaneGuide'>;
 const {clamp}=MathUtils;
 const LOCK=.5, RUN=.48, TRAVEL=3.4, WITHDRAW=.2, RETURN=.72, EPS=1e-6;
-const TUBE=.09, ROLLER=.105, BUFFER=.16, SEAT=.34;
+export { TRAVEL as RAIL_TRAVEL };
+const TUBE=.09, ROLLER=.105, BUFFER=.16;
+export const SEAT=.34;
 const ends=['Front','Rear'] as const, sides=['Left','Right'] as const;
 const from=new Vector3(),to=new Vector3(),point=new Vector3(),sweep=new Box3();
 
 // The post binds by authored distance, independent of the player's catch
 // radius and rail magnets. An ambiguous crossing stays unarmed. In particular
 // a broken rope cannot hand the carriage to the line beside it.
-function bind(world:World,home:Vector3){
+export function bindCarriage(world:Pick<World,'rails'>,home:Vector3){
   let rail:Rail|undefined,best=Infinity;
   for(const candidate of world.rails){
     if(candidate.distanceLowerBound(home)>.4+EPS)continue;
@@ -33,7 +35,7 @@ function bind(world:World,home:Vector3){
   if(!rail.closed&&(t<SEAT||t>rail.totalLength-SEAT))return null;
   return {rail,home:t,travel:0,stop:0,load:0,stroke:0};
 }
-type Trolley=NonNullable<ReturnType<typeof bind>>;
+type Trolley=NonNullable<ReturnType<typeof bindCarriage>>;
 const trolleys=new WeakMap<Enemy['mind'],Trolley|null>();
 
 // Sweep the whole carriage against posts and live crates, even if they
@@ -42,7 +44,8 @@ function blocked(world:World,a:Vector3,b:Vector3){
   sweep.set(a,a).expandByPoint(b).expandByScalar(.85);
   sweep.min.y=Math.min(a.y,b.y)-.14;
   sweep.max.y=Math.max(a.y,b.y)+.96;
-  for(const wall of world.walls)if(wall.intersectsBox(sweep))return true;
+  // A side-view guide confines the rider to the line through the carriage.
+  for(const wall of world.walls)if(wall.intersectsBox(sweep)&&!world.isLaneGuide(wall))return true;
   for(const c of world.crates)if(c.alive&&!c.pending&&c.box.intersectsBox(sweep))return true;
   return world.projectilePathBlocked(from.copy(a).setY(a.y+.34),to.copy(b).setY(b.y+.34));
 }
@@ -89,7 +92,7 @@ export function stepRailRider(e:Enemy,world:World,dt:number){
   e.touchHurt=e.meleeKill=e.slamKill=e.spinRecoil=false;
   e.spinKill=e.stompKill=true;
   let r=trolleys.get(m);
-  if(r===undefined)trolleys.set(m,r=bind(world,e.homePosition!));
+  if(r===undefined)trolleys.set(m,r=bindCarriage(world,e.homePosition!));
   if(!r)return;
   const {rail,home}=r;
   const live=rail.grindable&&world.rails.includes(rail);

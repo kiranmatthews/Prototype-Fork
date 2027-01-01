@@ -1,6 +1,19 @@
 // Local QA origin only. Exercise real page controls at the normal game resolution.
 // Run with the Vite server at port 5291. This test is independent of publication.
 import assert from 'node:assert/strict';
+import {createServer} from 'vite';
+
+// The same approach list drives the menu and these controller checks.
+// Measure the player's actual landing independently of the picker.
+const server=await createServer({configFile:false,publicDir:false,
+  server:{middlewareMode:true,hmr:false,ws:false,watch:null},optimizeDeps:{noDiscovery:true,include:[]}});
+const {lessons,roles}=await (async()=>{
+  try{
+    const {LAB_APPROACHES}=await server.ssrLoadModule('/src/levels/enemy-lab.ts');
+    const {ENEMY_KINDS,labRoleId}=await server.ssrLoadModule('/src/enemies/types.ts');
+    return {lessons:new Map(LAB_APPROACHES.map(a=>[a.kind,{...a,value:String(labRoleId(a.kind))}])),roles:ENEMY_KINDS};
+  }finally{await server.close();}
+})();
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({
   headless:true,executablePath:process.env.CHROMIUM_PATH,
@@ -9,6 +22,10 @@ const browser=await chromium.launch({
 });
 const page=await browser.newPage({viewport:{width:1600,height:900}});
 const errors=[];
+page.on('requestfailed',request=>{
+  const url=new URL(request.url());
+  if(url.protocol==='https:'||url.protocol==='http:')console.warn(request.failure()?.errorText,url.origin+url.pathname);
+});
 await page.addInitScript(()=>localStorage.setItem('solProtoDebugChrome','hidden'));
 page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,180));}});
 page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
@@ -40,7 +57,7 @@ try {
     return bot.group.userData.enemyVisual.status;
   }),'ready');
   assert.ok(initial.native && initial.rigs);
-  assert.equal(initial.gl,0);assert.equal(initial.kinds.length,38);assert.match(initial.stamp,/Codex\/sol fork/);
+  assert.equal(initial.gl,0);assert.deepEqual(new Set(initial.kinds),new Set(roles));assert.match(initial.stamp,/Codex\/sol fork/);
   assert.match(initial.panel,/Walker.*Patrol.*Any attack/i);
   assert.ok(!initial.visible);
   const panel=page.locator('#enemy-lab-hud');
@@ -106,14 +123,27 @@ try {
   const menu=page.locator('#debug-tab-menu');
   if(await menu.getAttribute('aria-expanded')!=='true')await menu.click();
   const picker=page.locator('#enemy-lab-picker');
-  assert.equal(await picker.locator('option').count(),42);
+  const options=await picker.locator('option').evaluateAll(rows=>rows.map(o=>o.value));
+  assert.deepEqual(options,[...lessons.values()].map(a=>a.value));
   assert.match(await picker.locator('option:checked').textContent(),/stomp only/i);
+  async function links(kind,setup='wharf'){
+    for(const view of ['scale','range']){
+      const a=page.locator('#enemy-lab-'+view);
+      const url=new URL(await a.getAttribute('href'));
+      assert.ok(url.pathname.endsWith('/tools/enemies/motion-review.html'));
+      assert.equal(url.searchParams.get('kind'),kind);
+      assert.equal(url.searchParams.get('view'),view);
+      assert.equal(url.searchParams.get('setup'),view==='range'?setup:null);
+    }
+  }
+  await links('stompOnly');
   await page.waitForFunction(()=>document.querySelector('#enemy-lab-hud').getBoundingClientRect().left>=
     document.querySelector('.side-wrap.left').getBoundingClientRect().right);
   if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE.replace(/\.png$/,'-chooser.png')});
-  async function choose(label,distance,mounted=false) {
+  async function choose(kind) {
+    const {name:label,distance,mounted=false,value}=lessons.get(kind);
     if(await menu.getAttribute('aria-expanded')!=='true')await menu.click();
-    await picker.selectOption({label});
+    await picker.selectOption({value});
     await page.waitForFunction(({distance,mounted,label})=>{
       const p=window.__game.player;
       return Math.abs(p.pos.z+distance)<.1&&p.grounded&&p.boardCombat===mounted&&
@@ -123,11 +153,14 @@ try {
     console.log('PASS approach',label,await readPanel());
     if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE.replace(/\.png$/,'-'+distance+'.png')});
   }
-  await choose('Directional guard',82);
-  await choose('Patrol · group',167);
-  await choose('Direct fire · 360°',720);
-  await choose('Laser beam · 360°',980);
-  await choose('Board blocker',1121,true);
+  await choose('guard');
+  await choose('patrolGroup');
+  await links('striker','group');
+  await choose('sentry360');
+  await links('sentry','omni');
+  await choose('laser360');
+  await links('burst','omni');
+  await choose('roadblock');
   const before=await page.evaluate(()=>{const p=window.__game.player;return [p.bumps,p.lives];});
   await page.keyboard.down('ArrowUp');
   await page.waitForFunction(bumps=>window.__game.player.bumps>bumps,before[0],{timeout:480000});
@@ -138,13 +171,13 @@ try {
   }),[true,true,before[0]+1,before[1]]);
   await menu.click();
   await page.locator('#enemy-lab-retry').click();
-  await page.waitForFunction(()=>{
+  await page.waitForFunction(distance=>{
     const p=window.__game.player;
-    return Math.abs(p.pos.z+1121)<.1&&p.grounded&&p.boardCombat;
-  },null,{timeout:240000});
+    return Math.abs(p.pos.z+distance)<.1&&p.grounded&&p.boardCombat;
+  },lessons.get('roadblock').distance,{timeout:240000});
   console.log('PASS skate into a block, lose speed, keep life and repeat mounted');
-  await choose('Shoulder check',1159,true);
-  await choose('Rail rider',1267,true);
+  await choose('sideswipe');
+  await choose('railRider');
   await page.evaluate(()=>{
     const g=window.__game,p=g.player,b=g.getLevel().finishGlow;
     b.getCenter(p.pos);p.prevPos.copy(p.pos);p.grounded=false;p.vVel=-1;

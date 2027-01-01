@@ -89,9 +89,12 @@ export function createBananaBayCoast():CustomComponent[] {
   c.push({t:'crate',p:[fuse[0],fuse[1],fuse[2]+.96],kind:'wood',nm:'Fuse store / manifest paid by the blast',grp:72});
   pile(251,2,['wood','wood','wood'],'Fuse store / safe refuge reward');
   enemy(261,'grunt',1.2,1.6,'Fuse store exit crab / clear opposite lane',-1.5);
-  cargo(298,'Turtle terrace stock');enemy(322,'turtle',1.7,1.45,'Turtle beyond the landing / eight metres of warning');
+  cargo(298,'Turtle terrace stock');
+  // Pull only the endpoint by the balustrade inwards. The other end
+  // still leaves the outside line open even on a late arrival.
+  enemy(322,'turtle',1.45,1.45,'Turtle beyond the landing / eight metres of warning',-.25);
   stack(342,1.3,['multihit','wood','wood'],'TEST / terrace striped support');
-  enemy(360,'grunt',1.2,1.7,'Tide gate crab / decide before the gap',-1.4);
+  enemy(360,'grunt',1.2,1.7,'Tide gate crab / decide before the gap',-1.2);
   pile(383,-1.4,['wood','wood','wood'],'REST / tide gate clear landing reward');
   c.push({t:'bonusplatform',p:point(411,-1.5),to:point(416,1),nm:'Lifeguard Lockup / sheltered bonus stop',grp:72});
   pile(406,2.0,['wood','wood','wood'],'PREPARE / beside the bonus cove');
@@ -100,11 +103,11 @@ export function createBananaBayCoast():CustomComponent[] {
   crate(458.96,-2.3,'nitro','Palm balcony / hazardous cargo pair');
   stack(461,1.5,['wood','wood','wood'],'Palm balcony / safe landward cargo lane');
   pile(490,-1.2,['wood','wood','wood'],'REST / headland landing stock');
-  cargo(516,'Broken jetty cargo');enemy(541,'grunt',1.2,1.9,'Broken jetty receiver crab / clear landing first',1.3);
+  cargo(516,'Broken jetty cargo');enemy(541,'grunt',1.2,1.9,'Broken jetty receiver crab / clear landing first',.8);
   pile(564,1.6,['wood','wood','wood'],'PREPARE / before the loose board lesson');
   pile(586,-1.6,['wood','wood','wood','wood','wood'],'ANTICIPATE / loose board approach cargo');
   pile(617,.8,['wood','wood','wood','wood','wood'],'REST / loose board receiver after crossing');
-  cargo(662,'Harbour loading stock');enemy(681,'turtle',1.3,1.5,'Harbour turtle / seaward stock patrol',-1.4);
+  cargo(662,'Harbour loading stock');enemy(681,'turtle',1.3,1.5,'Harbour turtle / seaward stock patrol',-.8);
   enemy(694,'grunt',1.1,1.8,'Harbour crab / opposite lane, separated rhythm',1.4);
   pile(701,-1.5,['wood','wood','wood','wood'],'COUNT / last harbour stock before the lagoon');
   // Checkpoint boxes stand beyond the sloped deck exits, on level sand.
@@ -168,7 +171,7 @@ export function createBananaBayFinale():CustomComponent[] {
   c.push({t:'mover',p:ferry,s:[7,.5,13],axis:'x',amp:4.2,speed:.65,phase:0,tex:'creek-raft',color:'#c89758',nm:'Tidal ferry / wait for the deck to align',grp:74});
   pier(138,167,7.5,1.05,'Breakwater approach');
   pile(145,-1.8,['wood','wood','wood'],'REST / ferry receiver shoulder after seven clear metres');
-  c.push({t:'enemy',p:bayFinalePoint(149,1.6),foe:'turtle',range:1.1,speed:1.6,nm:'Breakwater turtle / receiver has eleven clear metres and a passing lane',grp:76});
+  c.push({t:'enemy',p:bayFinalePoint(149,1.35),foe:'turtle',range:1.1,speed:1.6,nm:'Breakwater turtle / receiver has eleven clear metres and a passing lane',grp:76});
   pile(156,-1.6,['wood','wood','wood'],'REST / breakwater salvage');
   c.push({t:'checkpoint',p:bayFinalePoint(162),nm:'Breakwater sprint checkpoint',grp:75});
   pile(164,-2.1,['wood','wood','wood'],'PREPARE / beside the clear breakwater run-up');

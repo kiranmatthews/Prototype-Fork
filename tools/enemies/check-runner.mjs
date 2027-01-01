@@ -10,11 +10,12 @@ const levelEntry={id:'runner-test',name:'Runner',data:{
     {t:'gate',p:[0,0,-53]},
   ]}};
 const vitePlugins=[{name:'no-hmr',config:()=>({server:{hmr:false,ws:false}})}];
-await withSkateRuntime(async ({THREE:T,level,player:p,CONST})=>{
+await withSkateRuntime(async ({THREE:T,level,player:p,CONST,server})=>{
+  const {ENEMY_ROSTER}=await server.ssrLoadModule('/src/enemies/catalog.ts');
   const [actor,side]=level.enemies,dt=CONST.fixedStep;
   assert.equal(dt,1/60);
   assert.equal(actor.axis,'z');assert.equal(side.axis,'x');
-  const point=new T.Vector3(),player=level.playerPos,sole=.06*1.46;
+  const point=new T.Vector3(),player=level.playerPos,sole=.06*ENEMY_ROSTER.runner.size[1];
   const mesh=actor.group.getObjectByName('Proxy'),triangles=mesh.geometry.index.count/3;
   assert.ok(triangles<=30000);
   let frames=0,slip=0,topError=0;

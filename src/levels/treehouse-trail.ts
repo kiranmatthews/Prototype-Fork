@@ -270,7 +270,7 @@ for (const component of components) if (component.p[2] <= -248)
 // then beside a reward. Patrols remain short enough to retain an opt-out lane.
 // These stations already include the cave extension; continuity moves them
 // together with the supported terrain. No enemy occupies a jump/river landing.
-add({ t: "enemy", foe: "grunt", p: [16, 0, 3], range: 1.1, speed: 1.1,
+add({ t: "enemy", foe: "grunt", p: [16, .131, 3], range: 1.1, speed: 1.1, terrainSupports: true,
   nm: "TEACH · clearing crab with room to pass", grp: GROUP.practice });
 add({ t: "enemy", foe: "grunt", p: [X - 3.1, -14, -119], range: 1.0, speed: 1.3,
   nm: "REPEAT · crab beside the fern harvest wall", grp: GROUP.practice });

@@ -3,6 +3,7 @@ import { deckPins, loopProfile, poolCycle, selfPinned, setLoopProfile } from './
 import { deckAction, setDeckAction } from './editorCues';
 import { ENEMY_KINDS } from './enemies/types';
 import { ENEMY_ROSTER } from './enemies/catalog';
+import { corridorLane } from './enemies/corridor';
 import { COLOURED_GEMS, isColouredGemColour } from './colouredGems';
 import { ICE_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
 import { DECK_TRICKS } from './skateTricks';
@@ -233,14 +234,15 @@ export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLe
     const foe = c.foe ?? 'grunt', role = ENEMY_ROSTER[foe];
     choices.foe = selector(foe, [...ENEMY_KINDS], value => {
       if (value === foe) return;
-      const next = ENEMY_ROSTER[value];
-      if (next.movement !== role.movement || (c.range === role.range && c.speed === role.speed)) {
-        c.range = next.range; c.speed = next.speed;
+      const next = ENEMY_ROSTER[value], start = corridorLane(foe);
+      if (next.movement !== role.movement || (c.range === role.range && c.speed === role.speed) ||
+          (c.range === start.range && c.speed === start.speed) || (c.range === undefined && c.speed === undefined)) {
+        Object.assign(c, corridorLane(value));
       }
       c.foe = value;
       delete c.windup; delete c.recovery;
       if (value !== 'carrier') delete c.carry;
-      if (value !== 'sentry' && value !== 'burst') delete c.omni;
+      if (value !== 'sentry' && value !== 'burst') { delete c.omni; delete c.fireRange; }
       if (!next.timed) delete c.cycle;
       if (next.movement === 'pool' || value === 'railRider') delete c.aloft;
       if (!FOLLOWS_LANE_FLOOR.has(value) && value !== 'airlane' && value !== 'sweeper') delete c.terrainSupports;

@@ -10,6 +10,8 @@ import type { EnemyAnimationFrame } from './types';
 type World=Pick<Level,'playerPos'|'enemyTargetLive'|'enemyTargetGrounded'|'walls'|'crates'|'projectilePathBlocked'>;
 const {size:[width,height]}=ENEMY_ROSTER.antiAir;
 const HIGH=3.1, TELL=19/60, STOP=.2, TURN=.57, REST=.85, EPS=1e-6;
+export const SKY_SIGHT=6;
+export const perchLimit=(span:number)=>span*2>width+.1?span-width/2:0;
 const from=new Vector3(),to=new Vector3(),next=new Vector3(),sweep=new Box3();
 const high=(e:Enemy)=>e.baseY+(e.aloft?0:HIGH);
 const heading=(e:Enemy)=>e.axis==='z'?(e.dir>0?0:Math.PI):e.dir*Math.PI/2;
@@ -30,8 +32,8 @@ function acquire(e:Enemy,world:World,dt:number){
   const m=e.mind,p=e.group.position,player=world.playerPos,k=e.axis??'x',c=k==='x'?'z':'x';
   const altitude=player.y-p.y+HIGH,rise=player.y-m.velocity.y;
   const depth=player[c]-p[c], distance=Math.abs(depth);
-  if(m.spent||m.cooldown||e.speed<=0||e.x1-e.x0<=width+.1||world.enemyTargetLive===false||
-      altitude<.62||altitude>4.7||player[k]<e.x0||player[k]>e.x1||distance>6)return;
+  if(m.spent||m.cooldown||e.speed<=0||!perchLimit((e.x1-e.x0)/2)||world.enemyTargetLive===false||
+      altitude<.62||altitude>4.7||player[k]<e.x0||player[k]>e.x1||distance>SKY_SIGHT)return;
   // A rise through the low band, or an already airborne player entering
   // the lane. Standing on a crate and a first sample after a warp do neither.
   const closing=-Math.sign(depth)*m.playerVelocity[c];
@@ -83,7 +85,7 @@ export function stepAntiAir(e:Enemy,world:World,dt:number){
     m.firstPass=false;
     m.velocity.y=world.playerPos.y;
     p.y=high(e);
-    if(e.x1-e.x0>width+.1){
+    if(perchLimit((e.x1-e.x0)/2)){
       p[k]=end(e,-1);
       if(blocked(world,p,p)){
         p[k]=end(e,1);

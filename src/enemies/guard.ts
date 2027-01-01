@@ -4,6 +4,7 @@ import { TUNING } from '../tuning';
 import { ENEMY_ROSTER } from './catalog';
 import { enemyElasticPulse, flex } from './elasticity';
 import { enemyFacing } from './direction';
+import { touchesRoundBody } from './contact';
 import { limitShove } from './shover';
 import { frame, metal, pad, tool, type Joints, type Joint, type Part, type Solve } from './proxy';
 import { BEATS, canReachEnemy, faceYaw, sees } from './tactics';
@@ -13,6 +14,7 @@ const {size:[w,h]}=ENEMY_ROSTER.guard;
 const width=.45*w,height=.52*h,depth=.24;
 type World=Pick<Level,'playerPos'|'enemyTargetLive'|'walls'|'crates'|'projectilePathBlocked'|'nearbyFloorY'>;
 const clamp=(v:number,limit:number)=>Math.max(-limit,Math.min(limit,v));
+export const GUARD_SIGHT=18;
 const ACCEL=60,EDGE=w/2;
 
 /** A shuffle stops at a solid or the edge under the outside foot. Test the
@@ -42,7 +44,7 @@ export function stepGuard(e:Enemy,world:World,dt:number){
   const {side:k,yaw}=enemyFacing(e),p=e.group.position,m=e.mind,player=world.playerPos;
   if(!dt){if(!m.seen)e.group.rotation.y=yaw;return;}
   e.stateT+=dt;
-  const visible=sees(e,world,18,4);
+  const visible=sees(e,world,GUARD_SIGHT,4);
   const goal=visible?player[k]:(e.x0+e.x1)/2;
   const offset=Math.min(e.x1,Math.max(e.x0,goal))-p[k];
   const speed=Math.min(e.speed,Math.sqrt(2*ACCEL*Math.abs(offset)));
@@ -150,7 +152,7 @@ export function fitGuardBoxes(e:Enemy){
  * The body behind them pushes even while the guard is pivoting. */
 export function guardHits(e:Enemy,player:Box3,origin?:Vector3,world?:Pick<Level,'projectilePathBlocked'>){
   if(!e.alive)return false;
-  if(player.intersectsBox(e.mind.contactBox)&&canReachEnemy(e,player,world)){
+  if(touchesRoundBody(e,player)&&canReachEnemy(e,player,world)){
     if(origin)e.mind.contactBox.getCenter(origin);
     return true;
   }

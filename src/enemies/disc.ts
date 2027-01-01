@@ -1,3 +1,4 @@
+import { SHOT_CONE_COS } from './ranges';
 import { frame, shell, metal as seam, pad, tool, hazard, type XYZ, type Part, type Joint } from './proxy';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -10,6 +11,7 @@ import { enter } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
 type World = Pick<Level,'playerPos'|'enemyTargetLive'|'projectiles'|'projectilePathBlocked'>;
+export const DISC_SIGHT={min:6,max:16} as const;
 const TRACK=.4, WIND=.7, KICK=.25, REST=.5;
 const HEIGHT=.7, REACH=.94, SPEED=7, SPIN=22, EPS=1e-6;
 const origin=new T.Vector3(), target=new T.Vector3();
@@ -46,8 +48,8 @@ export function stepDisc(e:Enemy,world:World,dt:number):boolean {
   // A fixed approach cone keeps the shot independent of the render camera.
   // After lock the player can jump or step out of the original firing line.
   const charging=e.state==='charge', locking=charging&&e.stateT>=TRACK-EPS;
-  const valid=world.enemyTargetLive && d>=6 && d<=(m.locked?20:16) &&
-    sign*(player[forward]-p[forward])>=.75*d && Math.abs(dy)<=(m.locked?5:2.4);
+  const valid=world.enemyTargetLive && d>=DISC_SIGHT.min && d<=(m.locked?20:DISC_SIGHT.max) &&
+    sign*(player[forward]-p[forward])>=SHOT_CONE_COS*d && Math.abs(dy)<=(m.locked?5:2.4);
   let clear=valid;
   if(!m.locked&&valid){
     target.copy(player).y+=HEIGHT;

@@ -65,7 +65,7 @@ export function poseBurst(j:Joints,f:EnemyAnimationFrame){
   j.LeftBrace.scale.z=j.RightBrace.scale.z=1+brace;
   j.LeftBrace.scale.x=j.RightBrace.scale.x=1-.44*brace;
   j.Iris.rotation.z=step*(.5-draw+.5*open);
-  const radius=ENEMY_ROSTER.burst.size[0]*(.25-.106*draw+.14*open+.02*pulse);
+  const radius=ENEMY_ROSTER.burst.size[0]*(.25-.117*draw+.151*open+.02*pulse);
   for(let i=0;i<leaves.length;i++){
     const leaf=j[leaves[i]];
     leaf.position.set(-Math.sin(i*step)*radius,Math.cos(i*step)*radius,0);

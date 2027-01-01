@@ -4,35 +4,45 @@ import type { Enemy, Level } from '../level';
 import { ENEMY_ROSTER } from './catalog';
 import { enemyElasticPulse, flex } from './elasticity';
 import { ease } from './motion';
-import { enter, faceYaw, sees } from './tactics';
+import { enter, faceYaw, PlayerApproach, sees } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
-type World=Pick<Level,'playerPos'|'nearbyFloorY'|'projectilePathBlocked'|'walls'|'crates'>;
+type World=Pick<Level,'playerPos'|'nearbyFloorY'|'projectilePathBlocked'|'walls'|'crates'|
+  'enemyTargetBoard'|'enemyTargetGrounded'|'enemyBoardVelocity'>;
 const {size:[w,h]}=ENEMY_ROSTER.pounce;
 const WIND=.6, TRACK=.25, FLIGHT=.6, REST=1.05, MIN=1.65, TURN=5.4, EPS=1e-6;
-const reach=(e:Enemy)=>Math.min((e.x1-e.x0)/2,.95*e.speed);
+export function leapLimit(range:number,speed:number){
+  const r=Math.min(range,.95*speed);
+  return r>=MIN?r:0;
+}
+const reach=(e:Enemy)=>leapLimit((e.x1-e.x0)/2,e.speed);
 const duration=(e:Enemy,d:number)=>Math.max(FLIGHT,d/e.speed);
 const recovery=(seconds?:number)=>Math.max(.65,seconds??REST);
 const height=(d:number)=>1.45+.12*d;
 const distance=(a:Vector3,b:Vector3)=>Math.hypot(a.x-b.x,a.z-b.z);
 const point=new Vector3(), next=new Vector3(), ray=new Ray(), cover=new Box3();
 
+const approach=new PlayerApproach();
+
 /** Allow for the tell AND the time it takes to meet a runner. First
  * test the longest intercept. Solve the shorter one before showing it,
  * so a full run and a board approach need different landing points. */
 function aim(e:Enemy,world:World,left:number){
-  const m=e.mind,p=e.group.position,at=world.playerPos,v=m.playerVelocity;
+  const m=e.mind,p=e.group.position,at=world.playerPos;
   const dx=at.x-p.x,dz=at.z-p.z,d=Math.hypot(dx,dz),radius=reach(e);
-  if(radius<MIN||d<MIN||Math.abs(at.y-p.y)>2.4)return false;
+  if(!radius||d<MIN||Math.abs(at.y-p.y)>2.4)return false;
+  const v=approach.read(e,world);
   let lo=FLIGHT,hi=duration(e,radius);
+  const furthest=approach.leadTime(left+hi);
   if(e.state==='watch'&&(dx*v.x+dz*v.z>d||
-    Math.hypot(dx+v.x*(left+hi),dz+v.z*(left+hi))>radius))return false;
+    Math.hypot(dx+v.x*furthest,dz+v.z*furthest)>radius))return false;
   for(let i=0;i<8;i++){
-    const mid=(lo+hi)/2;
-    if(Math.hypot(dx+v.x*(left+mid),dz+v.z*(left+mid))>mid*e.speed)lo=mid;
+    const mid=(lo+hi)/2,t=approach.leadTime(left+mid);
+    if(Math.hypot(dx+v.x*t,dz+v.z*t)>mid*e.speed)lo=mid;
     else hi=mid;
   }
-  point.set(dx+v.x*(left+hi),0,dz+v.z*(left+hi)).clampLength(0,radius);
+  const t=approach.leadTime(left+hi);
+  point.set(dx+v.x*t,0,dz+v.z*t).clampLength(0,radius);
   // Someone already crossing the post gets a clean pass. Never launch
   // backwards, including on a fast board or a checkpoint discontinuity.
   if(point.x*dx+point.z*dz<(MIN-.35)*d)return false;

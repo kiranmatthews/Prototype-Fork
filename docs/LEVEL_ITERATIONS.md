@@ -26449,3 +26449,36 @@ deliberate misses at 300 m and 900 m.
 Level validation, Character Lab, all 52 player clips, `test-storm.mjs`
 and `test-set-pieces.mjs` passed. The waterwheel editing and chase
 turn tests failed here and on the unchanged parent revision.
+
+## 2027-01-01 — Enemy scale, approach distance and course placements
+
+The first playable size and approach tools passed their browser checks
+about 64 minutes after the brief. The subsequent pass covered course
+placement, attack timing, hit detection, slopes and editor integration.
+[Enemy size, reach and reaction time](ENEMY_SCALE_AND_REACH.md) records
+the measurements, reference material, playtest setups and remaining limits.
+
+The research compared 416 recorded encounters with 273 enemy placements
+and two moving rails in the 35 active courses. The lab now measures all
+39 posed rigs beside the default 2.72 m Boneman. Twenty changed height.
+Seven new placement presets use the medians for moving actors. The course
+picker can load a specific placement, and the editor shows movement,
+wake, sight and strike limits and opens a test with the selected settings.
+
+Running, charging and grinding tests covered close jumps, moving pads,
+weapon clearance, group turns and shoulder checks. Across 192 jumps at
+the spin counter, hits with over 8 cm of clearance fell from 11 to zero.
+The tightest interceptor warning from rest grew from 23 to 29 ticks.
+Seventeen current placements gained floor following. The campaign
+census used source data. Controller tests targeted changed encounters
+and nearby checkpoints.
+
+On the original Jungle Ruins course the last spring now turns inside
+a terrain seam. Its worst sole error dropped from 10.3 to 3.0 cm.
+The same controller tested ten arrivals each for a pass, a spin and a
+stomp on each of five paths. All 150 trials worked. The retained path
+kept the original centre and speed with 40 cm less travel at each end.
+
+The lab exported all 39 bind poses and motion takes to Blender. At
+native resolution, Chromium checked all 35 courses, both directions of
+fire and undo, redo, save and reload of a gun’s reach in a user course.

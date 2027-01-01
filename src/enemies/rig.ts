@@ -88,13 +88,13 @@ export function createRig(kind:RigKind) {
     const head=joint('Head',neck,0,(quad?.015:.085)*h,quad?length*.058:0);
     part(pelvis,'round',frame,[w*.62,h*.21,length*.4]);
     part(spine,'pin',seam,[w*.43,h*.2,w*.37]);
-    part(chest,'round',shell,[w*(quad?.91:.73),h*(quad?.43:.34),length*(quad?.82:.5)]);
-    part(head,'round',frame,[w*(small?.54:.45),h*.23,w*.39]);
-    if(!rail)part(head,'box',pad,[w*.28,h*.05,w*.045],[0,.01*h,w*.185]);
+    part(chest,'round',shell,[w*(quad?.91:.73),h*(quad?.43:.34),length*(quad?.82:small?.65:.5)]);
+    part(head,'round',frame,[w*(small?.61:.45),h*.23,w*(small?.51:.39)]);
+    if(!rail)part(head,'box',pad,[w*.28,h*.05,w*.045],[0,.01*h,w*(small?.247:.185)]);
     if(small){
       const cap=joint('Crown',root,0,h);
-      part(cap,'pin',frame,[.57*w,.072*h,.51*w],[0,-.062*h,0]);
-      part(cap,'pin',pad,[.53*w,.034*h,.47*w],[0,-.017*h,0]);
+      part(cap,'pin',frame,[.69*w,.072*h,.63*w],[0,-.062*h,0]);
+      part(cap,'pin',pad,[.65*w,.034*h,.59*w],[0,-.017*h,0]);
     }
     for(const side of sides){
       const sign=side==='Left'?1:-1;

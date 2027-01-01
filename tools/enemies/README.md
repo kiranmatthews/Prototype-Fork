@@ -2,6 +2,18 @@
 
 Use the [motion inspector](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=shover) to test a type before drawing a character around it. The [encounter guide](../../docs/ENEMY_ENCOUNTERS.md) lists the decisions and counters.
 
+## Size and range
+
+[Size vs Boneman](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=grunt&view=scale) places the animated proxy and Boneman’s standing rig at the same scale. The number follows the posed vertices. Top contact, the rail or the water level is reported separately. For the review method, measured values and counterplay see [Size, reach and reaction time](../../docs/ENEMY_SCALE_AND_REACH.md).
+
+[Approach](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=striker&view=range&setup=wharf) runs one opponent against a passive probe at constant speed. Choose the open lane, a new editor placement, a Wharf encounter or **Browse courses**. The last option reads shipped campaign sources and ignores browser edits. An editor link carries the selected behaviour settings. The lane retains a patrol’s axis and faces directed attacks toward the approach. Fixed-height fliers use lab clearance. Open the course for the actual surroundings and height.
+
+- Choose a pace, including the downhill cap or perfect rail exit for fast sections. Then press **Finish pass** for all 60 Hz steps. Negative distances are beyond the original post. First change, aim lock and first contact can occur at very different times. Hover a reading for its tick. Some actors never lock.
+- Enable **Pause on first contact**, then move sideways or restart. To test a late dodge, step to the first lock, choose **Sidestep** and finish. The probe records overlaps. It cannot score, fight back or reproduce a rider’s reaction to impact.
+- Run `node tools/enemies/measure-courses.mjs` for the live source census. `node tools/enemies/check-sightlines.mjs`, `node tools/enemies/check-course-encounters.mjs` and `BASE_URL=http://localhost:5173/ node tools/test-enemy-scale-browser.mjs` cover the posed measurements, selected routes and lab controls. Point the browser check at a running development or release server.
+
+For the editor, run `node tools/test-enemy-editor-browser.mjs http://localhost:5173/` with the game running at that address. On a user-created course, `await editor.inspect(index, true)` reports `fields.fireRange` on direct and laser posts. Pass `{fireRange:26.5}` with the inspected index and level ID to `editor.edit`. Zero restores the default. The test checks the selected guide and link again after undo, redo and save followed by reload. Use the project’s Vite preview for a production bundle so the local font service can supply the matching artwork before the commit is published.
+
 ## Inspect a pose
 
 1. Select a behaviour. Move the blue player with the sliders or use **Approach**, **Sidestep** and **Retreat**. Add the wall at 3 m to break sight. The simulation runs the same level and state updates as the game. The blue player tests passive contact. Raise its feet, toggle **Crouching** or choose **Pause on first contact**. The sliders show distances in metres. For swimmers the grid marks the surface. The intercept starts with the test player immersed at the normal idle depth. A red probe shows body, attack, projectile or shove contact on the indicated simulation frame. You can reposition the probe while paused. Use the wharf for moving landings, player attacks, damage, jumping and riding. **Play this encounter** loads the selected type on the [practice wharf](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=enemy-lab) with a supported approach and the live counter card.

@@ -35,6 +35,9 @@ import * as THREE from "three";
 import { COLOURED_GEMS } from "./colouredGems";
 import {ENEMY_KINDS} from './enemies/types';
 import {ENEMY_NAMES,ENEMY_ROSTER} from './enemies/catalog';
+import { enemyGuide, reachText } from './enemies/placementGuide';
+import { reviewPath } from './enemies/corridor';
+import {fireReach, GUN} from './enemies/ranges';
 import {enemyQuarter, enemyFacingLabel, isDirectionalEnemy} from './enemies/direction';
 import { validVerticalLoop } from "./verticalLoop";
 import { EditorEnvironment, courseSettings, portableCourseCopy, setTraversalSwitch, traversalSwitches, wrapForSpawn } from "./editorEnvironment";
@@ -2661,7 +2664,7 @@ export class Editor {
     const { piece, origin } = this.resolvePlacement(spec);
     const mesh = this.placement?.mesh ?? this.previewBox();
     if (this.placement?.guide) this.removeHelper(this.placement.guide);
-    const guide = platformGuide(piece);
+    const guide = platformGuide(piece) ?? enemyGuide(piece, undefined, piece.foe === "railRider" ? this.getLevel() : undefined);
     this.placement = { piece, mesh, guide };
     if (guide) this.scene.add(guide);
     this.playtest!.posePreview(mesh, piece);
@@ -2831,6 +2834,10 @@ export class Editor {
       minefieldIds: this.data.minefields?.map(f => f.id) ?? [],
       group, groupIndices: group === undefined ? [] : this.groupMembers(group),
       switchLinks: c && this.switchLinks(c),
+      enemyReview: single && (single.t === "enemy" || single.t === "grindosaurus") ? {
+        reach: reachText(single.t === "grindosaurus" ? single.t : single.foe ?? "grunt", single),
+        scale: reviewPath(single, "scale"), approach: reviewPath(single, "range"),
+      } : undefined,
       selection: [...this.sel], index: this.selected, name: c?.nm || (c?.t === "crate" ? pieceLabel(c) : undefined),
       type: c?.t, preset: c && elementType(c), kind: c?.kind ?? (c?.t === "crate" ? "wood" : undefined), position: c?.p.slice(),
       ...this.playtest?.describe(this.data, this.selected),
@@ -4693,7 +4700,9 @@ export class Editor {
     if (!c) return;
     const links = this.switchLinks(c);
     const connected = links?.targets ?? links?.switches;
-    if (!connected?.length) return platformGuide(c);
+    if (!connected?.length) return platformGuide(c) ?? enemyGuide(c,
+      c.t === "enemy" ? this.getLevel().enemies.find(e => e.group.userData.editorIdx === index)?.homePosition?.y : undefined,
+      c.foe === "railRider" ? this.getLevel() : undefined);
     const anchor = (i: number) => {
       const box = this.boxFor(i);
       if (!box || box.isEmpty()) return new THREE.Vector3(...this.data.components[i].p);
@@ -8434,6 +8443,7 @@ export class Editor {
     get: () => string,
     set: (v: string) => void,
     anyLabel?: string,
+    title?: (value: string) => string,
   ): HTMLElement {
     const row = document.createElement("div");
     row.className = "ed-row";
@@ -8446,6 +8456,7 @@ export class Editor {
       const opt = document.createElement("option");
       opt.value = value;
       opt.textContent = text;
+      if (title) opt.title = title(value);
       sel.appendChild(opt);
     }
     sel.value = get();
@@ -9384,6 +9395,33 @@ export class Editor {
       row.append(label, checkbox);
       this.propsEl.appendChild(row);
     };
+    const reviewEnemy = () => {
+      const row = document.createElement("div");
+      row.className = "ed-row";
+      const compare = document.createElement("a"), approach = document.createElement("a");
+      for (const link of [compare, approach]) {
+        link.style.color = "#8ce5e0";
+        link.target = "_blank";
+        link.rel = "noopener";
+        row.appendChild(link);
+      }
+      compare.textContent = "Size vs Boneman →";
+      compare.href = reviewPath(c, 'scale');
+      approach.textContent = "Test approach →";
+      approach.title = "Test these settings on a flat lane. The course and its cover stay in the editor.";
+      this.propsEl.appendChild(row);
+      const limits = document.createElement("div");
+      limits.className = "ed-dim";
+      limits.title = "Limits at the post on level ground. Speed, height, cover and footing can change the encounter.";
+      this.propsEl.appendChild(limits);
+      const sync = () => {
+        approach.href = reviewPath(c, 'range');
+        limits.textContent = reachText(c.t === 'grindosaurus' ? c.t : c.foe ?? 'grunt', c);
+      };
+      sync();
+      approach.addEventListener('click', sync);
+      return sync;
+    };
     const { flags, axis } = platformControls(c);
     const elements = elementControls(c, this.data);
     const switchRow = (key: ElementFlag, label: string) => {
@@ -9394,7 +9432,8 @@ export class Editor {
       const option = elements.choices[key];
       if (!option) return;
       this.propsEl.appendChild(this.pickRow(label, option.choices.map(v => [v, names[v]]),
-        () => option.value, option.set));
+        () => option.value, option.set, undefined,
+        key === "foe" ? v => ENEMY_ROSTER[v as keyof typeof ENEMY_ROSTER].counter : undefined));
     };
     const help = (message: string) => {
       const note = document.createElement("div");
@@ -11036,15 +11075,16 @@ export class Editor {
       if (!PROP_FAMILIES.includes(dk as PropFamily))
         this.propsEl.appendChild(note);
     } else if (c.t === "grindosaurus") {
-      num("patrol ±", () => c.range ?? 4, (v) => (c.range = Math.max(0, v)), 0.5);
-      num("patrol speed", () => c.speed ?? 1.5, (v) => (c.speed = Math.max(0, v)), 0.25);
+      const sync = reviewEnemy();
+      num("patrol ±", () => c.range ?? 4, v => { c.range = Math.max(0, v); sync(); }, 0.5);
+      num("patrol speed", () => c.speed ?? 1.5, v => { c.speed = Math.max(0, v); sync(); }, 0.25);
       num(
         "required coverage",
         () => c.coverage ?? 0.65,
-        (v) => (c.coverage = THREE.MathUtils.clamp(v, 0.1, 1)),
+        v => { c.coverage = THREE.MathUtils.clamp(v, 0.1, 1); sync(); },
         0.05,
       );
-      num("patrol yaw °", () => c.yaw ?? 0, (v) => (c.yaw = v), 15);
+      num("patrol yaw °", () => c.yaw ?? 0, v => { c.yaw = v; sync(); }, 15);
       const note = document.createElement("div");
       note.className = "ed-dim";
       note.textContent =
@@ -11057,10 +11097,17 @@ export class Editor {
       const hint = document.createElement("div");
       hint.className = "ed-dim";
       hint.textContent = role.counter + (c.foe==='railRider'?
-        ' Place its base within 0.4 m of a single grindable rail, clear of the ends.':
+        ' Place its base within 0.4 m of a single grindable rail, clear of the ends. A red ring means no usable rail.':
         c.foe==='sideswipe'?' Face along the rider’s direction of travel.':
         c.foe==='roadblock'?' Face oncoming riders.':'');
       this.propsEl.appendChild(hint);
+      const sync = reviewEnemy();
+      const key = document.createElement("div");
+      key.className = "ed-dim";
+      const refreshKey = () => { key.innerHTML = c.foe === "railRider" ? '<span style="color:#54eeff">Travel</span> · <span style="color:#ff826e">Unbound</span>' : '<span style="color:#54eeff">Travel</span> · <span style="color:#ffce69">Notice</span> · <span style="color:#ff826e">Reach</span>' +
+        (c.wake ? ' · <span style="color:#cdabff">Wake</span>' : ''); };
+      refreshKey();
+      this.propsEl.appendChild(key);
       const stationary = role.movement === "post";
       const radial = role.movement === "radius";
       const quarter = enemyQuarter(c.yaw);
@@ -11070,25 +11117,35 @@ export class Editor {
           role.movement === "pool" ? "swim radius" :
             c.foe === "guard" ? (alongZ ? "block ±z" : "block ±x") : c.foe === "orbit" ? "loop radius (m)" : c.foe==="striker" ? "chase radius (m)" : radial ? "reach (m)" : alongZ ? "patrol ±z" : "patrol ±x",
           () => c.range ?? role.range,
-          (v) => (c.range = Math.max(0, v)), .5, "range",
+          v => { c.range = Math.max(0, v); sync(); }, .5, "range",
         );
         num(
           "speed",
           () => c.speed ?? role.speed,
-          (v) => (c.speed = Math.max(0, v)),
+          v => { c.speed = Math.max(0, v); sync(); },
         );
       }
-      switchRow("omni", "360° aim");
+      if (c.foe === "sentry" || c.foe === "burst") {
+        num("fire reach (m)", () => fireReach(c.foe!, c.fireRange), v => {
+          if (v <= 0) delete c.fireRange;
+          else c.fireRange = fireReach(c.foe!, v);
+          sync();
+        }, .5);
+        hint.textContent += ' Fires from ' + GUN.inner + ' m out. Set reach between ' +
+          GUN.min + ' and ' + GUN.max + ' m. Zero restores ' + fireReach(c.foe) + ' m. Wake starts the clock.';
+        switchRow("omni", "360° aim");
+      }
       if (c.foe === "carrier")
         choiceRow("carry", "carries", Object.fromEntries(CARRIED_KINDS.map(kind => [kind, kind])));
       // (0 stands for "not given": the round is the kind's own, and begins with the level)
       const given = (label: string, key: "wake" | "phase" | "cycle", step: number, most: number): void =>
-        num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; }, step);
+        num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; sync(); refreshKey(); }, step);
       if (c.foe && ['striker','shover','swoop','bounder','runner','intercept','pounce','duelist','nest','cable','dropper','roadblock','sideswipe','railRider','antiAir'].includes(c.foe)) {
         for (const key of ['windup','recovery'] as const) {
           num(key + ' s (0 = default)', () => c[key] ?? 0, v => {
             if (v <= 0) delete c[key];
             else c[key] = Math.max(.25,Math.min(v,key==='windup' ? 5 : 8));
+            sync();
           },.05);
         }
       }
@@ -11099,7 +11156,7 @@ export class Editor {
       switchRow("terrainSupports", "follow slopes");
       const directional = isDirectionalEnemy(c.foe);
       if (directional || c.foe==='striker' || !stationary && !radial && role.movement !== "pool") {
-        num("yaw °", () => c.yaw ?? 0, v => { c.yaw = enemyQuarter(v) * 90; }, 90);
+        num("yaw °", () => c.yaw ?? 0, v => { c.yaw = enemyQuarter(v) * 90; sync(); }, 90);
         const axisBtn = document.createElement("button");
         axisBtn.className = "ed-btn";
         axisBtn.textContent = directional

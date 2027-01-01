@@ -1,8 +1,9 @@
 import {Box3, Raycaster, Vector3, type Intersection} from 'three';
 import type {Enemy, Level} from '../level';
 import {ENEMY_ROSTER} from './catalog';
+import {GUN} from './ranges';
 
-export const LASER={lock:20/60,charge:56/60,live:36/60,rest:74/60,pivot:.61,range:32,radius:.14} as const;
+export const LASER={lock:GUN.lock,charge:GUN.laserCharge,live:36/60,rest:74/60,pivot:GUN.pivot,radius:.14} as const;
 const SIDES=12, EPS=1e-7;
 const rim=Array.from({length:SIDES},()=>new Vector3());
 const right=new Vector3(), up=new Vector3(), normal=new Vector3(), edge=new Vector3();

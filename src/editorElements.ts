@@ -1,7 +1,7 @@
 import type { CustomComponent } from './level';
 import { LADDER, RIGGING } from './ladder';
 import { createLoopMeshData } from './loopRide';
-import { ENEMY_ROSTER } from './enemies/catalog';
+import { corridorLane } from './enemies/corridor';
 import { THORN_DEFAULT_SIZE } from './proceduralThorns';
 import { cueDeck, deckAction, deckBlock, isDeckBlock } from './editorCues';
 
@@ -112,8 +112,8 @@ const pathHint = 'XYZ marks the start. Double-click in a work view to move nodes
 const leg = LADDER.length;
 
 export function makeEnemy(foe: NonNullable<CustomComponent['foe']>, p: Point): CustomComponent {
-  const { range, speed } = ENEMY_ROSTER[foe];
-  return { t: 'enemy', p, foe, range, speed, ...(foe === 'runner' ? { yaw: 90 } : {}) };
+  return { t: 'enemy', p, foe, ...corridorLane(foe),
+    ...(foe === 'runner' ? { yaw: 90 } : foe === 'sideswipe' ? { yaw: 180 } : {}) };
 }
 
 export function poolCycle(id: number): NonNullable<CustomComponent['tide']> {
