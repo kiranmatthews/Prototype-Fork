@@ -25776,3 +25776,44 @@ left 21/29 with no gem. The next run cleared 29/29 and earned the
 gem in 55.75 seconds. Neither run had a death or console error.
 The linked run with `--all --slide --bonus` returned 29 crates to
 the midway and finished with 142 + 29 = 171 and the gem.
+
+## 2027-01-01 — Sky Bridge Bonus · keeping the bell and crown on the puzzle route
+
+About **nine minutes from the shortcut review request to the first
+revised 22/22 clear**. The previous test missed the extra height from
+charging a jump while crouched. With a double jump and a spin, the
+player could collect the practice pair from the first lid, ring the
+bell from the second, and sweep the crown from the bare bridge.
+
+The [hatches](../src/levels/sky-bridge-bonus.ts) each cover a rope net.
+The first slam teaches the rebound. Cross the second hatch and hit the
+keeper’s switch to reveal two steel crates. Slam through the straps,
+follow the fruit up and double jump left. Landing on the steel gives
+the camera time to show the bell above the player. An early slam now
+allows another try, with the perch and lockers still locked.
+
+A delayed spin off the first revision’s high springs reached a wing of
+the crown. An extra cloud stair separates the higher timber bridge
+from the tower. Keep an arrow on its striped support and hold Jump on
+landing. Bounce inward and double jump to collect the three lockers.
+Only then break the supports. The short route still pays five crates
+and leaves both switches untouched.
+
+A slide jump back from the new perch, followed by a double jump,
+could stomp or grind the practice pair. A third step on the approach
+moves the pair beyond that glide. Each of the upper two steps now has
+a supply crate. All 18 slide attempts left the high rows intact. Both
+piers gave a clean sweep of the crown.
+
+The [physics checks](../tools/test-sky-bonus-crates.mjs) cover charged
+crouch jumps, mounted ollies, grind exits, an attempted rail catch,
+an early slam, broken supports and glides in both directions. All 2,451
+ground samples, 13 drops and 36 low approaches passed. A separate
+test on foot and on the board covered 112 impacts at 32 m/s and 108
+side approaches. The player stayed on the bridge as it dipped 51 cm.
+
+At MAX in Chromium (1280 × 720), the new approach and perch led
+to a 22/22 clear in 75.68 s with the gem, no deaths and no console
+or asset errors. The surface scans found no overlapping opaque faces
+within 2 mm on the revised approach, at the bell or on the bridge.
+The level validator and TypeScript passed.

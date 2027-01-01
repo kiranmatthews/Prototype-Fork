@@ -6,14 +6,14 @@ import { SKY_BRIDGE_LEVEL } from './sky-bridge';
 
 type P = [number, number, number];
 const crest = 3.15, killY = -10;
-const springs = 20, lockers = 21;
+const perch = 20, lockers = 21;
 // The iron bands are 1.035 boxes wide. Leave daylight between neighbours
 // and clear the outside straps at the two stone lips after crate enlargement.
 const hatchSpacing = 1.05;
 const hatchHalfWidth = (radius:number) => CRATE_SIZE*(.5+radius*hatchSpacing)+.03;
 
-/** Cross the second hatch intact to arm the catch below it. Breaking it
- * opens the way UP to the bell. The timber route always reaches the exit. */
+/** Cross to the keeper to reveal the bell perch. The second hatch
+ * hides the net that launches the player onto it. The timber route always reaches the exit. */
 export function createSkyBridgeBonus(name: string): BonusCourse {
   const components: CustomComponent[] = [];
   const put = (c: CustomComponent) => components.push(c);
@@ -21,7 +21,7 @@ export function createSkyBridgeBonus(name: string): BonusCourse {
     put({t:'decor', dkind, p, s, nm, color, yaw, solid:false, scenerySolid:false, grp:90});
   const fruit = (x:number, y:number) => put({t:'wumpa',p:[x,y,0],grp:2});
   const crate = (nm:string, x:number, y:number, kind:CustomComponent['kind']='wood', grp=2, strapped=false) =>
-    put({t:'crate',p:[x,y,0],kind,nm,grp,...(strapped?{strapped}:{}),
+    put({t:'crate',p:[x,y,0],kind,nm,grp,...(strapped?{strapped,exactCrateY:true}:{}),
       ...(grp!==2 && kind!=='bang'?{outline:true}:{})});
 
   // Polygon courts and cloud roads supply a floor but no side collision.
@@ -51,96 +51,112 @@ export function createSkyBridgeBonus(name: string): BonusCourse {
       [2.55,.16,.42],'Timber chevron at the cloud lip','#e5ae69',90-side*17);
   };
 
-  // The first hatch rests directly on a working bed. A slam removes all
-  // three straps and the steel kicks the player up through the hanging pair.
+  // A charged crouch jump from the lid outclimbs a steel arrow underneath
+  // it. Recess a rope net instead. The slam itself earns the high rebound.
+  const net = (x:number, top:number, half:number, nm:string) =>
+    put({t:'trampoline',p:[x,top-.5,0],s:[2*half-.12,.36,3.2],
+      bounce:20,amp:1.32,grp:1,nm});
   const firstHalf = hatchHalfWidth(1);
-  court(-11,7-firstHalf,0,'Cloudhead temple',true);
-  court(7+firstHalf,13,0,'Lower bridgehead');
+  court(-23,-5-firstHalf,0,'Cloudhead temple',true);
+  court(-5+firstHalf,1.5,0,'Lower bridgehead');
+  net(-5,0,firstHalf,'Practice net');
   for(const side of [-1,1]){
-    crate('Temple offering',-1+side*pitch/2,0);
-    crate('Hanging pair',7+side*pitch/2,7.9);
+    crate('Temple offering',-13+side*pitch/2,0);
+    crate('Hanging pair',-5+side*pitch/2,11.85);
   }
-  crate('Temple offering cap',-1,pitch);
-  for(const i of [-1,0,1]){
-    const x=7+i*pitch*hatchSpacing;
-    crate('Open spring',x,-CRATE_SIZE,'metalbounce');
-    crate('Practice hatch',x,pitch-CRATE_SIZE,'wood',2,true);
-  }
-  fruit(7,3.4);fruit(7,5.8);
+  crate('Temple offering cap',-13,pitch);
+  for(const i of [-1,0,1])crate('Practice hatch',-5+i*pitch*hatchSpacing,0,'wood',2,true);
+  for(const y of [3.4,5.5,7.6,9.7])fruit(-5,y);
 
-  cloud(15,20.5,1.05,23747,'First cloud stair');
+  // A slide jump and glide back from the perch must fall short of
+  // the hanging pair, including the grind catch above their lids.
+  cloud(3.5,10,.7,22554,'First cloud stair');
+  cloud(12,20.5,1.4,23747,'Middle cloud stair');
   cloud(22.5,28.5,2.1,24940,'Upper cloud stair');
-  for(const [i,x] of [14,21.5,29.5].entries())fruit(x,2.4+1.05*i);
-  for(const side of [-1,1])crate('Stair supplies',25.5+side*pitch/2,2.1);
+  for(const [x,y] of [[2.5,2.1],[11,2.8],[21.5,3.5],[29.5,4.5]])fruit(x,y);
+  crate('Stair supplies',16.25,1.4);
+  crate('Stair supplies',25.5,2.1);
 
-  // Leave air between the lid and the ghost springs. The lid must stay up
-  // until the slam, even while its catch is still just an outline.
+  // Only the net can put the player above the keeper's perch.
+  // Leave a clear vertical lane up the middle, then turn left to land.
   const half = hatchHalfWidth(2);
   court(30.5,37-half,crest,'Bell tower approach');
-  court(37+half,47,crest,'Lock keeper’s court');
+  court(37+half,46,crest,'Lock keeper’s court');
+  net(37,crest,half,'Bell tower net');
   for(const i of [-2,-1,0,1,2]){
     const x=37+i*pitch*hatchSpacing;
     crate('Bell tower hatch',x,crest,'wood',2,true);
-    crate('Hidden spring',x,crest-.48-CRATE_SIZE,'metalbounce',springs);
   }
-  crate('Lock keeper’s switch',43,crest,'bang',springs);
-  crate('Cloud bell',37,12.5,'bang',lockers);
-  for(const y of [5.9,7.65,9.4,11.15])fruit(37,y);
+  // Give the camera a new floor at the turn. With another automatic
+  // bounce the bell would pass behind the bonus heading during the hit.
+  for(const side of [-1,1])crate('Bell perch',33.4+side*pitch/2,12.35,'metal',perch);
+  crate('Lock keeper’s switch',43,crest,'bang',perch);
+  crate('Cloud bell',33.4,20.1,'bang',lockers);
+  for(const [x,y] of [[37,5.9],[37,8],[37,10.1],[37,12.2],[35.7,14.1],[33.4,15.3],[33.4,17],[33.4,18.7]])fruit(x,y);
   fruit(40.6,crest+1.5);
 
-  // The bell fills the arc above the loaded bridge. Either striped pier
-  // gives several tries at the crown before the player cashes in the stack.
-  court(57,63,crest,'Far bridgehead');
-  const bridgeSpan:CustomComponent['bridgeSpan']=[[47,crest,0],[57,crest,0]];
-  put({t:'platform',p:[52,crest-.09,0],s:[5,.18,10],yaw:90,bridgeSpan,
+  // The extra stair keeps even a long glide from the bell short of
+  // the lockers. The higher bank also rules out a direct net launch.
+  cloud(48,53,4.725,25309,'Bell tower stair');
+  fruit(47,6);fruit(54,7.5);
+  const deck=6.3;
+  court(55,61,deck,'Near bridgehead');
+  court(71,77,deck,'Far bridgehead');
+
+  // A held arrow rebound from either pier reaches the crown. Breaking
+  // its striped foot first brings the arrow down out of range.
+  const crown = deck+12.35;
+  const bridgeSpan:CustomComponent['bridgeSpan']=[[61,deck,0],[71,deck,0]];
+  put({t:'platform',p:[66,deck-.09,0],s:[5,.18,10],yaw:90,bridgeSpan,
     tex:'bridge-timber',color:'#ffffff',grp:1,nm:'Suspended locker bridge'});
   for(const side of [-1,1]){
     put({t:'decor',dkind:'braidedrope',bridgeSpan,solid:false,grp:90,yaw:90,
-      p:[52,crest+SUSPENSION_BEARER_Y,side*SUSPENSION_BEARER_X],
+      p:[66,deck+SUSPENSION_BEARER_Y,side*SUSPENSION_BEARER_X],
       s:[2*SUSPENSION_BEARER_RADIUS,2*SUSPENSION_BEARER_RADIUS,10.8],nm:'Lower bearer rope'});
-    const x=52+side*6;
-    crate('Locker foot',x,crest,'wood',lockers);
-    crate('Striped pier',x,crest+pitch,'multihit',lockers);
-    crate('Crown wing',52+side*pitch,crest+8.65,'wood',lockers);
-    fruit(52+side*3.5,crest+5.6);
+    const x=66+side*6;
+    crate('Striped pier',x,deck,'multihit',lockers);
+    crate('Pier arrow',x,deck+pitch,'bouncy',lockers);
+    crate('Crown wing',66+side*pitch,crown,'wood',lockers);
+    fruit(66+side*5,deck+5.8);
+    fruit(66+side*3.4,deck+9.35);
   }
-  crate('Crown life',52,crest+8.65,'life',lockers);
+  crate('Crown life',66,crown,'life',lockers);
 
   // As in the parent's descent, the last cloud gives way to a green bank.
-  cloud(65,71,1.05,26133,'Leeward stair');
-  court(73,89,-1.05,'Moss temple',true);
-  for(const [x,y] of [[64,3.9],[67,2.15],[70,2.15],[72,1.7],[75,.05],[77,.05]])fruit(x,y);
-  for(const x of [74,87]){
+  cloud(79,85,2.625,26133,'Leeward stair');
+  court(87,103,-1.05,'Moss temple',true);
+  for(const [x,y] of [[78,7.05],[81,3.725],[84,3.725],[86,3.275],[89,.05],[91,.05]])fruit(x,y);
+  for(const x of [88,101]){
     asset('trialsv2treea',[x,-4,-14],[18,15,16],'Treetops below the cloud line');
     asset('trialsv2fernb',[x,-1.2,-2.2],[4,2.4,3],'Ferns on the temple bank');
   }
-  put({t:'gate',p:[81,-1.05,0],yaw:90,nm:'Return to Sky Bridge',grp:1});
+  put({t:'gate',p:[95,-1.05,0],yaw:90,nm:'Return to Sky Bridge',grp:1});
 
-  for(const [i,x] of [-24,16,32,63,93].entries()){
+  for(const [i,x] of [-30,5,32,63,101].entries()){
     const z=-25-(i%2)*12;
     asset('coastspire',[x,-42,z],[13,46+(i%2)*8,11],'Cloud spire upper cliff','#dbe6eb',i*63);
     asset('coastv2buttress',[x,-105,z],[18,76,16],'Cloud spire below view','#d0dfe4',i*63);
   }
-  for(const [i,[x,y,z,w,d]] of [[-15,-7,-18,18,12],[14,-6,-28,22,14],[45,-8,-16,20,12],[76,-5,-24,18,12]].entries())
+  for(const [i,[x,y,z,w,d]] of [[-21,-7,-18,18,12],[14,-6,-28,22,14],[45,-8,-16,20,12],[83,-5,-24,18,12]].entries())
     put({t:'platform',p:[x,y-.09,z],s:[w,.18,d],cloudRoad:true,tex:'solid',seed:30803+i*1723,
       solid:false,edgeGrinding:false,grp:90,nm:'Cloudtop floating cumulus scenery'});
 
-  for(const z of [-.83,.83])put({t:'wall',p:[39,-14,z],s:[120,46,.6],invisible:true,grp:3,nm:'Bonus depth boundary'});
-  put({t:'camnode',p:[-14,0,0],radius:0,grp:3});
-  put({t:'camnode',p:[93,-1.05,0],radius:0,grp:3});
-  put({t:'camnode',p:[39,8,0],s:[120,48,18],cameraView:true,radius:1,
+  for(const z of [-.83,.83])put({t:'wall',p:[40,-14,z],s:[146,46,.6],invisible:true,grp:3,nm:'Bonus depth boundary'});
+  put({t:'camnode',p:[-26,0,0],radius:0,grp:3});
+  put({t:'camnode',p:[107,-1.05,0],radius:0,grp:3});
+  put({t:'camnode',p:[40,8,0],s:[146,48,18],cameraView:true,radius:1,
     cameraPosition:[2,8.2,22],cameraTarget:[2,5.6,0],cameraFollowDistance:26,cameraFollowTargetHeight:5.3,
     cameraIntroDistance:0,cameraFov:49,cameraAspect:1.3,grp:3,nm:'Cloudtop side view'});
   const atmosphere=structuredClone(SKY_BRIDGE_LEVEL.atmosphere!);
   // Offset the parent's fog for the longer side camera.
   atmosphere.fogNear!+=20;
   atmosphere.fogFar!+=20;
-  return {rooms:[],actions:[],data:{v:1,name,spawn:[-6,.12,0],killY,hudMode:'bonus',
+  return {rooms:[],actions:[],data:{v:1,name,spawn:[-18,.12,0],killY,hudMode:'bonus',
     sky:SKY_BRIDGE_LEVEL.sky,keepPlayFog:true,atmosphere,cameraAirLift:.85,components,groups:[
       {id:1,nm:'Stairs, temples and suspended bridge',editorOnly:true},
       {id:2,nm:'Hatches and supplies',editorOnly:true},
       {id:3,nm:'Side view',editorOnly:true},
-      {id:springs,nm:'Lock keeper · spring bed'},
+      {id:perch,nm:'Lock keeper · bell perch'},
       {id:lockers,nm:'Cloud bell · hanging lockers'},
       {id:90,nm:'Cliff roots and treetops',editorOnly:true},
     ]}};

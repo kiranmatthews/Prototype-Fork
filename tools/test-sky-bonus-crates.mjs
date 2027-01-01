@@ -5,17 +5,17 @@ import { runThemedBonusJourney } from './themed-bonus-pilot.mjs';
 import { runSkyBridgeBonus } from './sky-bridge-bonus-pilot.mjs';
 
 await withThemedBonusRuntime('bonus-sky-bridge', r => {
-  const {p,l,THREE}=r;
+  const {p,l}=r;
   const key=l.crates.find(b=>b.bang&&b.box.min.y<5);
   const bell=l.crates.find(b=>b.bang&&b!==key);
-  const springs=l.crates.filter(b=>b.metalBounce&&b.wasOutline);
-  const lockers=l.crates.filter(b=>b.wasOutline&&!b.metalBounce);
+  const perch=l.crates.filter(b=>b.metal&&b.wasOutline);
+  const lockers=l.crates.filter(b=>b.wasOutline&&!b.metal);
   const hatch=l.strappedCrates.filter(b=>b.box.min.y>1);
   const closed=()=>{
     assert.equal(p.cratesBroken,0);
     assert.ok(!key.bangUsed&&!bell.bangUsed);
     assert.ok(l.crates.every(b=>b.alive));
-    assert.ok(springs.length&&springs.every(b=>b.pending));
+    assert.ok(perch.length&&perch.every(b=>b.pending));
     assert.ok(lockers.length&&lockers.every(b=>b.pending));
     assert.ok(l.crates.filter(b=>b.multiHit).every(b=>b.hitsRemaining===5));
   };
@@ -37,47 +37,132 @@ await withThemedBonusRuntime('bonus-sky-bridge', r => {
   assert.ok(all.gemEarned&&key.bangUsed&&bell.bangUsed);
   assert.equal(all.deaths,0);
   assert.ok(l.strappedCrates.every(b=>!b.alive));
-  assert.ok(springs.every(b=>b.alive&&!b.pending));
+  assert.ok(perch.every(b=>b.alive&&!b.pending));
   assert.ok(lockers.every(b=>!b.pending&&!b.alive));
   console.log('PASS Cloudtop all-box route and gem',all.cratesBroken,all.frames-direct.frames);
 
   p.respawn(l,true);
   closed();
 
-  // Start on the highest available footing. A double jump and spin must
-  // miss the bell even at the apex of the jump from the unbroken lid.
-  const lid=hatch.find(b=>b.box.min.x<bell.mesh.position.x&&b.box.max.x>bell.mesh.position.x);
-  p.respawn(l,true,false,{position:new THREE.Vector3(bell.mesh.position.x,lid.box.max.y+.12,0),
-    heading:new THREE.Vector3(1,0,0)});
-  r.stepFor(20);
-  const jump=()=>{
-    assert.ok(p.grounded);
-    r.charge(26);r.releaseJump();
-    r.until(()=>p.vVel<.6,{}, {maxFrames:60,label:'hatch jump apex'});
-  };
-  jump();
-  r.tick({jumpHeld:true});r.tick({jumpHeld:false});
-  assert.ok(p.doubleJumpAir);
-  let reach=0;
-  r.until(()=>p.grounded,()=>{
-    if(p.spinning)reach=Math.max(reach,p.crateAttackBox.max.y);
-    return {spinHeld:p.vVel<6};
-  },{maxFrames:140,label:'try to bypass the spring bed'});
-  assert.ok(reach>0&&reach<bell.box.min.y&&!bell.bangUsed);
-
-  // Breaking the crossing before turning the catch on must really drop
-  // the player through it. No temple art or invisible floor can save it.
-  jump();
-  r.tick({grabHeld:true});
-  r.until(()=>p.state==='dead',{}, {maxFrames:160,label:'early slam',allowDeath:true});
-  assert.ok(hatch.every(b=>!b.alive)&&springs.every(b=>b.pending));
+  checkShortcuts(r,key,bell,perch,lockers);
   p.respawn(l,true);
   r.stepFor(20);
   closed();
   assert.ok(p.grounded&&Math.abs(p.pos.x-r.source.spawn[0])<.1);
-  console.log('PASS closed-hatch spin misses, early slam falls, fresh attempt restored');
   checkLandings(r);
-},{maxFrames:16000});
+},{maxFrames:20000});
+
+function checkShortcuts(r,key,bell,perch,lockers) {
+  const {p,l,THREE}=r;
+  const named=name=>l.crates.filter(b=>r.source.components[b.mesh.userData.editorIdx]?.nm===name);
+  const centre=boxes=>boxes.reduce((n,b)=>n+b.mesh.position.x,0)/boxes.length;
+  const practice=named('Practice hatch'), tower=named('Bell tower hatch');
+  const pair=named('Hanging pair'), crown=[...named('Crown wing'),...named('Crown life')];
+  const deck=r.source.components.find(c=>c.bridgeSpan&&c.t==='platform');
+  const spawn=(x,y,dir=1)=>p.respawn(l,true,false,{position:new THREE.Vector3(x,y+.12,0),heading:new THREE.Vector3(dir,0,0)});
+  const apex=(moveX=0)=>r.until(()=>p.vVel<.6,{moveX},{maxFrames:85,label:'jump apex'});
+  function double(moveX=0) {
+    r.tick({moveX,jumpHeld:true});r.tick({moveX,jumpReleased:true});
+    assert.ok(p.airJumpUsed,'Missed the second jump');
+  }
+  // Confirm the launch mode before measuring. Without steering, a long
+  // charge on a stationary player would test another on-foot jump.
+  function attack(mode,target,dir=1) {
+    r.stepFor(16);
+    assert.ok(p.grounded);
+    r.stepFor(mode==='board'?35:26,{jumpHeld:true,moveX:mode==='board'?.14*dir:0,
+      grabHeld:mode==='crouch',grindHeld:mode==='grind'});
+    if(mode==='board')assert.ok(p.freeSkate,'Board did not mount');
+    if(mode==='grind')assert.equal(p.state,'grind');
+    if(mode==='crouch')assert.ok(p.crawling);
+    r.releaseJump();
+    assert.ok(p.vVel>0&&p.state==='air');
+    apex();
+    if(mode!=='grind')double();
+    let reach=0;
+    r.until(()=>p.grounded,()=>{
+      if(p.spinning)reach=Math.max(reach,p.crateAttackBox.max.y);
+      return {spinHeld:true};
+    },{maxFrames:145,label:mode+' spin'});
+    assert.ok(reach>0&&reach<target.box.min.y,mode+' reached '+reach+' against '+target.box.min.y);
+  }
+  for(const mode of ['crouch','board','grind']){
+    spawn(centre(practice),practice[0].box.max.y);
+    attack(mode,pair[0]);
+    assert.ok([...pair,...practice].every(b=>b.alive));
+    // Point away from the keeper so the landing cannot trip the switch.
+    spawn(centre(tower),tower[0].box.max.y,-1);
+    attack(mode,bell,-1);
+    assert.ok(!bell.bangUsed&&!key.bangUsed&&tower.every(b=>b.alive));
+  }
+  // Try to snap onto the revealed high rail from the nearest sealed lid.
+  spawn(tower[0].mesh.position.x,tower[0].box.max.y);
+  l.triggerBang(key);
+  r.stepFor(16);
+  r.stepFor(26,{grabHeld:true,jumpHeld:true});
+  r.releaseJump();apex();double();
+  r.until(()=>p.grounded,()=>{
+    assert.ok(p.state!=='grind'&&p.pos.y<perch[0].box.max.y,'Caught the perch from the lid');
+    return {grindHeld:p.pos.y>tower[0].box.max.y+3};
+  },{maxFrames:110,label:'try to grab the high rail'});
+
+  // An early slam now returns the player to the court. Even a fully
+  // boosted net launch must leave the bell and the bridge outlines locked.
+  spawn(centre(tower),tower[0].box.max.y);
+  r.stepFor(16);r.charge(26);r.releaseJump();apex();r.tick({grabHeld:true});
+  r.until(()=>p.vVel>18,{}, {maxFrames:85,label:'early slam into the net'});
+  assert.ok(tower.every(b=>!b.alive)&&perch.every(b=>b.pending));
+  const towardBell=()=>Math.max(-1,Math.min(1,(bell.mesh.position.x-p.pos.x)*1.5));
+  apex();double(towardBell());
+  r.until(()=>p.grounded,()=>({moveX:towardBell(),spinHeld:true}),{maxFrames:155,label:'try to ring without the keeper'});
+  assert.ok(!bell.bangUsed&&!key.bangUsed&&lockers.every(b=>b.pending));
+  console.log('PASS charged crouch, board, grind, rail grab and early slam cannot skip the locks');
+
+  // Stage the bridge after the bell. Destroy the launchers first and
+  // try again directly under the life, with the hanging row still live.
+  for(const mode of ['crouch','board']){
+    spawn(centre(crown),deck.p[1]+deck.s[1]/2);
+    l.triggerBang(key);l.triggerBang(bell);
+    for(const b of lockers)if(!crown.includes(b))l.breakCrate(b);
+    attack(mode,crown[0]);
+    assert.ok(crown.every(b=>b.alive&&!b.pending));
+  }
+  // Leave the far edge of the perch with a charged crouch jump and
+  // delay the spin until the second apex for maximum travel.
+  const right=perch.at(-1);
+  spawn(right.box.max.x-.1,right.box.max.y);
+  l.triggerBang(key);l.triggerBang(bell);
+  r.stepFor(16);
+  assert.ok(p.grounded);
+  r.stepFor(26,{grabHeld:true,jumpHeld:true});
+  assert.ok(p.crawling);
+  r.tick({moveX:1,jumpReleased:true});
+  apex(1);double(1);apex(1);
+  r.until(()=>p.grounded,{moveX:1,spinHeld:true},{maxFrames:180,label:'glide from the bell'});
+  assert.ok(p.pos.x>key.mesh.position.x&&crown.every(b=>b.alive&&!b.pending));
+  // A slide carries through the double jump and accelerates in a
+  // spin glide. Try both a direct stomp and a delayed rail catch.
+  for(const dir of [-1,1])for(const delay of [0,12]){
+    const edge=dir>0?right.box.max.x:perch[0].box.min.x;
+    spawn(edge-2.05*dir,right.box.max.y,dir);
+    l.triggerBang(key);l.triggerBang(bell);
+    r.stepFor(15);
+    r.stepFor(6,{moveX:dir});
+    r.tick({moveX:dir,grabHeld:true,jumpHeld:true});
+    r.stepFor(4,{moveX:dir,jumpHeld:true});
+    assert.ok(p.sliding);
+    r.tick({moveX:dir,jumpReleased:true});
+    apex(dir);double(dir);
+    let glide=false;
+    for(let i=0;i<160&&!p.grounded&&p.state!=='dead';i++){
+      r.tick({moveX:dir,spinHeld:i>=delay,grindHeld:Math.abs(p.pos.x-bell.mesh.position.x)>9});
+      glide ||= p.airSpinGliding;
+    }
+    assert.ok(glide&&[...pair,...crown].every(b=>b.alive&&!b.pending),'Slide glide bypassed a launcher');
+  }
+  console.log('PASS dismantled piers, long glide and both slide-jump directions leave the high rows intact');
+
+}
 
 function checkLandings({p,l,source,THREE,tick,stepFor}) {
   l.root.updateMatrixWorld(true);
