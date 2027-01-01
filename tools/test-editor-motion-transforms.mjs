@@ -40,9 +40,22 @@ const check = (name, callback) => {
   catch (error) { failures++; console.error(`FAIL ${name}: ${error.stack}`); }
 };
 try {
-  const { Editor, setComponentPosition } = await server.ssrLoadModule("/src/editor.ts");
+  const { Editor, setComponentPosition, PALETTE_SECTIONS } = await server.ssrLoadModule("/src/editor.ts");
   const { elementPresets, elementType } = await server.ssrLoadModule("/src/editorElements.ts");
   const { platformGuide } = await server.ssrLoadModule("/src/editorPlatformGuide.ts");
+  const { platformPresets, makePlatform } = await server.ssrLoadModule("/src/editorPlatforms.ts");
+  check("ADD includes every live placement preset and produces native elements at the work focus", () => {
+    const entries = PALETTE_SECTIONS.flatMap(s=>s.items);
+    const at = new THREE.Vector3(15,4,-12);
+    for (const key of [...Object.keys(elementPresets),...Object.keys(platformPresets)]) {
+      const item = entries.find(e=>e.preview===key);
+      assert.ok(item?.make, key+" missing from ADD");
+      const piece = item.make(at.clone());
+      const preset = elementPresets[key];
+      if (preset) assert.deepEqual(piece,preset.make([at.x,at.y+preset.offset,at.z]),key);
+      else assert.equal(piece.t,makePlatform(key,at.toArray()).t,key);
+    }
+  });
   const { Level, normalizeCustomLevelData, parseCustomLevelJson } = await server.ssrLoadModule("/src/level.ts");
   const editorFor = (data, count = 1) => {
     const editor = Object.create(Editor.prototype);

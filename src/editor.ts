@@ -610,7 +610,7 @@ function loopItem(type: "loop" | "sideLoop" | "wallLoop"): PalItem {
   };
 }
 
-const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
+export const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
   {
     title: "TERRAIN",
     items: [
@@ -1528,8 +1528,41 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
     ],
   },
   {
+    title: "TRIGGERED PLATFORMS",
+    items: (["arrivalPlatform", "withdrawWall", "temporaryPlatform", "burstFloor"] as const).map((type): PalItem => ({
+      label: elementPresets[type].label.toLowerCase(),
+      ...elementItem(type, {
+        arrivalPlatform: "arrive raise lift pop up appear deck",
+        withdrawWall: "withdraw retract opening door gate barrier",
+        temporaryPlatform: "appear vanish timed disappearing deck",
+        burstFloor: "collapse breaking shatter fall away deck",
+      }[type]),
+      icon: x => {
+        x.fillStyle = type === "burstFloor" ? "#ff996d" : "#72e6ba";
+        if (type === "withdrawWall") x.fillRect(2, 2, 4, 14);
+        else if (type === "burstFloor") {
+          x.fillRect(1, 5, 5, 4); x.fillRect(7, 11, 4, 4); x.fillRect(12, 5, 5, 4);
+          return;
+        } else x.fillRect(1, 13, 16, 4);
+        glyph(x, type === "withdrawWall" ? "→" : type === "arrivalPlatform" ? "↑" : "↕", "#d3f5ff");
+      },
+    })),
+  },
+  {
     title: "CAMERA",
     items: [
+      {
+        label: "follow camera", ...elementItem("cameraView", "view camera lens shot zone"),
+        icon: x => {
+          x.fillStyle = "#ee87cf"; x.fillRect(1, 4, 10, 10);
+          x.beginPath(); x.moveTo(12, 7); x.lineTo(17, 4); x.lineTo(17, 14); x.lineTo(12, 11); x.fill();
+          x.fillStyle = "#4f335f"; x.fillRect(3, 6, 5, 4);
+        },
+      },
+      {
+        label: "camera turn", ...elementItem("cameraTurn", "view yaw turn rotate steering zone"),
+        icon: x => glyph(x, "↻", "#ee87cf"),
+      },
       {
         label: "cam node",
         icon: (x) => {
@@ -1614,6 +1647,15 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           glyph(x, "↕", "#3a2f26");
         },
         ...elementItem("stone"),
+      },
+      {
+        label: "triggered boulder", ...elementItem("routedStone", "rolling rock route nodes path chase"),
+        icon: x => {
+          x.fillStyle = "#d49e6b"; x.beginPath(); x.arc(6, 7, 5, 0, Math.PI * 2); x.fill();
+          x.strokeStyle = "#ffdf99"; x.lineWidth = 1.5;
+          x.beginPath(); x.moveTo(2, 14); x.lineTo(10, 14); x.lineTo(16, 8);
+          x.lineTo(12, 8); x.moveTo(16, 8); x.lineTo(16, 12); x.stroke();
+        },
       },
       {
         label: "pendulum",

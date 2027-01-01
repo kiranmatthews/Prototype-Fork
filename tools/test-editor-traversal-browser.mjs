@@ -26,7 +26,8 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   const addTab = page.locator('[aria-controls="level-editor-add"]');
   if (!await catalogue.isVisible()) await addTab.click();
   const workKeys = await catalogue.locator('button[data-preset]').evaluateAll(nodes => nodes.map(n => n.dataset.preset));
-  for (const type of Object.keys(help.elements)) assert.ok(workKeys.includes(type),type+' missing in ADD');
+  const missing = Object.keys(help.elements).filter(type=>!workKeys.includes(type));
+  assert.deepEqual(missing,[],'live presets missing from ADD');
   const filter = catalogue.getByLabel('Find a piece');
   await filter.fill('pressure plates');
   const mined = catalogue.getByRole('button',{name:/mined ground/i});
@@ -39,7 +40,9 @@ await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,
   await button('SELECTION').click();
   await addTab.click();
   for (const [query,key] of [['moving platforms','mover'],['withdrawing platforms','slotstep'],
-      ['vanishing platforms','phasepad'],['sticky floors','sticky'],['loops','loop'],['ropes','ropeswing'],['ladders','ropeladder']]) {
+      ['vanishing platforms','phasepad'],['withdrawing wall','withdrawWall'],['rising platform','arrivalPlatform'],
+      ['temporary platform','temporaryPlatform'],['breakaway floor','burstFloor'],['triggered boulder','routedStone'],
+      ['follow camera','cameraView'],['camera turn','cameraTurn'],['sticky floors','sticky'],['loops','loop'],['ropes','ropeswing'],['ladders','ropeladder']]) {
     await filter.fill(query);
     assert.ok(await catalogue.locator('button[data-preset="'+key+'"]').first().isVisible(),query);
   }
