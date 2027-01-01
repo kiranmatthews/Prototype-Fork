@@ -6,7 +6,8 @@ import { LedgeHandMotion } from './animation/ledgeHands';
 import { airLedgeAhead, poseAirLedge, type AirLedge } from './animation/airLedge';
 import { PANCAKE_SLAM } from './animation/pancakeSlam';
 import { JAK_LEDGE_MOTION } from './animation/ledgeMotion';
-import { createRivalHead, createRivalShirt, attachRivalShorts, type RivalShirt } from './character/rival';
+import type { RivalShirt } from './character/rival';
+import { createBonemanRig } from './character/bonemanRig';
 import { surfaceGrip } from './surfaceBehavior';
 import { onBlownBed } from './buriedCharges';
 import {
@@ -292,7 +293,6 @@ import {
 import {
   CARTOON_GLOVE_POSES,
   blendCartoonGlovePose,
-  createCartoonGlove,
   removeProceduralCartoonGloveSurface,
   setCartoonGlovePose,
   type CartoonGloveRig,
@@ -307,25 +307,21 @@ import {
 } from './character/riggedCartoonHand';
 import {
   STRETCHABLE_BONE_SCHEMA_VERSION,
-  createStretchableBone,
   stretchableBoneTriangleCount,
   type StretchableBoneComponent,
 } from './character/stretchableBone';
 import {
-  createMeshyTorso,
   meshyTorsoTextureDiagnostics,
+  MESHY_TORSO_BOTTOM_Y,
   type MeshyTorsoComponent,
 } from './character/meshyTorso';
 import {
-  MESHY_HEAD_DEFAULT_GAP,
   MESHY_HEAD_EYE_CENTER_Y,
   MESHY_HEAD_VISUAL_CENTER_Y,
-  createMeshyHead,
   meshyHeadTextureDiagnostics,
   type MeshyHeadComponent,
 } from './character/meshyHead';
 import {
-  createMeshyShorts,
   meshyShortsTextureDiagnostics,
   type MeshyShortsComponent,
 } from './character/meshyShorts';
@@ -334,7 +330,6 @@ import {
   PROCEDURAL_FOOTWEAR_CONTACT,
   PROCEDURAL_FOOTWEAR_SCHEMA_VERSION,
   PROCEDURAL_FOOTWEAR_STYLE_ID,
-  createProceduralFootwear,
   type ProceduralFootwearComponent,
 } from './character/proceduralFootwear';
 
@@ -1160,10 +1155,6 @@ const PARK_WALL_GLUE_STEPS = [0.1524, 0.0762, 0.0381, 0, ...Array.from({ length:
 const PLANT_DECK_TOP = SKATEBOARD_GRIP_TOP;
 // How far up from a foot's lowest vertex still counts as "the sole".
 const SOLE_BAND = 0.03;
-const PROCEDURAL_HIP_Y = 0.71;
-// Additional animation pivot seated at the procedural rider's waist. The
-// legacy upper-body root stays at zero so existing gameplay poses are unchanged.
-const PROCEDURAL_SPINE_Y = 0.82;
 /** Convex hull of a point cloud in the XZ plane; each point keeps its own Y. */
 function convexHullXZ(pts: THREE.Vector3[]): THREE.Vector3[] {
   if (pts.length < 4) return pts.slice();
@@ -36639,7 +36630,7 @@ export class Player {
     // sample clean pivots even without an animation overlay to undo them.
     // A side reach shifts and turns the hips. Carrying that correction
     // into the next tick also reapplies leg length under the shorts.
-    this.legs?.position.set(0, PROCEDURAL_HIP_Y, 0);
+    this.legs?.position.set(0, MESHY_TORSO_BOTTOM_Y, 0);
     for (const bone of this.posePivots) bone.quaternion.identity();
     // prepareLegacyPose restored the unadapted upper-body transform, so the
     // offset tracker must start clean before this frame's contact pass.
@@ -39494,320 +39485,32 @@ export class Player {
       rebuildSkateboardPresentation(boardG, value);
     });
 
-    // The rider rides in her own group (see riderG): the board is pinned to
-    // the physics point, and SHE gets to move relative to it.
-    const riderG = new THREE.Group();
-    riderG.name = 'procedural-rider';
+    // Keep the board at the physics point while the rig moves relative to it.
+    const rig = createBonemanRig(this.rivalColor);
+    const { riderG, legs, upper, spine, chest, neck, head, ponyA, ponyB, tail, arms, lower } = rig;
     g.add(riderG);
     this.riderG = riderG;
-
-    // ——— The rider: a Crash-era kangaroo girl on a conventional humanoid rig.
-    // Hip pivots sit at ±0.115 under hips@0.71, with pelvis-rooted spine,
-    // clavicle/arm chains, neck/head, foot/toe chains, and stable sockets.
-    // Flat-shaded solid materials
-    // give the PS2 facet look; canvases only where cloth needs a print.
-    const flat = (color: number): THREE.MeshLambertMaterial =>
-      new THREE.MeshLambertMaterial({ color, flatShading: true });
-    const INK = new THREE.MeshLambertMaterial({ color: 0x17181c }); // glove stitches
-    const BONE_CLAY = this.rivalColor ? new THREE.MeshLambertMaterial({name:'rival-bone',color:0xe8dcc7,flatShading:true}) : new THREE.MeshPhysicalMaterial({
-      name: 'character-bone-clay',
-      color: 0xe8dcc7,
-      roughness: 0.7,
-      metalness: 0,
-      clearcoat: 0.2,
-      clearcoatRoughness: 0.75,
-      // The Meshy sources carry face normals. GPU derivative normals follow
-      // the shaft-thickness morph without stale highlights.
-      flatShading: true,
-    });
-
-    // Legs: hip, knee, and ankle pivots. The foot is a rigid child of the
-    // ankle, so future clips can plant and roll it without breaking the shin.
-    const legs = new THREE.Bone();
-    legs.name = 'hips';
-    legs.position.y = PROCEDURAL_HIP_Y;
-    for (const side of [-1, 1]) {
-      // Rider-local forward is +Z, so +X is her anatomical left. The outer
-      // Player group turns the finished rig toward world -Z at spawn.
-      const anatomicalSide = side === 1 ? 'left' : 'right';
-      const leg = new THREE.Bone(); // upper-leg bone — syncVisual writes rot + pos
-      leg.name = `hip-${anatomicalSide}`;
-      leg.userData.anatomicalSide = anatomicalSide;
-      leg.position.x = side * 0.115;
-      legs.add(leg);
-      const upperLegBone = createStretchableBone({
-        id: `upper-leg-${anatomicalSide}`,
-        length: PROCEDURAL_THIGH_LENGTH,
-        knobRadius: 0.057,
-        knobTwist: side * 0.06,
-        material: BONE_CLAY,
-        surface: 'ivory-rattle',
-        mirrorX: anatomicalSide === 'right',
-      });
-      leg.add(upperLegBone.root);
-      // The thigh surface clips through the fitted shorts during deep poses.
-      // Keep the complete stretch component alive for authored length,
-      // diagnostics and future surface swaps; hide only its render subtree.
-      upperLegBone.root.visible = !!this.rivalColor;
-      upperLegBone.root.userData.presentationHidden = !this.rivalColor;
-      this.stretchableBones.push(upperLegBone);
-      // Knee group pivots where the thigh ends; the lower leg keeps its full
-      // length through every pose and swings conventionally from this hinge.
-      const knee = new THREE.Bone();
-      knee.name = `knee-${anatomicalSide}`;
-      knee.userData.anatomicalSide = anatomicalSide;
-      knee.position.y = -PROCEDURAL_THIGH_LENGTH;
-      leg.add(knee);
-      const lowerLegBone = createStretchableBone({
-        id: `lower-leg-${anatomicalSide}`,
-        length: PROCEDURAL_SHIN_LENGTH,
-        knobRadius: 0.052,
-        knobTwist: -side * 0.04,
-        material: BONE_CLAY,
-        surface: 'ivory-bone-rattle-hybrid',
-        mirrorX: anatomicalSide === 'right',
-      });
-      knee.add(lowerLegBone.root);
-      this.stretchableBones.push(lowerLegBone);
-      // Ankle at the shoe collar. The contact children retain their original
-      // authored coordinates, so replacing the visible footwear cannot move
-      // the sole plane or its heel/foot/toe animation targets.
-      const ankle = new THREE.Bone();
-      ankle.name = `ankle-${anatomicalSide}`;
-      ankle.userData.anatomicalSide = anatomicalSide;
-      ankle.position.y = -PROCEDURAL_SHIN_LENGTH;
-      knee.add(ankle);
-      const footSocket = new THREE.Object3D();
-      footSocket.name = `socket-foot-${anatomicalSide}`;
-      footSocket.position.set(0, -0.05, 0.065); // centre of the sole's contact plane
-      footSocket.userData.contactNormal = [0, 1, 0];
-      ankle.add(footSocket);
-      const heelSocket = new THREE.Object3D();
-      heelSocket.name = `socket-heel-${anatomicalSide}`;
-      heelSocket.position.set(0, -0.05, -0.07);
-      heelSocket.userData.contactNormal = [0, 1, 0];
-      ankle.add(heelSocket);
-      // A real toe bone finishes the conventional leg chain. The rigid shoe
-      // remains on the foot/ankle bone, so adding articulation is silhouette
-      // neutral until a clip deliberately rolls the toes.
-      const toe = new THREE.Bone();
-      toe.name = `toe-${anatomicalSide}`;
-      toe.userData.anatomicalSide = anatomicalSide;
-      toe.position.set(0, -0.05, 0.16);
-      ankle.add(toe);
-      const toeSocket = new THREE.Object3D();
-      toeSocket.name = `socket-toe-${anatomicalSide}`;
-      toeSocket.position.set(0, 0, 0.04);
-      toeSocket.userData.contactNormal = [0, 1, 0];
-      toe.add(toeSocket);
-      if (side === 1) {
-        this.legR = leg;
-        this.kneeR = knee;
-        this.ankleR = ankle;
-        this.toeR = toe;
-      } else {
-        this.legL = leg;
-        this.kneeL = knee;
-        this.ankleL = ankle;
-        this.toeL = toe;
-      }
-    }
-    riderG.add(legs);
     this.legs = legs;
-    for (const side of ['left', 'right'] as const) {
-      const knee = legs.getObjectByName(`knee-${side}`);
-      const ankle = legs.getObjectByName(`ankle-${side}`);
-      if (!(knee instanceof THREE.Bone) || !(ankle instanceof THREE.Bone)) {
-        throw new Error(`procedural character requires ${side} knee and ankle bones`);
-      }
-      this.proceduralFootwear.push(createProceduralFootwear({
-        knee,
-        ankle,
-        side,
-      }));
-    }
-    const shortsHipLeft = legs.getObjectByName('hip-left');
-    const shortsHipRight = legs.getObjectByName('hip-right');
-    if (!(shortsHipLeft instanceof THREE.Bone) || !(shortsHipRight instanceof THREE.Bone)) {
-      throw new Error('procedural character requires both upper-leg bones');
-    }
-    if(this.rivalColor)attachRivalShorts(legs,shortsHipLeft,shortsHipRight);
-    else this.meshyShorts = createMeshyShorts({
-      mount: riderG,
-      hips: legs,
-      hipLeft: shortsHipLeft,
-      hipRight: shortsHipRight,
-    });
-
-    // Tail: the kangaroo signature. ONE skinned tube on a simulated chain
-    // (src/tail.ts) — it chases the pose the animation asks for, but arrives
-    // late, under gravity, and stops short of her own body. Parented to the
-    // pelvis bone (NOT either upper leg) so leg articulation never drags it.
-    const tail = new Tail();
-    tail.root.name = 'tail-root';
-    // Attach point placed by hand in the studio. It sits FORWARD of the hip
-    // pivot, inside her rather than off her back. With bury at 0 this point is
-    // where the tube actually starts, so it has to be under the skin on its
-    // own — which it is, and the neck pinch (see restRadius) makes the opening
-    // small enough that nothing shows through from any angle.
-    // Rebased from rider-local y=0.65 after moving the branch under hips@0.71.
-    tail.root.position.set(0, -0.06, 0.075);
-    legs.add(tail.root);
-    this.tail = tail;
-
-    // The conventional torso starts at the pelvis. Child offsets are rebased
-    // from the old rider-space positions, so the neutral rendered silhouette
-    // is unchanged while bends now pivot from an anatomical waist.
-    const upper = new THREE.Bone();
-    upper.name = 'torso-root';
-    upper.position.y = 0;
-    const spine = new THREE.Bone();
-    spine.name = 'spine';
-    spine.position.y = PROCEDURAL_SPINE_Y - legs.position.y;
-    upper.add(spine);
-    const CHEST_Y = 1.06;
-    const NECK_Y = 1.325;
-    const CLAVICLE_Y = 1.22;
-    const chest = new THREE.Bone();
-    chest.name = 'chest';
-    chest.position.y = CHEST_Y - PROCEDURAL_SPINE_Y;
-    spine.add(chest);
-    const neck = new THREE.Bone();
-    neck.name = 'neck';
-    neck.position.y = NECK_Y - CHEST_Y;
-    chest.add(neck);
-
-    // The semantic head pivot remains conventional and owns all authored
-    // look/impact motion. The imported surface is rebased with its lowest
-    // point at this pivot, so the local head offset is a literal air gap.
-    const head = new THREE.Bone();
-    head.name = 'head';
-    head.position.y = MESHY_HEAD_DEFAULT_GAP;
-    neck.add(head);
+    this.upperG = upper;
+    this.spineG = spine;
     this.headM = head;
-    // Profile scale, gap/forward placement and neutral pitch live below the
-    // semantic bone. Animation Studio therefore edits a pristine `head`
-    // transform while this non-rig mount composes the selected surface's
-    // baseline afterward across every animation.
-    const headPresentation = new THREE.Group(); // profile-only child; never an animation joint
-    headPresentation.name = 'head-presentation';
-    head.add(headPresentation);
-    const lookSocket = new THREE.Object3D();
-    lookSocket.name = 'socket-look';
-    lookSocket.position.set(0, MESHY_HEAD_EYE_CENTER_Y, 0.19);
-    lookSocket.userData.forward = [0, 0, 1];
-    headPresentation.add(lookSocket);
-    this.headLookSocket = lookSocket;
-    const visualCenter = new THREE.Object3D();
-    visualCenter.name = 'socket-head-visual-center';
-    visualCenter.position.y = MESHY_HEAD_VISUAL_CENTER_Y;
-    headPresentation.add(visualCenter);
-    this.headVisualCenter = visualCenter;
-    if(this.rivalColor)headPresentation.add(createRivalHead(this.rivalColor));
-    else {this.meshyHead = createMeshyHead();headPresentation.add(this.meshyHead.mesh);}
-
-    // Retain empty auxiliary nodes so saved clips and procedural driver IDs
-    // remain migratable even though the monolithic skull owns the silhouette.
-    for (const e of [-1, 1]) {
-      const anatomicalSide = e === 1 ? 'left' : 'right';
-      const ear = new THREE.Group();
-      ear.name = `ear-${anatomicalSide}`;
-      ear.position.set(e * 0.095, 0.135, -0.02);
-      ear.rotation.set(-0.15, 0, -e * 0.42);
-      headPresentation.add(ear);
-    }
-    const ponyA = new THREE.Group();
-    ponyA.name = 'ponytail-base';
-    ponyA.position.set(0, 0.175, -0.145);
-    ponyA.rotation.x = 1.2;
-    headPresentation.add(ponyA);
-    const ponyB = new THREE.Group();
-    ponyB.name = 'ponytail-tip';
-    ponyB.position.y = -0.21;
-    ponyB.rotation.x = 0.5;
-    ponyA.add(ponyB);
+    this.headLookSocket = rig.lookSocket;
+    this.headVisualCenter = rig.visualCenter;
     this.ponyA = ponyA;
     this.ponyB = ponyB;
-
-    // Arms: clavicle → upper arm → lower arm → hand, with a named grip socket
-    // below each hand. The arm geometry still hangs down in the bind pose; a
-    // separate canonical T-pose is published below for retargeting.
-    const GLOVE_WHITE = flat(0xeee8dc);
-    for (const side of [-1, 1]) {
-      // Rider-local forward is +Z, so +X is her anatomical left. The outer
-      // Player group turns the finished rig toward world -Z at spawn.
-      const anatomicalSide = side === 1 ? 'left' : 'right';
-      const clavicle = new THREE.Bone();
-      clavicle.name = `clavicle-${anatomicalSide}`;
-      clavicle.userData.anatomicalSide = anatomicalSide;
-      clavicle.position.set(side * 0.1, CLAVICLE_Y - CHEST_Y, 0);
-      chest.add(clavicle);
-      const arm = new THREE.Bone();
-      arm.name = `shoulder-${anatomicalSide}`;
-      arm.userData.anatomicalSide = anatomicalSide;
-      arm.position.set(side * 0.2, 0, 0); // world rest remains (±0.3, 1.22, 0)
-      clavicle.add(arm);
-      const elbowJoint = new THREE.Bone();
-      elbowJoint.name = `elbow-${anatomicalSide}`;
-      elbowJoint.userData.anatomicalSide = anatomicalSide;
-      elbowJoint.position.y = -0.22;
-      arm.add(elbowJoint);
-      const upperArmBone = createStretchableBone({
-        id: `upper-arm-${anatomicalSide}`,
-        maxScale: 1.58 * SKATE_ARM_REACH_LIMIT,
-        length: 0.22,
-        knobRadius: 0.043,
-        knobTwist: side * 0.08,
-        material: BONE_CLAY,
-        surface: 'ivory-bone',
-        mirrorX: anatomicalSide === 'right',
-      });
-      arm.add(upperArmBone.root);
-      this.stretchableBones.push(upperArmBone);
-      const wrist = new THREE.Bone();
-      wrist.name = `wrist-${anatomicalSide}`;
-      wrist.userData.anatomicalSide = anatomicalSide;
-      wrist.position.y = -0.195;
-      elbowJoint.add(wrist);
-      const lowerArmBone = createStretchableBone({
-        id: `lower-arm-${anatomicalSide}`,
-        maxScale: 1.58 * SKATE_ARM_REACH_LIMIT,
-        length: 0.195,
-        knobRadius: 0.039,
-        knobTwist: -side * 0.06,
-        material: BONE_CLAY,
-        surface: 'ivory-rattle',
-        mirrorX: anatomicalSide === 'right',
-      });
-      elbowJoint.add(lowerArmBone.root);
-      this.stretchableBones.push(lowerArmBone);
-      const glove = createCartoonGlove(anatomicalSide, {
-        glove: GLOVE_WHITE,
-        stitch: INK,
-      });
-      // Persistent Character Lab wrist orientation lives on a non-bone mount.
-      // Authored wrist tracks still own the conventional wrist bone, while
-      // this presentation-only layer composes afterward and mirrors yaw/roll.
-      const handRestOrientation = new THREE.Group();
-      handRestOrientation.name = `hand-rest-orientation-${anatomicalSide}`;
-      handRestOrientation.userData.anatomicalSide = anatomicalSide;
-      // Palms face medially at rest while both thumbs point rider-forward.
-      // Character Lab yaw/roll are offsets composed over this authored base.
-      handRestOrientation.rotation.y = -side * Math.PI / 2;
-      wrist.add(handRestOrientation);
-      handRestOrientation.add(glove.root);
-      if (side === 1) {
-        this.armR = arm;
-        this.elbowR = elbowJoint;
-        this.wristR = wrist;
-        this.gloveLeft = glove;
-      } else {
-        this.armL = arm;
-        this.elbowL = elbowJoint;
-        this.wristL = wrist;
-        this.gloveRight = glove;
-      }
-    }
+    this.tail = tail;
+    this.posePivots = [legs, spine, chest, neck, arms.left.clavicle, arms.right.clavicle];
+    // Legacy gameplay L/R names are screen sides. The rig uses anatomical sides.
+    ({ hip: this.legR, knee: this.kneeR, ankle: this.ankleR, toe: this.toeR } = lower.left);
+    ({ hip: this.legL, knee: this.kneeL, ankle: this.ankleL, toe: this.toeL } = lower.right);
+    ({ shoulder: this.armR, elbow: this.elbowR, wrist: this.wristR, glove: this.gloveLeft } = arms.left);
+    ({ shoulder: this.armL, elbow: this.elbowL, wrist: this.wristL, glove: this.gloveRight } = arms.right);
+    this.proceduralFootwear.push(...rig.proceduralFootwear);
+    this.stretchableBones.push(...rig.stretchableBones);
+    this.meshyShorts = rig.meshyShorts;
+    this.meshyHead = rig.meshyHead;
+    this.meshyTorso = rig.meshyTorso;
+    this.rivalShirt = rig.rivalShirt;
     const gloveRigs = [this.gloveLeft, this.gloveRight].filter(
       (glove): glove is CartoonGloveRig => glove !== null,
     );
@@ -39829,27 +39532,6 @@ export class Player {
       throw new Error(`procedural character requires 8 stretchable limb segments; resolved ${this.stretchableBones.length}`);
     }
     const stretchBoneIds = this.stretchableBones.map((component) => component.id);
-    legs.add(upper);
-    this.upperG = upper;
-    this.spineG = spine;
-    const clavicleLeft = chest.getObjectByName('clavicle-left');
-    const clavicleRight = chest.getObjectByName('clavicle-right');
-    if (!(clavicleLeft instanceof THREE.Bone) || !(clavicleRight instanceof THREE.Bone)) {
-      throw new Error('procedural character requires both conventional clavicles');
-    }
-    // These bones have a neutral bind rotation and receive additive or
-    // partial turns (notably the chest brace on each lip-exit frame).
-    this.posePivots = [legs, spine, chest, neck, clavicleLeft, clavicleRight];
-    if(this.rivalColor)this.rivalShirt=createRivalShirt({mount:riderG,torsoRoot:upper,spine,chest,neck},this.rivalColor);
-    else this.meshyTorso = createMeshyTorso({
-      mount: riderG,
-      torsoRoot: upper,
-      spine,
-      chest,
-      neck,
-      clavicleLeft,
-      clavicleRight,
-    });
     if (this.meshyTorso || this.meshyShorts)
       this.clothWind = new ClothWind({tank: this.meshyTorso?.mesh, shorts: this.meshyShorts?.mesh});
 
@@ -40180,7 +39862,7 @@ export class Player {
         proportions: ['shortsWidth', 'shortsHeight', 'shortsDepth'],
         legThicknessLinked: false,
         collisionChanged: false,
-      } : {kind:'procedural-rival-shorts',schemaVersion:1,attachmentJoints:[legs.name,shortsHipLeft.name,shortsHipRight.name]},
+      } : {kind:'procedural-rival-shorts',schemaVersion:1,attachmentJoints:[legs.name,lower.left.hip.name,lower.right.hip.name]},
       footwearSurfaces: {
         kind: 'procedural-cartoon-skate-footwear',
         schemaVersion: PROCEDURAL_FOOTWEAR_SCHEMA_VERSION,

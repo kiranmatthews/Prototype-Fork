@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { BowlerSkull } from './character/bowlerSkull';
 import type { BoulderChase, BoulderLook } from './boulderChase';
 
 // A SKULL THAT ROLLS. Still a ball, because it has to roll and its collider is one: the hollows are pressed into it and
@@ -85,12 +86,23 @@ export class SkullShow {
     let light = 0;
     for (const actor of chase.actors) {
       if (!actor.faced || !actor.stone.mesh.visible) continue;
-      const mesh = actor.stone.mesh, face = mesh.userData.skull as { visual: THREE.Mesh; shut: THREE.BufferGeometry; open: THREE.BufferGeometry } | undefined; if (!face) continue;
+      const mesh = actor.stone.mesh, skull = mesh.userData.bowlerSkull as BowlerSkull | undefined;
+      const face = mesh.userData.skull as { visual: THREE.Mesh; shut: THREE.BufferGeometry; open: THREE.BufferGeometry } | undefined;
+      if (!face && !skull) continue;
       const ahead = this.look.set(0, 0, 1).applyQuaternion(mesh.quaternion).dot(chase.tangentBoulder(actor.progress)), stuck = actor.phase === 'jammed', turned = actor.stuck - actor.turns;
       const open = stuck ? turned > .55 && actor.stuck < actor.breaks - 1.1 : ahead > .3;
-      const geometry = open ? face.open : face.shut; if (face.visual.geometry !== geometry) face.visual.geometry = geometry;
+      if (face) {
+        const geometry = open ? face.open : face.shut;
+        if (face.visual.geometry !== geometry) face.visual.geometry = geometry;
+      }
+      if (skull) {
+        const crush = THREE.MathUtils.smoothstep(ahead, .24, .94);
+        const gasp = THREE.MathUtils.smoothstep(turned, .3, .9)
+          * THREE.MathUtils.smoothstep(actor.breaks - actor.stuck, .85, 1.35);
+        skull.pose(2 + (stuck ? 27 * gasp : 17 * crush), 0, 1.2 + 1.6 * crush);
+      }
       if (actor.phase === 'waiting' || actor.phase === 'gone') continue;
-      light = 420 * (.12 + .88 * Math.max(0, ahead)); this.lamp.position.copy(mesh.position).addScaledVector(this.look, actor.stone.r * 1.3);
+      light = (skull ? 233 : 420) * (.12 + .88 * Math.max(0, ahead)); this.lamp.position.copy(mesh.position).addScaledVector(this.look, actor.stone.r * 1.3);
     }
     this.lamp.intensity = light;
   }

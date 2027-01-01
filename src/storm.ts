@@ -104,6 +104,9 @@ export class Storm {
   /** How near the rider is to a ring that burns, 0 to 1. */
   burning = 0;
   readonly flashAt = new THREE.Vector3(0, 100, 0);
+  /** One articulated actor can play several flash names without duplicating
+   * its skins. It samples the same light threshold as static scenery. */
+  performer?: { root: THREE.Object3D; show(shown: ReadonlyMap<string, StormBolt>, flash: number): void };
   private readonly hidden = new Map<string, THREE.Object3D[]>();
   private readonly views: BoltView[] = [];
   private since = FLASH_SPACING; private sinceShown = FLASH_SPACING;
@@ -184,18 +187,19 @@ export class Storm {
 
   /** What is lit now: the picture, and the bodies that live in a flash. */
   private light(): void {
-    let flash = 0, pool = 0; const shown = new Set<string>();
+    let flash = 0, pool = 0; const shown = new Map<string, StormBolt>();
     for (const bolt of this.bolts) {
       bolt.mark?.show(bolt.heat, bolt.cooled, bolt.phase);
       if (bolt.phase !== 'lit') { bolt.mark?.pool(0); continue; }
       const light = flashCurve(bolt.time, bolt.seconds, bolt.echo);
       bolt.view?.show(bolt.time, light);
-      if (bolt.data.shows && light > .03) shown.add(bolt.data.shows);
+      if (bolt.data.shows && light > .03) shown.set(bolt.data.shows, bolt);
       if (bolt.lights && light * share(bolt.data) > flash) { flash = light * share(bolt.data); this.flashAt.copy(bolt.top); }
       if (bolt.mark) { if (bolt.lights && light > pool) { pool = light; this.lamp?.position.set(bolt.at.x, bolt.at.y + 5, bolt.at.z); } bolt.mark.pool(bolt.lights ? light : 0); }
     }
     this.flash = flash; if (this.lamp) this.lamp.intensity = 90 * pool;
     for (const [name, bodies] of this.hidden) for (const body of bodies) body.visible = shown.has(name);
+    this.performer?.show(shown, flash);
   }
 
   /** `behind`: whether a trigger lies before the restart. What struck there has struck; all the rest waits again. */
@@ -210,12 +214,14 @@ export class Storm {
   get unseen(): THREE.Mesh[] {
     const meshes: THREE.Mesh[] = this.views.map(view => view.mesh); for (const { mark } of this.bolts) if (mark) meshes.push(mark.mesh, mark.glow);
     for (const bodies of this.hidden.values()) for (const body of bodies) body.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
+    this.performer?.root.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
     return meshes;
   }
   /** Behind the loading curtain all of it is in sight once: the first stroke of the ride must not wait for its shaders. */
   warm(on: boolean): void {
     if (!this.active) return; if (!this.views.length) this.grow();
     if (!on) { for (const view of this.views) if (!view.owner) view.rest(); this.light(); return; }
+    if (this.performer) this.performer.root.visible = true;
     for (const view of this.views) view.mesh.visible = true;
     for (const { mark } of this.bolts) if (mark) mark.mesh.visible = mark.glow.visible = true;
     for (const bodies of this.hidden.values()) for (const body of bodies) body.visible = true;

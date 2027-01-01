@@ -289,6 +289,7 @@ try {
     generatedSource,
     provenanceSource,
     playerSource,
+    rigSource,
     labSource,
     mainSource,
     packageSource,
@@ -297,6 +298,7 @@ try {
     readFile(resolve(root, 'src/character/meshyTorso.generated.ts')),
     readFile(resolve(root, 'public/characters/meshy-torso/provenance.json'), 'utf8'),
     readFile(resolve(root, 'src/player.ts'), 'utf8'),
+    readFile(resolve(root, 'src/character/bonemanRig.ts'), 'utf8'),
     readFile(resolve(root, 'src/characterLab.ts'), 'utf8'),
     readFile(resolve(root, 'src/main.ts'), 'utf8'),
     readFile(resolve(root, 'package.json'), 'utf8'),
@@ -311,8 +313,9 @@ try {
     provenance.webTextures.baseColor.sha256,
     provenance.webTextures.roughness.sha256,
   ]);
-  assert.match(playerSource, /createMeshyTorso\(/);
-  assert.doesNotMatch(playerSource, /Crop tank|little heart print|waistProfile/);
+  assert.match(playerSource, /createBonemanRig\(/);
+  assert.match(rigSource, /createMeshyTorso\(/);
+  assert.doesNotMatch(rigSource, /Crop tank|little heart print|waistProfile/);
   assert.match(labSource, /\['Torso', 'torso'\]/);
   assert.match(labSource, /Meshy torso/);
   assert.match(mainSource, /getMeshyTorsoDiagnostics/);

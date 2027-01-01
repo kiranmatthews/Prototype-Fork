@@ -51,6 +51,7 @@ import { RoadTrafficView } from './downhill/trafficView';
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
+import { RollingBonesBowler } from './rollingBonesBowler';
 import { SkullShow } from './skullBoulder';
 import { stageSound } from './stageSounds';
 import { Storm, validBolt, validFlashName, type BoltData, type StormBolt } from './storm';
@@ -5518,6 +5519,7 @@ export class Level {
     impact: (at, size, dust, quake, kind, sound) => { this.setPieceImpact(at, size, dust, quake, kind); if (sound) stageSound(sound, THREE.MathUtils.clamp(1.15 - at.distanceTo(this.playerPos) / 130, .12, 1)); },
   });
   /** Lightning placed by the level: strokes, the light they throw, rings on the road, bodies seen only by them. */
+  private bowler?: RollingBonesBowler;
   private skullShow:SkullShow|undefined;
   readonly storm = new Storm({
     struck: bolt => this.boltStruck(bolt),
@@ -6758,6 +6760,7 @@ export class Level {
     // A skip past flights under a handed kite leaves what stands beside them as if he had flown there, and so does a death after it.
     if (passed && banked && this.kiteRoute) this.setPieces.metAlong(this.kiteRoute.flown(this.kiteDistance), 5).forEach((met, i) => { if (met) banked[i] = true; });
     this.setPieces.reset(hard ? null : behind ?? ((_point, by, i) => (by === 'blast' ? opened : banked)?.[i] === true), this.rollingBodies(true), passed, banked);
+    this.bowler?.show(new Map());
     this.syncSurfaceEdgeRails();
   }
   private boltStruck(bolt: StormBolt): void {
@@ -8150,6 +8153,11 @@ export class Level {
   }
   private custardFinale:CustardFinalePresentation|undefined;
   private buildSurfaceMesh(c: CustomComponent, outlineGroups:number[]=[]): void {
+    if (this.bowler) {
+      const scenery = this.bowler.bind(c);
+      if (!scenery) return;
+      c = scenery;
+    }
     let geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(c.vertices ?? [0, 0, 0, 4, 0, 0, 0, 0, -4], 3));
     if (c.indices) geometry.setIndex(c.indices);
@@ -8465,7 +8473,10 @@ export class Level {
     }else if (c.solid !== false) this.groundMeshes.push(mesh);
     if(c.cue)this.setPieces.add(mesh,c.cue,c.solid!==false);
     if(c.turning)this.setPieces.addTurning(mesh,c.turning);
-    if(c.seen)this.storm.hide(c.seen,mesh);
+    if(c.seen){
+      this.storm.hide(c.seen,mesh);
+      if(c.solid===false)this.bowler?.scenery(mesh);
+    }
   }
 
   captureData(): CustomLevelData {
@@ -9475,6 +9486,10 @@ export class Level {
     // frame budget on a phone); leave it loose for the EDITOR, which has to
     // be able to click an individual fern.
     this.batchDecor = !EDITOR_BUILD;
+    if (!EDITOR_BUILD && this.id === 'rolling-bones-greybox' && data.boulderChase) {
+      this.storm.performer = this.bowler = new RollingBonesBowler();
+      this.storm.root.add(this.bowler.root);
+    }
 
     this.buildCustomComponents(data);
     if (data.shopifyPark) this.shopifyPark = new ShopifyParkLevel(this, this.root, data.shopifyPark);
@@ -10766,9 +10781,12 @@ export class Level {
         const own=spec.releases?.[i],radius=own?.radius??spec.radius;
         this.stone(start[0],start[1],start[2],start[2],spec.speed,radius);
         const st=this.stones[this.stones.length-1];st.mesh.name=`Rumblewater pursuit boulder ${i+1}`;stones.push(st);
-        (this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).rollingBoulder(st.mesh,radius,own?.look??spec.look);
+        const look = own?.look ?? spec.look;
+        (this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).rollingBoulder(st.mesh, radius, look,
+          look?.face === 'skull' ? this.bowler?.rollingSkull : undefined);
       }
       const course=new BoulderChase(spec,stones,this.spawnPos);
+      this.bowler?.connect(this.setPieces.bodies, course, this.movers.find(m => m.mesh.name === 'His hand under the room')?.mesh);
       if([spec.look,...(spec.releases??[]).map(release=>release?.look)].some(look=>look?.face==='skull'))this.skullShow=new SkullShow(this.root);
       this.chaseLightning=new BoulderLightning(!data.components.some(component=>component.t==='bolt'));this.root.add(this.chaseLightning.group);
       this.walls.push(...course.actors.map(a=>a.jamBox));
@@ -10804,6 +10822,7 @@ export class Level {
     this.carlisleScenery.dispose();
     this.worldSurfaceBinding?.dispose();this.worldSurfaceBinding=null;
     this.breakableScenery.dispose();
+    this.bowler?.dispose();
     this.setPieces.dispose(); this.storm.dispose();
     for (const can of this.trashcans) can.stopSounds();
     this.trashcans.length = 0;
@@ -19029,7 +19048,7 @@ export class Level {
     }
     this.nightworksFog?.update(camera.position,fogLimited?visibilityFar:Infinity);
   }
-  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.shopifySet?.ready,this.toonPark?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,this.roadTraffic?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready),
+  async prepareJungleAssets(): Promise<void> { await Promise.all([this.bowler?.ready,this.shopifyPark?.ready,this.shopifySet?.ready,this.toonPark?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,this.roadTraffic?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready),
     ...this.grindosauri.map(saur => saur.visual.ready), this.boss?.ready, this.limewire?.ready]); }
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
   private emberCourt:EmberCourtPresentation|null=null;

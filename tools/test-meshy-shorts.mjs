@@ -222,6 +222,7 @@ try {
     generatedSource,
     provenanceSource,
     playerSource,
+    rigSource,
     labSource,
     mainSource,
     packageSource,
@@ -230,6 +231,7 @@ try {
     readFile(resolve(root, 'src/character/meshyShorts.generated.ts')),
     readFile(resolve(root, 'public/characters/meshy-shorts/provenance.json'), 'utf8'),
     readFile(resolve(root, 'src/player.ts'), 'utf8'),
+    readFile(resolve(root, 'src/character/bonemanRig.ts'), 'utf8'),
     readFile(resolve(root, 'src/characterLab.ts'), 'utf8'),
     readFile(resolve(root, 'src/main.ts'), 'utf8'),
     readFile(resolve(root, 'package.json'), 'utf8'),
@@ -246,8 +248,9 @@ try {
     provenance.webTextures.roughness.sha256,
     provenance.webTextures.metallic.sha256,
   ]);
-  assert.match(playerSource, /createMeshyShorts\(/);
-  assert.doesNotMatch(playerSource,
+  assert.match(playerSource, /createBonemanRig\(/);
+  assert.match(rigSource, /createMeshyShorts\(/);
+  assert.doesNotMatch(rigSource,
     /hipProfile|const pelvis =|const belt =|const buckle =|chainPts|thighGeo|pocketGeo|flapGeo/);
   assert.match(labSource, /\['Shorts', 'shorts'\]/);
   assert.match(mainSource, /getMeshyShortsDiagnostics/);

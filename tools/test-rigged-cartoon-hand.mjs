@@ -333,15 +333,16 @@ try {
   assert.equal(provenance.outputSha256,
     createHash('sha256').update(bytes).digest('hex'));
 
-  const [playerSource, labSource, importerSource, packageSource, creditsSource] = await Promise.all([
+  const [playerSource, rigSource, labSource, importerSource, packageSource, creditsSource] = await Promise.all([
     readFile(resolve(root, 'src/player.ts'), 'utf8'),
+    readFile(resolve(root, 'src/character/bonemanRig.ts'), 'utf8'),
     readFile(resolve(root, 'src/characterLab.ts'), 'utf8'),
     readFile(resolve(root, 'tools/import-three-finger-hand.py'), 'utf8'),
     readFile(resolve(root, 'package.json'), 'utf8'),
     readFile(resolve(root, 'CREDITS.md'), 'utf8'),
   ]);
-  assert.match(playerSource, /hand-rest-orientation-\$\{anatomicalSide\}/);
-  assert.match(playerSource, /handRestOrientation\.rotation\.y = -side \* Math\.PI \/ 2/);
+  assert.match(rigSource, /hand-rest-orientation-\$\{anatomicalSide\}/);
+  assert.match(rigSource, /handRestOrientation\.rotation\.y = -side \* Math\.PI \/ 2/);
   assert.match(playerSource, /installRiggedCartoonHands/);
   assert.match(labSource, /Rest orientation is linked/);
   assert.match(importerSource, /export_influence_nb=4/);

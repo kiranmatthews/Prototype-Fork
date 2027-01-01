@@ -721,6 +721,7 @@ try {
 
   const [
     playerSource,
+    rigSource,
     labSource,
     mainSource,
     specSource,
@@ -730,6 +731,7 @@ try {
     provenanceSource,
   ] = await Promise.all([
     readFile(resolve(root, 'src/player.ts'), 'utf8'),
+    readFile(resolve(root, 'src/character/bonemanRig.ts'), 'utf8'),
     readFile(resolve(root, 'src/characterLab.ts'), 'utf8'),
     readFile(resolve(root, 'src/main.ts'), 'utf8'),
     readFile(resolve(root, 'docs/STRETCH_BONE_SCULPT_SPEC.json'), 'utf8'),
@@ -738,18 +740,19 @@ try {
     readFile(resolve(root, 'src/character/meshyLimbBone.generated.ts'), 'utf8'),
     readFile(resolve(root, 'public/characters/meshy-limb-bones/provenance.json'), 'utf8'),
   ]);
-  assert.match(playerSource, /createStretchableBone\(/);
+  assert.match(playerSource, /createBonemanRig\(/);
+  assert.match(rigSource, /createStretchableBone\(/);
   assert.match(playerSource, /componentCount: this\.stretchableBones\.length/);
   assert.match(playerSource, /limbBoneRig: \{[\s\S]*?schemaVersion: STRETCHABLE_BONE_SCHEMA_VERSION/);
   assert.match(playerSource, /lengthMode: 'measured-piecewise-shaft'/);
   assert.match(playerSource, /procedural character requires 8 stretchable limb segments/);
-  assert.equal((playerSource.match(/surface: 'ivory-bone'/g) ?? []).length, 1);
-  assert.equal((playerSource.match(/surface: 'ivory-rattle'/g) ?? []).length, 2);
-  assert.equal((playerSource.match(/surface: 'ivory-bone-rattle-hybrid'/g) ?? []).length, 1);
-  assert.match(playerSource, /upperLegBone\.root\.visible = !!this\.rivalColor/);
-  assert.doesNotMatch(playerSource, /const upperArmGeo =/);
-  assert.doesNotMatch(playerSource, /const foreArmGeo =/);
-  assert.doesNotMatch(playerSource, /const shinGeo =/);
+  assert.equal((rigSource.match(/surface: 'ivory-bone'/g) ?? []).length, 1);
+  assert.equal((rigSource.match(/surface: 'ivory-rattle'/g) ?? []).length, 2);
+  assert.equal((rigSource.match(/surface: 'ivory-bone-rattle-hybrid'/g) ?? []).length, 1);
+  assert.match(rigSource, /upperLegBone\.root\.visible = !!rivalColor/);
+  assert.doesNotMatch(rigSource, /const upperArmGeo =/);
+  assert.doesNotMatch(rigSource, /const foreArmGeo =/);
+  assert.doesNotMatch(rigSource, /const shinGeo =/);
   assert.match(labSource, /Limb bone preview/);
   assert.match(labSource, /Upper-leg surfaces are intentionally hidden under the shorts/);
   assert.match(labSource, /Lower legs use the shoulder-bone knob at the knee/);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {createRoundBoulderGeometry,createRoundBoulderMaterial,roundBoulderSurface} from './roundBoulder';
+import type {BowlerSkull} from './character/bowlerSkull';
 import type {BoulderLook} from './boulderChase';
 import {createSkullEyes,createSkullGeometry} from './skullBoulder';
 import {createJungleAssetScope, GREYBOX_SCENERY_COLOUR, type JungleAssetKind, type Template} from './jungleAssets';
@@ -82,28 +83,24 @@ export class HazardVisuals {
     });
   }
 
-  /** A grey box may paint its stones: one flat colour, and a broad ring set askew so that every turn of the rock shows. */
-  private paintedStone(look:BoulderLook):THREE.BufferGeometry {
-    const geometry=createRoundBoulderGeometry(28),position=geometry.getAttribute('position'),colors=geometry.getAttribute('color');
-    const stone=new THREE.Color(look.color),band=new THREE.Color(look.band??look.color),pit=new THREE.Color('#0b0912'),holes=look.face==='holes'?FINGER_HOLES:[],axis=new THREE.Vector3(.42,.86,.29).normalize(),p=new THREE.Vector3(),c=new THREE.Color();
-    for(let i=0;i<position.count;i++){
-      p.fromBufferAttribute(position,i).normalize();
-      c.copy(Math.abs(p.dot(axis))<.17&&!holes.some(hole=>p.angleTo(hole)<.42)?band:stone).multiplyScalar(1-roundBoulderSurface(p).crack*.4);
-      // Two fingers and a thumb: pressed in, black, with a worn pale rim.
-      for(const hole of holes){const off=p.angleTo(hole);if(off<.17){c.copy(pit);position.setXYZ(i,p.x*.86,p.y*.86,p.z*.86);}else if(off<.23)c.lerp(band,.55);}
-      colors.setXYZ(i,c.r,c.g,c.b);
+  rollingBoulder(body:THREE.Mesh,radius:number,look?:BoulderLook,skull?:BowlerSkull):void {
+    if(skull){
+      // The encounter owns this skin. Keep the same invisible ball, radius
+      // and rolling transform used by every collision and chase camera.
+      skull.fit(radius);
+      body.userData.bowlerSkull=skull;
+      body.userData.hazardAsset='boneman-skull';
+      body.add(skull.mesh);
+      this.hideBody(body);
+      this.queue(body,async()=>{body.userData.hazardAssetReady=true;this.loaded++;});
+      return;
     }
-    if(holes.length)geometry.computeVertexNormals();
-    return geometry;
-  }
-
-  rollingBoulder(body:THREE.Mesh,radius:number,look?:BoulderLook):void {
     body.userData.hazardAsset='round-custard-boulder';
     // Separate physical stones share one texture/material and the complete sphere geometry.
     const key=this.greybox&&look?JSON.stringify([look.color,look.band,look.face,look.glow]):'';
     const template=this.roundTemplates.get(key)??(async():Promise<RoundTemplate|null>=>{
       if(this.greybox){
-        const geometry=look?.face==='skull'?createSkullGeometry(look):look?this.paintedStone(look):createRoundBoulderGeometry(28);this.ownedGeometries.add(geometry);
+        const geometry=look?.face==='skull'?createSkullGeometry(look):look?paintedStone(look):createRoundBoulderGeometry(28);this.ownedGeometries.add(geometry);
         let material=this.grey();
         if(look){material=this.materials.get('greybox-stone')??new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0});material.name='Painted greybox stone';this.materials.set('greybox-stone',material);}
         const eyes=look?.face==='skull'?createSkullEyes(look):undefined;if(eyes){this.ownedGeometries.add(eyes.geometry);this.ownedMaterials.add(eyes.material);}
@@ -168,4 +165,19 @@ export class HazardVisuals {
     for(const texture of this.ownedTextures)texture.dispose();this.ownedTextures.clear();
     this.assets.dispose();
   }
+}
+
+/** A grey box may paint its stones: one flat colour, and a broad ring set askew so that every turn of the rock shows. */
+export function paintedStone(look: BoulderLook): THREE.BufferGeometry {
+  const geometry=createRoundBoulderGeometry(28),position=geometry.getAttribute('position'),colors=geometry.getAttribute('color');
+  const stone=new THREE.Color(look.color),band=new THREE.Color(look.band??look.color),pit=new THREE.Color('#0b0912'),holes=look.face==='holes'?FINGER_HOLES:[],axis=new THREE.Vector3(.42,.86,.29).normalize(),p=new THREE.Vector3(),c=new THREE.Color();
+  for(let i=0;i<position.count;i++){
+    p.fromBufferAttribute(position,i).normalize();
+    c.copy(Math.abs(p.dot(axis))<.17&&!holes.some(hole=>p.angleTo(hole)<.42)?band:stone).multiplyScalar(1-roundBoulderSurface(p).crack*.4);
+    // Two fingers and a thumb: pressed in, black, with a worn pale rim.
+    for(const hole of holes){const off=p.angleTo(hole);if(off<.17){c.copy(pit);position.setXYZ(i,p.x*.86,p.y*.86,p.z*.86);}else if(off<.23)c.lerp(band,.55);}
+    colors.setXYZ(i,c.r,c.g,c.b);
+  }
+  if(holes.length)geometry.computeVertexNormals();
+  return geometry;
 }

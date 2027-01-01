@@ -243,15 +243,17 @@ try {
   assert.ok(pinchIndex.distanceTo(pinchThumb) < openIndex.distanceTo(openThumb),
     'pinch pose does not bring thumb and index together');
 
-  const [playerSource, labSource, specSource, packageSource] = await Promise.all([
+  const [playerSource, rigSource, labSource, specSource, packageSource] = await Promise.all([
     readFile(resolve(root, 'src/player.ts'), 'utf8'),
+    readFile(resolve(root, 'src/character/bonemanRig.ts'), 'utf8'),
     readFile(resolve(root, 'src/characterLab.ts'), 'utf8'),
     readFile(resolve(root, 'docs/CARTOON_GLOVE_SCULPT_SPEC.json'), 'utf8'),
     readFile(resolve(root, 'package.json'), 'utf8'),
   ]);
-  assert.match(playerSource, /createCartoonGlove\(anatomicalSide/);
-  assert.match(playerSource, /this\.gloveLeft = glove;/);
-  assert.match(playerSource, /this\.gloveRight = glove;/);
+  assert.match(playerSource, /createBonemanRig\(/);
+  assert.match(rigSource, /createCartoonGlove\(anatomicalSide/);
+  assert.match(playerSource, /glove: this\.gloveLeft \} = arms\.left/);
+  assert.match(playerSource, /glove: this\.gloveRight \} = arms\.right/);
   assert.match(playerSource, /boneCountPerHand: 12/);
   assert.match(playerSource, /fingerIndexTip\$\{glove\.side/);
   for (const side of ['Left', 'Right']) {
@@ -259,7 +261,7 @@ try {
     assert.ok(playerSource.includes(call), `${side} glove receives its normal pose or its individual rope grip`);
   }
   assert.match(playerSource, /setCartoonGlovePreviewPose\(name: CartoonGlovePoseName\)/);
-  assert.doesNotMatch(playerSource, /const handGeo =/);
+  assert.doesNotMatch(rigSource, /const handGeo =/);
   assert.match(labSource, /\['open', 'relaxed', 'curl', 'fist', 'pinch', 'grab'\]/);
   assert.match(labSource, /\['Front', 'front'\][\s\S]*\['Hands', 'hands'\]/);
   assert.match(labSource, /\['Hand front', 'hands-front'\][\s\S]*\['Hand rear', 'hands-rear'\]/);

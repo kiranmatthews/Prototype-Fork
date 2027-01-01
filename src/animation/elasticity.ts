@@ -22,6 +22,7 @@ const PROFILES:Record<string,Amplitudes> = {
   'skate-crate':[.14,.11,.16,.08,.105], // impact, extension and catch with both soles solved to the deck
   'skate-air':[.075,.09,.12,0,0], // open on the pop, fold into the tuck, keep both soles on the deck
   'vert-pump':[.055,.025,.045,0,0],
+  'bowler':[.064,.10,.14,.065,.09], // lightning poses, with planted soles and supported stones solved last
   'storm-avatar':[.075,.12,.14,0,0], // expressive cartoon rib-cage squash/stretch and raised-arm reach; planted feet stay fixed
   'spine-transfer':[.065,.035,.055,0,0], // planted deck contacts keep both leg lengths
   'vert-air':[.045,.055,.085,0,0], // a thrown arm lengthens and the trunk gives with the tuck; the deck keeps both leg lengths

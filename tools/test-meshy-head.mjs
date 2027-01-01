@@ -201,6 +201,7 @@ try {
     generatedSource,
     provenanceSource,
     playerSource,
+    rigSource,
     labSource,
     mainSource,
     packageSource,
@@ -209,6 +210,7 @@ try {
     readFile(resolve(root, 'src/character/meshyHead.generated.ts')),
     readFile(resolve(root, 'public/characters/meshy-head/provenance.json'), 'utf8'),
     readFile(resolve(root, 'src/player.ts'), 'utf8'),
+    readFile(resolve(root, 'src/character/bonemanRig.ts'), 'utf8'),
     readFile(resolve(root, 'src/characterLab.ts'), 'utf8'),
     readFile(resolve(root, 'src/main.ts'), 'utf8'),
     readFile(resolve(root, 'package.json'), 'utf8'),
@@ -223,7 +225,8 @@ try {
     provenance.webTextures.baseColor.sha256,
     provenance.webTextures.roughness.sha256,
   ]);
-  assert.match(playerSource, /createMeshyHead\(/);
+  assert.match(playerSource, /createBonemanRig\(/);
+  assert.match(rigSource, /createMeshyHead\(/);
   assert.doesNotMatch(playerSource, /meshyBoolieRooHead|cargoRider/i,
     'the Skull is the only head: the removed alternate head and fitted skin must stay out of the player');
   assert.match(playerSource, /setCharacterHeadStyle/);
@@ -245,7 +248,7 @@ try {
   );
   assert.ok(finalMountLiftIndex > finalSolePlantIndex,
     'mount-hop lift must follow sole planting');
-  assert.doesNotMatch(playerSource,
+  assert.doesNotMatch(rigSource,
     /neck-volume|const skull =|const muzzle =|eye-white-|earOuterGeo|const crown =/);
   assert.match(labSource, /\['Head', 'head'\]/);
   assert.match(labSource, /\['skull', 'Skull'\]/);
@@ -257,6 +260,7 @@ try {
 
   for (const productionSource of [
     playerSource,
+    rigSource,
     labSource,
   ]) {
     assert.doesNotMatch(
