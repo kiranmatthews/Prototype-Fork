@@ -42,7 +42,7 @@ new Function('exports', 'document', 'require', code)(exports, { createElement: t
   if (name === './campaign') return {defaultStartWarpPad: id => id === 'campaign-test'};
   assert.equal(name, './levelAtmosphere'); return atmosphereExports;
 });
-const { EditorEnvironment, straightenOceanShoreline } = exports;
+const { EditorEnvironment, straightenOceanShoreline, portableCourseCopy } = exports;
 let data = { v: 1, name: 'Environment regression', spawn: [0, 1, 0], killY: -30, components: [{ t: 'gate', p: [0, 0, -20] }] };
 const clone = value => JSON.parse(JSON.stringify(value));
 const history = [];
@@ -114,10 +114,18 @@ choose('arrival pad at spawn','on');
 assert.equal(data.startWarpPad,true);
 choose('arrival pad at spawn','off');
 assert.equal(data.startWarpPad,undefined);
+assert.equal(portableCourseCopy(data,levelId),data);
 levelId='campaign-test'; env.sync();
 assert.equal(select('arrival pad at spawn').value,'on');
+const exported = portableCourseCopy(data,levelId);
+assert.equal(exported.startWarpPad,true);
+assert.equal(data.startWarpPad,undefined,'opening or exporting must leave the campaign source clean');
+assert.equal(exports.courseSettings(exported,'personal-import').startWarpPad,true);
+for(const excluded of [{hudMode:'hub'},{hudMode:'bonus'},{skatepark:true},{encounter:'hank'}])
+  assert.equal(portableCourseCopy({...data,...excluded},levelId).startWarpPad,undefined);
 choose('arrival pad at spawn','off');
 assert.equal(data.startWarpPad,false);
+assert.equal(portableCourseCopy(data,levelId).startWarpPad,false,'an explicit opt-out must travel with the copy');
 choose('arrival pad at spawn','on');
 assert.equal(data.startWarpPad,undefined);
 levelId='environment-test'; env.sync();

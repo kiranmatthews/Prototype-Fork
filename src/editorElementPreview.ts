@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildVertRampGeometry, vertRampSpine, type CustomComponent } from './level';
 import { LADDER, RIGGING } from './ladder';
 import { CRATE_SIZE } from './crateDimensions';
+import { WARP_PAD_RADIUS, WARP_PAD_TOP } from './warpPad';
 import { BONUS_PLATFORM_HEIGHT, BONUS_PLATFORM_RADIUS } from './bonusPlatform';
 import { SHELL_BODY, SPINE_RAIL } from './enemies/grindosaurus';
 import { ENEMY_ROSTER } from './enemies/catalog';
@@ -67,10 +68,7 @@ export function elementPreview(c: CustomComponent): THREE.BufferGeometry {
       }
       break;
     }
-    case 'gate':
-      for (const s of [-1,1]) bar(3*s, 2, 0, 4, .13);
-      box(6, .45, .2, 0, 4);
-      break;
+    case 'gate': bar(0, WARP_PAD_TOP/2, 0, WARP_PAD_TOP, WARP_PAD_RADIUS); break;
     case 'trickgate': parts.push(new THREE.TorusGeometry(c.radius, .18, 6, 40)); break;
     case 'coastwall': {
       const [x,z] = c.pts![1];

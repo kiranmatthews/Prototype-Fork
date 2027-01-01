@@ -154,7 +154,7 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
       if (!c.pts) assert.deepEqual(inspectPath(drawPath(c)),path,type + ' preserves its geometry');
       assert.deepEqual(c,before,'inspecting and drawing preserve the original');
     }
-    for (const type of ['sidePipe','liftPipe','suspensionBridge','crawlRoof','loop','ladder'])
+    for (const type of ['sidePipe','liftPipe','suspensionBridge','raisedStep','crawlRoof','loop','ladder'])
       assert.equal(inspectPath(place(type,0,0,0)),undefined,type);
     const rail = { ...place('rail',30,4,1), yaw:90 };
     const straight = inspectPath(rail);
@@ -587,6 +587,37 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
     console.log('PASS invisible grind line bounds, search and contact ownership');
   } finally { hiddenWorld.dispose(); }
 
+  {
+    const block = targets.placement({type:'raisedStep',at:'pointer'},[0,0,0]).piece;
+    assert.equal(block.p[1],block.s[1]/2);
+    for (const invalid of [{stepDepth:-1},{stepDepth:'1'},{crawlUnder:true},{yaw:45},{t:'wall'},{s:[6,.25,5]}])
+      assert.equal(parseCustomLevelJson(JSON.stringify(fixture({...block,...invalid}))),null);
+    const { platformGuide } = await server.ssrLoadModule('/src/editorPlatformGuide.ts');
+    const guide = platformGuide(block);
+    guide.geometry.computeBoundingBox();
+    assert.equal(guide.geometry.boundingBox.min.y,-block.stepDepth);
+    guide.geometry.dispose(); guide.material.dispose();
+    const data = fixture(block), world = load(data);
+    try {
+      const bounds = () => world.walls.find(b => world.wallSupport(b)?.stepDepth !== undefined);
+      assert.equal(bounds().min.y,-block.stepDepth);
+      assert.ok(Math.abs(bounds().max.y-(block.s[1]-.2))<1e-6);
+      player.respawn(world,true,false,{position:new THREE.Vector3(0,block.s[1]+1,0),heading:new THREE.Vector3(0,0,-1)});
+      for(let i=0;i<60;i++) step(world);
+      assert.ok(player.grounded && Math.abs(player.pos.y-block.s[1])<.01);
+      const live = new PlaytestTargets(world,player);
+      assert.ok(live.fields(2).includes('stepDepth'));
+      block.stepDepth = .5;
+      block.yaw = 90;
+      assert.ok(live.apply(data,2));
+      assert.ok(Math.abs(bounds().min.y+.5)<1e-6);
+      assert.equal(bounds().max.x,block.s[2]/2);
+      assert.equal(bounds().max.z,block.s[0]/2);
+      assert.equal(world.captureData().components[2].stepDepth,.5);
+      console.log('PASS raised step landing, foundation, yaw, guide, live edits and import safeguards');
+    } finally {world.dispose();}
+  }
+
   const cover = targets.placement({type:'crawlRoof',at:'pointer'},[0,0,0]).piece;
   for (const block of [cover,{...cover,p:[0,2,0],s:[8,.6,5]}]) {
     const roof = load({...fixture(block),spawn:[0,.1,4]});
@@ -835,5 +866,31 @@ await withSkateRuntime(async ({server, THREE, Level, player, level, CONST}) => {
       assert.ok(maxAngle>5.9 && !player.loopRide,type+' should finish riding the rebuilt loop');
       console.log('PASS '+type+' board entry, live rebind and full turn');
     } finally { first.dispose(); next.dispose(); }
+  }
+  {
+    const { platformGuide } = await server.ssrLoadModule('/src/editorPlatformGuide.ts');
+    player.competitionMode = false;
+    for (const yaw of [0,45,90]) for (const width of [undefined,4,8]) {
+      const gate = { ...place('gate',0,0,0), invisible:true, w:width, yaw };
+      const world = load({...base,components:[base.components[0],gate]});
+      const guide = platformGuide(gate);
+      try {
+        guide.geometry.computeBoundingBox();
+        for (const bound of ['min','max'])
+          assert.ok(world.finishGlow[bound].distanceTo(guide.geometry.boundingBox[bound])<1e-5,'goal guide matches the game');
+        if (width) {
+          for (const [x,z,inside] of [[width/2-.05,0,true],[width/2+.5,0,false],[0,.35,true],[0,1.2,false]]) {
+            const pos = new THREE.Vector3(x,1,z).applyAxisAngle(new THREE.Vector3(0,1,0),yaw*Math.PI/180);
+            const box = new THREE.Box3().setFromCenterAndSize(pos,new THREE.Vector3(.1,.1,.1));
+            assert.equal(world.intersectsFinishGlow(box),inside,'doorway at '+yaw+' should follow its local axes');
+          }
+        }
+        const across = new THREE.Vector3(3,.02,0).applyAxisAngle(new THREE.Vector3(0,1,0),yaw*Math.PI/180);
+        player.respawn(world,true,false,{position:across,heading:new THREE.Vector3(0,0,-1)});
+        for(let i=0;i<4 && player.state!=='finished';i++) step(world);
+        assert.equal(player.state==='finished',width===8,'finish from the flank, yaw '+yaw+' width '+width);
+      } finally {guide.geometry.dispose();guide.material.dispose();world.dispose();}
+    }
+    console.log('PASS hidden pads and doorway finishes, trigger widths, turns and guide bounds');
   }
 }, { levelEntry: entry(base) });

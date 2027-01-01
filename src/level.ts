@@ -183,9 +183,8 @@ import {
   createWarpPad,
   WarpPad,
   WARP_PAD_TOP,
-  WARP_PAD_GLOW_RADIUS,
-  WARP_PAD_GLOW_BASE,
-  WARP_PAD_GLOW_TOP,
+  FINISH_DOOR_DEPTH,
+  finishGlowBounds,
 } from "./warpPad";
 import { CONST, TUNING } from "./tuning";
 import {WorldSolids} from "./worldSolids";
@@ -1085,6 +1084,7 @@ export interface CustomComponent {
   groundSpeedLimit?: number; // solid mesh/platform: deep soft ground pace in m/s; absent preserves normal movement. With tex 'goo' it is a sticky floor: the same pace, the peeling walk, and strands off whatever leaves it
   feetOnly?: boolean; // exclude a board-assisted ledge climb onto this surface. A manual mount still works on top.
   crawlUnder?: boolean; // raised rectangular platform: check stand, crawl and slide clearance at the underside
+  stepDepth?: number; // masonry step: metres of solid side below the block, zero for a flush lip
   beachSand?: boolean;
   len?: number;
   rise?: number;
@@ -1161,6 +1161,7 @@ export interface CustomComponent {
   alertGroup?: number; // Legacy pig encounter field, accepted only to migrate old saves.
   artProxy?: boolean; // keep native collision/camera geometry while Meshy modules own its rendering
   invisible?: boolean; // wall/pit/ramp: collider only; nitro crate: concealed at its exact authored burial height
+  fullWallContact?: true; // hidden wall or platform backs scenery and takes ordinary wall plants and rail bails
   containment?: boolean; // wallpath: course boundary resolved after ordinary contacts; cannot be ridden or grabbed. wall: an ordinary box, but no wallride takes hold of it
   glide?: boolean; // wallpath with containment: it only leads him to a line. A rider who meets it at a slant slides along it and keeps his pace
   scenerySolid?: boolean; // explicit hard/soft override for rendered scenery; native gameplay support remains authored
@@ -3179,7 +3180,7 @@ const LEVEL_DATA_KEYS = new Set([
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gasTorches", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
-  "tide", "drift", "exactCrateY", "crawlUnder", "laneTurn",
+  "tide", "drift", "exactCrateY", "crawlUnder", "stepDepth", "fullWallContact", "laneTurn",
   "orbit", "pathYaw", "spin", "bounce", "legacyBounce",
   "minefieldTrap", "drive", "settle", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "walkableTop", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment", "glide",
   "ledgeGrab", "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
@@ -3459,7 +3460,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     "minefieldTrap", "drive", "settle", "loopRadius", "loopOffset",
     "len", "rise", "w", "yaw", "arc", "arcSteps", "deck", "lipRise", "outerBank", "depthBias", "bank", "shake", "range", "wake", "windup", "recovery",
     "speed", "cycle", "beats", "beat", "slide", "hold", "phase", "travelPhase", "pathYaw", "amp", "seed", "n", "vr", "tn", "spacing", "wobble",
-    "baySpacing", "supportDepth", "exitYaw", "coverage", "radius",
+    "baySpacing", "supportDepth", "exitYaw", "coverage", "radius", "stepDepth",
     "collisionHeight", "supportBaseY", "shoreSeaLevel", "shorePhase", "cameraFollowDistance", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "iceGrip", "slipGravity", "groundSpeedLimit",
   ];
   if (source.sky !== undefined && !SKY_PRESETS.includes(source.sky)) return null;
@@ -3723,6 +3724,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if((component.t==='colouredgem'&&!isColouredGemColour(component.gemColour))||
       (component.gemColour!==undefined&&component.t!=='colouredgem'))return null;
     if(component.t!=='enemy'&&(component.kookRole!==undefined||component.alertGroup!==undefined))return null;
+    if (component.fullWallContact !== undefined && (component.fullWallContact !== true || !component.invisible ||
+        (component.t !== "wall" && component.t !== "wallpath" && component.t !== "platform"))) return null;
     if (component.walkableTop !== undefined && component.t !== "wall" && component.t !== "wallpath") return null;
     if (component.wallHeights !== undefined && (
       component.t !== 'wallpath' || !finiteTuple(component.wallHeights, 2) ||
@@ -4178,8 +4181,11 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (component.cameraView && (component.t !== "camnode" || !component.s)) return null;
     if (component.solidSides !== undefined && (component.t !== "mesh" || component.solid === false)) return null;
     if (component.sweptLanding !== undefined && (component.t !== "mesh" || component.solid === false)) return null;
-    if (component.crawlUnder !== undefined && (component.t !== "platform" || component.pts || component.bridgeSpan ||
-        component.dkind || component.cloudRoad || (component.yaw ?? 0) % 90 !== 0 || (component.s?.[1] ?? 1) <= .25)) return null;
+    if ((component.crawlUnder !== undefined || component.stepDepth !== undefined) &&
+        (component.t !== "platform" || component.pts || component.bridgeSpan || component.dkind || component.cloudRoad ||
+         (component.yaw ?? 0) % 90 !== 0 || (component.s?.[1] ?? 1) <= .25)) return null;
+    if (component.stepDepth !== undefined && (component.stepDepth < 0 || component.crawlUnder ||
+        component.shoreProfile || component.solid === false)) return null;
     if (component.arcSteps !== undefined && (component.t !== "vertramp" ||
         !Number.isInteger(component.arcSteps) || component.arcSteps < 8 || component.arcSteps > 48)) return null;
     if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraFollowCourse !== undefined || component.cameraTelephoto !== undefined || component.cameraEaseSteps !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined || component.cameraFollowLead !== undefined || component.cameraFollowAcross !== undefined) {
@@ -5170,6 +5176,21 @@ export class Level {
   // The pad's plasma column. Jumping through this ends the run too — you do
   // not have to touch down on the masonry.
   finishGlow = new THREE.Box3();
+  private finishDoor?: { halfWidth: number; cos: number; sin: number };
+
+  intersectsFinishGlow(box: THREE.Box3): boolean {
+    const glow = this.finishGlow;
+    if (!glow.intersectsBox(box)) return false;
+    if (!this.finishDoor) return true;
+    // The broad phase tested the world axes. Project the player box onto
+    // both door axes too, excluding the empty corners of diagonal openings.
+    const { halfWidth, cos, sin } = this.finishDoor;
+    const dx = (box.min.x + box.max.x - glow.min.x - glow.max.x) * .5;
+    const dz = (box.min.z + box.max.z - glow.min.z - glow.max.z) * .5;
+    const hx = (box.max.x - box.min.x) * .5, hz = (box.max.z - box.min.z) * .5;
+    return Math.abs(dx * cos - dz * sin) <= halfWidth + hx * Math.abs(cos) + hz * Math.abs(sin) &&
+      Math.abs(dx * sin + dz * cos) <= FINISH_DOOR_DEPTH * .5 + hx * Math.abs(sin) + hz * Math.abs(cos);
+  }
   finishZ = -1005; // fallback: every builder authors its own
   gateYaw = 0; // finish-gate turn in degrees — sideways courses spin the whole gate
   endWallZ = -1021; // authored hard stop after the finish gate
@@ -5180,10 +5201,20 @@ export class Level {
   skippedBackTo: Pick<CheckpointSnapshot, 'savedSetPieces' | 'savedKiteDistance'> | null = null;
   walls: THREE.Box3[] = []; // solid barriers: bump = full stop, never break
   readonly crawlRoofs: THREE.Box3[] = [];
+  private registerWallSource(wall: THREE.Box3, surface: CustomComponent): void {
+    if (surface.invisible && !surface.fullWallContact) {
+      this.unplantableWalls.add(wall);
+      if (surface.t === "wall") this.invisibleWalls.add(wall);
+    } else this.worldWallSources.set(wall, surface);
+    if (surface.containment) this.boundaryWalls.add(wall);
+  }
+
   /** Slabs still supply authored barrier and ledge metadata. An exact
    * footprint prevents a slanted edge from acting like a staircase. */
   readonly exactSideWalls = new WeakSet<THREE.Box3>();
   readonly walkableWalls = new WeakSet<THREE.Box3>();
+  // Gameplay guides only. Hidden masonry has ordinary wall contact even
+  // when a separate scenery mesh supplies the visible surface.
   readonly invisibleWalls = new WeakSet<THREE.Box3>();
   isInvisibleWall(box: THREE.Box3): boolean { return this.invisibleWalls.has(box); }
   /** A long, invisible containment slab on each side of a side view
@@ -5477,6 +5508,7 @@ export class Level {
   private worldMapSpec: CustomComponent | null = null;
   private capturedOceanSpec: CustomOceanData | null = null;
   private capturedCollisionComponents: CustomComponent[] = [];
+  private capturedCliffWalls: THREE.Box3[] = [];
   private bonusPlatform: {
     basePoint: THREE.Vector3;
     group: THREE.Group;
@@ -7535,7 +7567,8 @@ export class Level {
   validPlaytestTransform(c: CustomComponent): boolean {
     const valid = (v: number) => Number.isFinite(v) && Math.abs(v) <= 100_000;
     if (!c.p.every(valid) || c.s?.some(v => !valid(v) || v < .0001) ||
-        (c.crawlUnder && ((c.s?.[1] ?? 1) <= .25 || (c.yaw ?? 0) % 90 !== 0))) return false;
+        ((c.crawlUnder || c.stepDepth !== undefined) && ((c.s?.[1] ?? 1) <= .25 || (c.yaw ?? 0) % 90 !== 0)) ||
+        (c.stepDepth !== undefined && (!valid(c.stepDepth) || c.stepDepth < 0))) return false;
     if (c.t === "phasepad" && (!validTurns(c) || (c.cycle ?? 4) < .5 ||
         (c.amp ?? .5) < .1 || (c.amp ?? .5) > .9)) return false;
     if (c.t === "mover" && ((c.amp ?? 4) < 0 || (!c.orbit && (c.speed ?? .6) < 0) || Math.abs(c.spin ?? 0) > 180)) return false;
@@ -7559,7 +7592,7 @@ export class Level {
     // Keep the owner identity used by walls, solids and clamber queries.
     c.p = [...next.p];
     if (next.s) c.s = [...next.s]; else delete c.s;
-    for (const key of ["yaw", "rise", "len", "w", "collisionHeight", "amp", "speed", "phase", "spin", "pathYaw", "cycle", "beats", "beat"] as const) {
+    for (const key of ["yaw", "rise", "len", "w", "collisionHeight", "stepDepth", "amp", "speed", "phase", "spin", "pathYaw", "cycle", "beats", "beat"] as const) {
       if (next[key] === undefined) delete c[key]; else c[key] = next[key];
     }
     const box = (mesh.geometry as THREE.BoxGeometry).parameters;
@@ -7628,7 +7661,7 @@ export class Level {
         } else this.addBoxWalls(mesh, c);
         const changed = this.walls.splice(first);
         if (c.t === "wall") this.configureWallContact(mesh, c, changed);
-        for (const wall of changed) this.worldWallSources.set(wall, c);
+        for (const wall of changed) this.registerWallSource(wall, c);
         if (c.crawlUnder && previous.length) {
           const roof = this.crawlRoofs.indexOf(previous[0]);
           if (roof >= 0) this.crawlRoofs.splice(roof, 1);
@@ -8638,6 +8671,20 @@ export class Level {
     const groups: CustomGroup[] = this.sceneryCaptureGroups.map(group => ({...group}));
     let nextCaptureGroup = Math.max(0, ...groups.map((group) => group.id),
       ...this.crates.flatMap((crate) => crate.groupIds ?? [])) + 1;
+    // The inland cliff has no owning mesh. Keep the actual overlapping slabs
+    // as one selectable boundary, without guessing a curve from the scenery.
+    if (this.capturedCliffWalls.length) {
+      const grp = nextCaptureGroup++;
+      groups.push({ id: grp, nm: "Cliff boundary", editorOnly: true });
+      for (const box of this.capturedCliffWalls) {
+        const center = box.getCenter(new THREE.Vector3());
+        C.push({
+          t: "wall", p: [center.x, box.min.y, center.z],
+          s: box.getSize(new THREE.Vector3()).toArray(),
+          invisible: true, fullWallContact: true, edgeGrinding: false, grp,
+        });
+      }
+    }
     const matInfo = (m: THREE.Mesh): Pick<CustomComponent, "color" | "tex" | "emissive"> => {
       const mat = m.material as THREE.MeshLambertMaterial;
       const color = mat?.color ? "#" + mat.color.getHexString() : undefined;
@@ -8777,6 +8824,8 @@ export class Level {
             feetOnly: m.userData.feetOnly === true ? true : undefined,
             ledgeGrab: m.userData.ledgeGrab as boolean | undefined,
             crawlUnder: m.userData.crawlUnder === true ? true : undefined,
+            ...(m.userData.stepDepth !== undefined ? { stepDepth: m.userData.stepDepth as number } : {}),
+            ...(m.userData.jungleSupport ? { fullWallContact: true } : {}),
             ...edgeInfo(m),
           });
         }
@@ -8830,24 +8879,25 @@ export class Level {
         worldQuaternion,
         "YXZ",
       );
-      const yaw = r2(THREE.MathUtils.radToDeg(worldEuler.y));
+      const yaw = THREE.MathUtils.radToDeg(worldEuler.y);
       C.push({
         t: "wall",
         p: [
-          r2(worldPosition.x),
-          r2(worldPosition.y - (spec.visH * Math.abs(worldScale.y)) / 2),
-          r2(worldPosition.z),
+          worldPosition.x,
+          worldPosition.y - (spec.visH * Math.abs(worldScale.y)) / 2,
+          worldPosition.z,
         ],
         s: [
-          r2(spec.w * Math.abs(worldScale.x)),
-          r2(spec.visH * Math.abs(worldScale.y)),
-          r2(spec.d * Math.abs(worldScale.z)),
+          spec.w * Math.abs(worldScale.x),
+          spec.visH * Math.abs(worldScale.y),
+          spec.d * Math.abs(worldScale.z),
         ],
         collisionHeight:
           Math.abs(spec.h - spec.visH) > 1e-6
-            ? r2(spec.h * Math.abs(worldScale.y))
+            ? spec.h * Math.abs(worldScale.y)
             : undefined,
         yaw: Math.abs(yaw) > 1e-6 ? yaw : undefined,
+        ...(m.userData.jungleSupport ? { fullWallContact: true } : {}),
         ...edgeInfo(m),
         ...matInfo(m),
       });
@@ -8968,16 +9018,8 @@ export class Level {
       const p0 = pts[0];
       C.push({
         t: "rail",
-        p: [r2(p0.x), r2(p0.y), r2(p0.z)],
-        pts: pts.map(
-          (p) =>
-            [r2(p.x - p0.x), r2(p.z - p0.z), 0, r2(p.y - p0.y)] as [
-              number,
-              number,
-              number,
-              number,
-            ],
-        ),
+        p: p0.toArray(),
+        pts: pts.map((p) => [p.x - p0.x, p.z - p0.z, 0, p.y - p0.y] as [number, number, number, number]),
         invisible: rail.object.children.length === 0 ? true : undefined,
         ...(rail.coping ? { coping: true } : {}),
         grp: rail.object.userData.captureGroup as number | undefined,
@@ -8987,30 +9029,22 @@ export class Level {
     if (this.gateSpec) {
       C.push({
         t: "gate",
-        p: [r2(this.gateSpec.x), r2(this.gateSpec.y), r2(this.gateSpec.z)],
-        yaw: this.gateYaw ? r2(this.gateYaw) : undefined,
+        p: [this.gateSpec.x, this.gateSpec.y, this.gateSpec.z],
+        yaw: this.gateYaw || undefined,
       });
     }
     if (this.clockPickup) {
       const g = this.clockPickup.group; // baseY, not live y — the bob animation is mid-flight
       C.push({
         t: "clock",
-        p: [
-          r2(g.position.x),
-          r2((g.userData.baseY as number) - 1.35),
-          r2(g.position.z),
-        ],
+        p: [g.position.x, (g.userData.baseY as number) - 1.35, g.position.z],
       });
     }
     if (this.comboOrb) {
       const g = this.comboOrb.group;
       C.push({
         t: "comboorb",
-        p: [
-          r2(g.position.x),
-          r2((g.userData.baseY as number) - 1.3),
-          r2(g.position.z),
-        ],
+        p: [g.position.x, (g.userData.baseY as number) - 1.3, g.position.z],
       });
     }
     // crumble pads
@@ -9018,12 +9052,12 @@ export class Level {
       const gp = (cr.mesh.geometry as THREE.BoxGeometry).parameters;
       C.push({
         t: "crumble",
-        p: [r2(cr.base.x), r2(cr.base.y + gp.height / 2), r2(cr.base.z)],
-        s: [r2(gp.width), r2(gp.height), r2(gp.depth)],
-        shake: r2(cr.shakeTime),
+        p: [cr.base.x, cr.base.y + gp.height / 2, cr.base.z],
+        s: [gp.width, gp.height, gp.depth],
+        shake: cr.shakeTime,
         ...(cr.respawn !== FALL_AWAY_SURFACE.respawn ? { cycle: cr.respawn } : {}),
-        speed: cr.fallSpeed !== 30 ? r2(cr.fallSpeed) : undefined,
-        yaw: cr.yaw ? Math.round(THREE.MathUtils.radToDeg(cr.yaw)) : undefined,
+        speed: cr.fallSpeed !== 30 ? cr.fallSpeed : undefined,
+        yaw: cr.yaw ? THREE.MathUtils.radToDeg(cr.yaw) : undefined,
         ...matInfo(cr.mesh),
       });
     }
@@ -9063,9 +9097,9 @@ export class Level {
       C.push({
         t: "crate",
         p: [
-          r5(cr.mesh.position.x),
+          r5(cr.homeX ?? cr.mesh.position.x),
           r5((cr.homeY ?? cr.mesh.position.y) - (cr.box.max.y - cr.box.min.y) / 2),
-          r5(cr.mesh.position.z),
+          r5(cr.homeZ ?? cr.mesh.position.z),
         ],
         kind: kind === "wood" ? "wood" : (kind as CustomComponent["kind"]),
         outline: cr.wasOutline || undefined,
@@ -9075,7 +9109,7 @@ export class Level {
       });
     }
     for (const e of this.enemies) {
-      const range = r2(Math.abs((e.x1 - e.x0) / 2));
+      const range = Math.abs((e.x1 - e.x0) / 2);
       const foe = e.kind !== "grunt" ? e.kind : undefined;
       const round = {
         windup: e.windup, recovery: e.recovery, wake: e.wake, phase: e.headStart, cycle: e.cycle, aloft: e.aloft || undefined, omni:e.omni || undefined,
@@ -9086,12 +9120,12 @@ export class Level {
           ? {
               t: "enemy",
               p: [
-                r2(e.homeX ?? e.group.position.x),
-                r2(e.homePosition?.y ?? e.baseY),
-                r2((e.x0 + e.x1) / 2),
+                e.homeX ?? e.group.position.x,
+                e.homePosition?.y ?? e.baseY,
+                (e.x0 + e.x1) / 2,
               ],
               range,
-              speed: r2(e.speed),
+              speed: e.speed,
               terrainSupports: e.terrainSupports || undefined,
               foe,
               yaw: e.attackSign === -1 ? 270 : 90,
@@ -9100,12 +9134,12 @@ export class Level {
           : {
               t: "enemy",
               p: [
-                r2((e.x0 + e.x1) / 2),
-                r2(e.homePosition?.y ?? e.baseY),
-                r2(e.homeZ ?? e.group.position.z),
+                (e.x0 + e.x1) / 2,
+                e.homePosition?.y ?? e.baseY,
+                e.homeZ ?? e.group.position.z,
               ],
               range,
-              speed: r2(e.speed),
+              speed: e.speed,
               terrainSupports: e.terrainSupports || undefined,
               foe,
               yaw: e.attackSign === -1 ? 180 : undefined,
@@ -9116,7 +9150,7 @@ export class Level {
     for (const cp of this.checkpoints) {
       C.push({
         t: "checkpoint",
-        p: [r2(cp.spawnPos.x), r2(cp.spawnPos.y - 0.1), r2(cp.spawnPos.z)],
+        p: [cp.spawnPos.x, cp.spawnPos.y - 0.1, cp.spawnPos.z],
       });
     }
     if (this.bonusPlatform) {
@@ -9154,19 +9188,15 @@ export class Level {
       const y = (pk.mesh.userData.baseY as number) ?? pk.mesh.position.y;
       C.push({
         t: "wumpa",
-        p: [r2(pk.mesh.position.x), r2(y), r2(pk.mesh.position.z)],
+        p: [pk.mesh.position.x, y, pk.mesh.position.z],
       });
     }
     for (const mv of this.movers) {
       const par = (mv.mesh.geometry as THREE.BoxGeometry).parameters;
       C.push({
         t: "mover",
-        p: [
-          r2(mv.base.x),
-          r2(mv.base.y + par.height / 2),
-          r2(mv.base.z),
-        ], // base is the deck CENTER; p is its top
-        s: [r2(par.width), r2(par.height), r2(par.depth)],
+        p: [mv.base.x, mv.base.y + par.height / 2, mv.base.z], // p is the deck top
+        s: [par.width, par.height, par.depth],
         axis:
           Math.abs(mv.axisV.x) > 0.5
             ? "x"
@@ -9178,7 +9208,7 @@ export class Level {
         ...(mv.spin !== undefined ? { spin: mv.spin } : {}),
         ...(mv.mesh.userData.trampolineBounce !== undefined ? { bounce: mv.mesh.userData.trampolineBounce } : {}),
         ...(mv.mesh.userData.pickupLift ? { pickupLift: true } : {}),
-        amp: r2(mv.amp),
+        amp: mv.amp,
         speed: mv.speed,
         phase: mv.phase,
         ...(mv.axisV.x + mv.axisV.y + mv.axisV.z < 0 ? { travelSign: -1 as const } : {}),
@@ -9327,16 +9357,14 @@ export class Level {
       const a = rope.rest[0];
       const bnd = rope.rest[rope.rest.length - 1];
       const len = Math.hypot(bnd.x - a.x, bnd.z - a.z);
-      const yaw = Math.round(
-        THREE.MathUtils.radToDeg(Math.atan2(bnd.x - a.x, bnd.z - a.z)),
-      );
+      const yaw = THREE.MathUtils.radToDeg(Math.atan2(bnd.x - a.x, bnd.z - a.z));
       C.push({
         t: "rope",
-        p: [r2((a.x + bnd.x) / 2), r2(a.y), r2((a.z + bnd.z) / 2)],
-        len: r2(len),
+        p: [(a.x + bnd.x) / 2, a.y, (a.z + bnd.z) / 2],
+        len,
         yaw: yaw !== 0 ? yaw : undefined,
-        amp: r2(rope.sagAmt),
-        shake: r2(rope.breakTime),
+        amp: rope.sagAmt,
+        shake: rope.breakTime,
       });
     }
     // travel zones: side-scroll stretches / run-at-camera regions
@@ -9399,14 +9427,17 @@ export class Level {
       for (const p of this.lanePts)
         C.push({
           t: "camnode",
-          p: [r2(p.x), r2(p.y), r2(p.z)],
+          p: [p.x, p.y, p.z],
           grp: laneGrp,
         });
     }
     return {
       v: 1, crateLayoutRevision: 1,
       name: `${this.name} (copy)`,
-      spawn: (this.startWarpOriginalSpawn??this.spawnPos).toArray().map(r2) as [number,number,number],
+      spawn: (this.startWarpOriginalSpawn ?? this.spawnPos).toArray(),
+      // Jungle takes its capture before the constructor mounts its pad.
+      // Record the course rule here so that first capture is portable too.
+      ...(defaultStartWarpPad(this.id) ? { startWarpPad: true } : {}),
       killY: r2(this.killY),
       fallRecoveryDrop: this.fallRecoveryDrop,
       verticalLoop: this.verticalLoop,
@@ -9692,9 +9723,7 @@ export class Level {
         const mesh = this.root.children[before] as THREE.Mesh;
         if (mesh?.isMesh) this.configureWallContact(mesh, surface, this.walls.slice(wallBefore));
       }
-      if(!surface.invisible)for(let w=wallBefore;w<this.walls.length;w++)this.worldWallSources.set(this.walls[w],surface);
-      else for(let w=wallBefore;w<this.walls.length;w++)this.unplantableWalls.add(this.walls[w]);
-      if(surface.containment)for(let w=wallBefore;w<this.walls.length;w++)this.boundaryWalls.add(this.walls[w]);
+      for (let w = wallBefore; w < this.walls.length; ++w) this.registerWallSource(this.walls[w], surface);
       if(surface.t==='decor'&&surface.scenerySolid===false){this.groundMeshes.splice(groundBefore);this.walls.splice(wallBefore);}
       if (surface.tex === 'waterslide-fiberglass' && ['platform','crumble','mover'].includes(surface.t) && !surface.pts && !surface.dkind) {
         for (let g=groundBefore;g<this.groundMeshes.length;g++) {
@@ -9973,7 +10002,6 @@ export class Level {
             }
             this.root.add(mesh);
             this.obstacleEdgeMeshes.push(mesh);
-            const wallBefore = this.walls.length;
             this.fillWallSlabs(
               polyPts,
               c.p[0],
@@ -9981,9 +10009,6 @@ export class Level {
               c.p[1],
               collisionHeight,
             );
-            if (c.invisible) {
-              for (let wi = wallBefore; wi < this.walls.length; wi++) this.invisibleWalls.add(this.walls[wi]);
-            }
           } else if (c.t === "pit" && polyPts) {
             // drawn death pool: dark polygon visual; the kill volume is the
             // bounding box gated by a true point-in-polygon test (see
@@ -10156,9 +10181,7 @@ export class Level {
             // yaw is axis-aligned, rotated-footprint slabs otherwise
             if (c.invisible) {
               // collider only + an editor-mode ghost so it stays selectable
-              const wallBefore = this.walls.length;
               this.addBoxWalls(null, c);
-              for (let wi = wallBefore; wi < this.walls.length; wi++) this.invisibleWalls.add(this.walls[wi]);
               const ghost = new THREE.Mesh(
                 new THREE.BoxGeometry(s[0], s[1], s[2]),
                 new THREE.MeshBasicMaterial({
@@ -10393,11 +10416,9 @@ export class Level {
             // An authored doorway can finish across its full opening. The
             // ordinary warp pad keeps its existing contact-only behaviour.
             if (c.invisible && c.w !== undefined) {
-              const a = THREE.MathUtils.degToRad(c.yaw ?? 0), width = Math.max(1, c.w);
-              this.finishGlow.setFromCenterAndSize(
-                new THREE.Vector3(c.p[0], c.p[1] + 2, c.p[2]),
-                new THREE.Vector3(Math.abs(Math.cos(a))*width + Math.abs(Math.sin(a))*.8, 4,
-                  Math.abs(Math.sin(a))*width + Math.abs(Math.cos(a))*.8));
+              finishGlowBounds(c.p, c.yaw, c.w, this.finishGlow);
+              const turn = THREE.MathUtils.degToRad(c.yaw ?? 0);
+              this.finishDoor = { halfWidth: Math.max(1, c.w) * .5, cos: Math.cos(turn), sin: Math.sin(turn) };
             }
             if(c.invisible){const pad=this.warpPads[this.warpPads.length-1];if(pad){pad.group.visible=false;pad.group.userData.editorGhost=true;}}
           } else if (c.t === "bonusplatform" && this.allowsBonus) {
@@ -11494,8 +11515,13 @@ export class Level {
   private addBoxWalls(mesh: THREE.Mesh | null, c: CustomComponent): void {
     const platform = c.t === "platform";
     const [width, height, depth] = c.s ?? (platform ? [8, 1, 8] : [8, 4, 1]);
-    const bottom = c.p[1] - (platform ? height / 2 : 0);
-    const side = platform ? height - .25 : Math.max(.2, c.collisionHeight ?? height);
+    // The masonry lip stops 20 cm below the walking face. Its foundation
+    // extends down into uneven ground without changing the landing height.
+    const step = platform ? c.stepDepth : undefined;
+    const bottom = c.p[1] - (platform ? height / 2 : 0) - (step ?? 0);
+    const side = step !== undefined ? height + step - .2 :
+      platform ? height - .25 : Math.max(.2, c.collisionHeight ?? height);
+    if (mesh && step !== undefined) mesh.userData.stepDepth = step;
     if (platform && mesh) mesh.userData.deckSides = !c.bridgeSpan && (side <= 0 || (c.yaw ?? 0) % 90 !== 0);
     if (side <= 0 || (platform && c.bridgeSpan)) return;
     const yaw = THREE.MathUtils.euclideanModulo(c.yaw ?? 0, 360);
@@ -13851,6 +13877,7 @@ export class Level {
     const lateral = 8.42;
     const halfThickness = 0.38;
     const step = 4;
+    const first = this.walls.length;
     for (let distance = 0; distance < BEACHFRONT_COURSE_LENGTH; distance += step) {
       const end = Math.min(BEACHFRONT_COURSE_LENGTH, distance + step);
       const a = beachfrontPointAtDistance(distance, lateral);
@@ -13872,6 +13899,7 @@ export class Level {
         ),
       );
     }
+    this.capturedCliffWalls = this.walls.slice(first);
   }
 
   private buildBeachsideCoastContainment(
@@ -14355,7 +14383,7 @@ export class Level {
       new THREE.Vector3(x, y + CRATE_SIZE / 2, z),
       new THREE.Vector3().setScalar(CRATE_SIZE + .2),
     );
-    if (candidate.intersectsBox(this.finishGlow)) return false;
+    if (this.intersectsFinishGlow(candidate)) return false;
     if (this.bonusPlatform?.box.intersectsBox(candidate)) return false;
     for (const wall of this.walls)
       if (wall.intersectsBox(candidate)) return false;
@@ -15431,6 +15459,7 @@ export class Level {
       berms?: boolean;
       tex?: string;
       spine?: Spine;
+      source?: CustomComponent;
       curve?: CustomComponent["curve"];
     } = {},
     cx = 0,
@@ -15438,6 +15467,15 @@ export class Level {
     const depth = Math.abs(z1 - z0);
     const cz = (z0 + z1) / 2;
     const amp = opts.amp ?? 0.35;
+    // A hand-built strip has an analytic spine. Record the actual stations
+    // used by the floor vertices, berms, adaptive collision and grind lips.
+    // Sampling every six metres flattened dips and changed the wall count.
+    const source = opts.spine;
+    const stations = source && !opts.source ? new Set([z0, z1]) : null;
+    const spine = stations && source ? (z: number) => {
+      stations.add(z);
+      return source(z);
+    } : source;
     // A spline needs enough longitudinal rows for its silhouette to remain a
     // curve at ground level. Straight/legacy strips keep their old density.
     const segZ = Math.max(
@@ -15466,8 +15504,8 @@ export class Level {
       // The SPINE bends and rolls the whole strip. Unlike the surface noise it
       // is NOT faded at the ends — neighbouring strips have to meet flush, and
       // they only do that if both evaluate the same centreline at the join.
-      if (opts.spine) {
-        const sp = opts.spine(wz);
+      if (spine) {
+        const sp = spine(wz);
         pos.setX(i, lx + sp.dx);
         h += sp.dy;
       }
@@ -15485,31 +15523,27 @@ export class Level {
       mesh.material.userData.jungleGrassTexture=this.surfaceTexture('grass');
     }
     mesh.name = name;
-    // THE STRIP IS ITS OWN COMPONENT. Capture used to flatten a displaced
-    // plane to its bounding box, so editing a level traded every roll, bend
-    // and bump for one dead-level slab. The centreline is sampled off the
-    // spine here and rides on the mesh; captureData ships it instead of the
-    // box, and buildTerrain plays it back through this same function.
-    //
-    // BERMS BELONG TO THE STRIP. They used to capture separately, as chunk
-    // walls plus lip rails, which round-tripped but came back grey and
-    // straight-edged — a generic wall has no idea it was a mossy kerb bending
-    // along a path. As a property of the strip they rebuild from the same
-    // spine, in the same material, and a level sheds ~330 components.
+    this.root.add(mesh);
+    this.groundMeshes.push(mesh);
+    if (opts.berms !== false) this.berms(z0, z1, baseY, width, cx, spine);
+    if (opts.source) {
+      mesh.userData.terrainComp = JSON.parse(JSON.stringify(opts.source)) as CustomComponent;
+      return;
+    }
+    // Keep one editable terrain strip. The berms and rails regenerate from
+    // these same nodes. Collapse duplicate stations from float32 vertices.
     const nearZ = Math.max(z0, z1);
-    const r2 = (n: number): number => Math.round(n * 100) / 100;
     const nodes: [number, number, number, number][] = [];
-    const steps = Math.max(2, Math.round(depth / 6));
-    for (let i = 0; i <= steps; i++) {
-      const wz = nearZ - (depth * i) / steps;
-      const sp = opts.spine ? opts.spine(wz) : { dx: 0, dy: 0 };
-      nodes.push([r2(sp.dx), r2(wz - nearZ), 0, r2(sp.dy)]);
+    for (const z of [...(stations ?? [z0, z1])].sort((a, b) => b - a)) {
+      const dz = z - nearZ;
+      if (nodes.length && Math.abs(nodes[nodes.length - 1][1] - dz) < 1e-6) continue;
+      const sp = source?.(z);
+      nodes.push([sp?.dx ?? 0, dz, 0, sp?.dy ?? 0]);
     }
     mesh.userData.terrainComp = {
       t: "terrain",
-      p: [r2(cx), r2(baseY), r2(nearZ)],
-      w: r2(width),
-      amp: r2(amp),
+      p: [cx, baseY, nearZ],
+      w: width, amp,
       berms: opts.berms !== false,
       tex: opts.tex ?? "jungle",
       color:
@@ -15521,10 +15555,6 @@ export class Level {
       curve: opts.curve,
       nm: name,
     } as CustomComponent;
-    this.root.add(mesh);
-    this.groundMeshes.push(mesh);
-    if (opts.berms !== false)
-      this.berms(z0, z1, baseY, width, cx, opts.spine);
   }
 
   /** Build one terrain component — the other half of the stamp in jungle(). */
@@ -15655,7 +15685,7 @@ export class Level {
       {
         amp: c.amp ?? 0.45,
         tex: c.tex ?? "jungle",
-        spine,
+        spine, source: c,
         berms: c.berms === true,
         curve: c.curve,
       },
@@ -15671,8 +15701,6 @@ export class Level {
       .multiply(new THREE.Matrix4().makeRotationY(yaw))
       .multiply(new THREE.Matrix4().makeTranslation(-c.p[0], -c.p[1], -c.p[2]));
     for (const child of this.root.children.slice(firstChild)) {
-      if (child.userData.terrainComp)
-        child.userData.terrainComp = JSON.parse(JSON.stringify(c)) as CustomComponent;
       if (yaw !== 0) child.applyMatrix4(transform);
     }
     if (yaw !== 0) {
@@ -15886,7 +15914,10 @@ export class Level {
         : this.patterned(base, built.length, visualHeight, c.tex ?? "stone");
     const mesh = new THREE.Mesh(built.geometry, material);
     mesh.name = c.nm ?? "bendy wall";
-    mesh.userData.wallPathComp = JSON.parse(JSON.stringify(c)) as CustomComponent;
+    const captured = JSON.parse(JSON.stringify(c)) as CustomComponent;
+    // The native builder hangs visible masonry on hidden structural paths.
+    if (!this.builtFromData && invisible && c.solid !== false && !c.containment) captured.fullWallContact = true;
+    mesh.userData.wallPathComp = captured;
     mesh.userData.wallPathCollision = built.collision.length;
     mesh.userData.wallPathLength = built.length;
     if (invisible) {
@@ -18810,7 +18841,9 @@ export class Level {
     extra: Partial<CustomComponent> = {},
   ): void {
     if (this.builtFromData || this.decorQuiet) return;
-    const r = (n: number): number => Math.round(n * 100) / 100;
+    // A log and its box use the same transform. Keep the seated height exact.
+    const solidLog = dkind === "carvedlog" && extra.solid !== false;
+    const r = (n: number): number => solidLog ? n : Math.round(n * 100) / 100;
     const c: CustomComponent = {
       t: "decor",
       dkind,
@@ -20096,12 +20129,7 @@ export class Level {
     // volume (top tucked 0.2 under the walk surface so standing never shoves),
     // so an undershot gap jump bonks the face and the hands can catch the lip
     // instead of clipping through the 1u-thin edge into the pit.
-    this.walls.push(
-      new THREE.Box3(
-        new THREE.Vector3(cx - width / 2, topY - 1, Math.min(z0, z1)),
-        new THREE.Vector3(cx + width / 2, topY - 0.2, Math.max(z0, z1)),
-      ),
-    );
+    this.addBoxWalls(mesh, { t: "platform", p: mesh.position.toArray(), s: [width, 1, depth], stepDepth: 0 });
     if (this.jungleAtmosphere && !this.builtFromData) this.cladJunglePlatform(mesh);
     else this.curbs(z0, z1, topY, width, cx);
     if (grindEdges) this.edgeRails(z0, topY, z1, topY, width, cx);
@@ -20230,12 +20258,7 @@ export class Level {
     this.groundMeshes.push(mesh);
     if (this.jungleAtmosphere && !this.builtFromData) this.cladJunglePlatform(mesh);
     // Side collider stops a hair below the top so standing on it doesn't shove.
-    this.walls.push(
-      new THREE.Box3(
-        new THREE.Vector3(x - w / 2, baseY - 1, z - d / 2),
-        new THREE.Vector3(x + w / 2, topY - 0.2, z + d / 2),
-      ),
-    );
+    this.addBoxWalls(mesh, { t: "platform", p: mesh.position.toArray(), s: [w, h, d], stepDepth: 1 });
   }
 
   // Painted edge strips so deck borders read at speed. Visual only — the
@@ -22807,6 +22830,7 @@ export class Level {
     this.gateSpec = { x: cx, y: deckY, z };
     this.finishOnRoad = downhillAt(this.builtFromData?.downhill, cx, z);
     this.gateYaw = yawDeg;
+    this.finishDoor = undefined;
     const yawR = THREE.MathUtils.degToRad(yawDeg);
     // the trigger slab (14 across the posts, 2 through) turns with the gate;
     // its AABB is exact at the cardinal angles, a safe cover in between
@@ -22831,18 +22855,7 @@ export class Level {
     // The quiet stone stays visible beneath the skater. The shared travel
     // presentation owns activation light and departure; finish eligibility
     // retains the authored surface/glow envelope and location.
-    this.finishGlow.setFromCenterAndSize(
-      new THREE.Vector3(
-        cx,
-        deckY + (WARP_PAD_GLOW_BASE + WARP_PAD_GLOW_TOP) / 2,
-        z,
-      ),
-      new THREE.Vector3(
-        WARP_PAD_GLOW_RADIUS * 2,
-        WARP_PAD_GLOW_TOP - WARP_PAD_GLOW_BASE,
-        WARP_PAD_GLOW_RADIUS * 2,
-      ),
-    );
+    finishGlowBounds([cx, deckY, z], yawDeg, undefined, this.finishGlow);
     const pad = createWarpPad({quiet:true});
     gate.add(pad.group);
     this.warpPads.push(pad);

@@ -50,6 +50,22 @@ const COL_TOP = 7.5 * S; // plume tip — 2.5, about two and a half crates up
 export const WARP_PAD_GLOW_RADIUS = 1.25;
 export const WARP_PAD_GLOW_BASE = H_BODY + H_RIM + 0.5;
 export const WARP_PAD_GLOW_TOP = COL_TOP + 0.8;
+
+export const FINISH_DOOR_DEPTH = .8;
+
+/** World bounds for the finish. A turned doorway also needs a test along
+ * its two local axes before it can count as a crossing. */
+export function finishGlowBounds([x, y, z]: readonly number[], yaw = 0, opening?: number, box = new THREE.Box3()) {
+  if (opening !== undefined) {
+    const a = THREE.MathUtils.degToRad(yaw), width = Math.max(1, opening);
+    const cos = Math.abs(Math.cos(a)), sin = Math.abs(Math.sin(a));
+    return box.setFromCenterAndSize(new THREE.Vector3(x, y + 2, z),
+      new THREE.Vector3(cos * width + sin * FINISH_DOOR_DEPTH, 4, sin * width + cos * FINISH_DOOR_DEPTH));
+  }
+  return box.setFromCenterAndSize(new THREE.Vector3(x, y + (WARP_PAD_GLOW_BASE + WARP_PAD_GLOW_TOP) / 2, z),
+    new THREE.Vector3(WARP_PAD_GLOW_RADIUS * 2, WARP_PAD_GLOW_TOP - WARP_PAD_GLOW_BASE, WARP_PAD_GLOW_RADIUS * 2));
+}
+
 const FACETS = 14; // 7-8 visible across the front arc, mirrored round the axis
 const TONGUES = 18;
 const RINGS = 6;

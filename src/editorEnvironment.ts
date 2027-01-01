@@ -1,7 +1,7 @@
 import type { CustomLevelData, CustomOceanData } from "./level";
 import { defaultStartWarpPad } from "./campaign";
 import { EditorMinefields } from "./editorMinefields";
-import { ATMOSPHERE_NUMBERS, ATMOSPHERE_COLORS, SKY_PRESETS, atmosphereColorHex, resolveDataAtmosphere, usesNightworksAtmosphere,
+import { ATMOSPHERE_NUMBERS, ATMOSPHERE_COLORS, SKY_PRESETS, atmosphereColorHex, resolveDataAtmosphere, usesNightworksAtmosphere, withPortableAtmosphere,
   type AtmosphereColor, type CustomAtmosphereData } from "./levelAtmosphere";
 
 /** Enter node editing without changing any ocean geometry. */
@@ -48,6 +48,14 @@ export function wrapForSpawn(y: number, height = 96) {
 
 function canUseArrivalPad(d: CustomLevelData) {
   return !(d.skatepark || d.encounter || d.hudMode === "bonus" || d.hudMode === "hub");
+}
+
+/** Copies and shared files run under a new ID. Keep the campaign's arrival
+ * platform even if the original file got it implicitly from its course ID. */
+export function portableCourseCopy(data: CustomLevelData, sourceId: string): CustomLevelData {
+  const copy = withPortableAtmosphere(data, sourceId);
+  return copy.startWarpPad === undefined && canUseArrivalPad(copy) && defaultStartWarpPad(sourceId)
+    ? { ...copy, startWarpPad: true } : copy;
 }
 
 /** Reflect the play build's defaults without writing them into an untouched file. */

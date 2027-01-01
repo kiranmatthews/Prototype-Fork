@@ -98,6 +98,9 @@ export function platformAliases(c: CustomComponent): Record<string, string> {
       ['x','z'].map(axis => ['stop' + (i+2) + axis.toUpperCase(), editorField('stop ' + (i+2) + ' Δ' + axis)]),
     ).flat());
     case 'colouredgem': return { gemColor: 'gemColour' };
+    case 'gate': return { width: 'openingWidth' };
+    case 'woodpath': return { width: 'defaultWidth', supportBaseY: 'supportFootY', structure: 'structureStyle',
+      baySpacing: 'scaffoldBay', spacing: 'plankSpacing' };
     case 'returnportal': return { yaw: 'entranceYaw' };
     case 'grindosaurus': return { range: 'patrol ±', speed: 'patrolSpeed', yaw: 'patrolYaw', coverage: 'requiredCoverage' };
     case 'coastwall': return { w: 'thickness', rise: 'height' };
@@ -131,6 +134,7 @@ export function platformAliases(c: CustomComponent): Record<string, string> {
     case 'conveyor': return { travelAxis: 'axis', speed: 'speedM/s', crateChutes: 'chutes' };
     case 'mover': return { travelAxis: 'axis', pickupPanels: 'pickupLift', burning: 'lit', bounce: 'bounceM/s' };
     case 'slotstep': return { depth: 'depthOutOfTheWall' };
+    case 'wall': return { noWallrides: 'containment' };
     case 'wallpath': return { solidCollision: 'solid', heightStart: 'startHeight', heightEnd: 'endHeight' };
     case 'spinbridge': return { openingTime: editorField('opening time (s)'), openDuration: editorField('open duration (s; 0 = latched)') };
     case 'trampoline': return { bounce: 'bounceM/s', heldJump: 'heldJump ×' };
@@ -185,6 +189,13 @@ export function planPlatformEdit(c: CustomComponent, values: EditorValues, data?
     inputs.delete('loopExitOffset');
     inputs.set('loopExitOffset', offset);
   }
+  if (c.t === 'woodpath' && inputs.has('supportFootY') && !inputs.has('fixedFoot'))
+    inputs.set('fixedFoot', true);
+  if (c.t === 'wallpath' && inputs.get('glide') === true && !inputs.has('containment'))
+    inputs.set('containment', true);
+  if (inputs.get('fullWallContact') === true && !inputs.has('invisible')) inputs.set('invisible', true);
+  if (c.t === 'platform' && c.stepDepth === undefined && inputs.has('stepDepth') && !inputs.has('stepBlock'))
+    inputs.set('stepBlock', true);
   if (inputs.has('iceGrip') && !inputs.has('customIceGrip')) inputs.set('customIceGrip', true);
   if (inputs.has('slipGravity') && !inputs.has('gravitySlide')) inputs.set('gravitySlide', true);
   if (inputs.has(editorField('soft ground pace (m/s)')) && c.groundSpeedLimit === undefined &&
@@ -289,6 +300,7 @@ function supported(c: Readonly<CustomComponent>, mesh: THREE.Mesh, crate?: Crate
     if (mesh.geometry.type !== (c.pts ? 'ExtrudeGeometry' : 'BoxGeometry')) return;
     const fields = c.pts ? [c.t === 'wall' ? 'height' : 'thickness'] : ['width', 'height', 'depth', 'yaw'];
     if (c.t === 'wall') fields.push('collisionHeight');
+    if (c.stepDepth !== undefined) fields.push('stepDepth');
     return [...position, ...fields];
   }
   if (c.t === 'ramp' && mesh.userData.nativeRampDeck) return [...position, 'width', 'length', 'rise', 'yaw'];
@@ -298,7 +310,7 @@ function supported(c: Readonly<CustomComponent>, mesh: THREE.Mesh, crate?: Crate
 
 // History contains only changed transforms and new pieces. Never serialize
 // the whole course on the input thread.
-const dimensions = ['yaw', 'rise', 'len', 'w', 'collisionHeight', 'amp', 'speed', 'phase', 'spin', 'pathYaw', 'cycle', 'beats', 'beat'] as const;
+const dimensions = ['yaw', 'rise', 'len', 'w', 'collisionHeight', 'stepDepth', 'amp', 'speed', 'phase', 'spin', 'pathYaw', 'cycle', 'beats', 'beat'] as const;
 type Transform = Pick<CustomComponent, 'p' | 's' | 'exactCrateY' | 'kind' | typeof dimensions[number]>;
 function transform(c: Readonly<CustomComponent>): Transform {
   const out: Transform = { p: [...c.p] };

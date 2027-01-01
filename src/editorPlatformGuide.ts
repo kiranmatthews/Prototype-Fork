@@ -5,6 +5,7 @@ import { LADDER, RIGGING } from './ladder';
 import { LOOP_TURN, sampleLoop } from './loopRide';
 import { SHELL_BODY, SPINE_RAIL } from './enemies/grindosaurus';
 import { CRATE_SIZE } from './crateDimensions';
+import { finishGlowBounds, FINISH_DOOR_DEPTH } from './warpPad';
 import type { CustomComponent } from './level';
 import type { Minefields } from './minefields';
 import { FOOT_REACH } from './buriedCharges';
@@ -82,9 +83,17 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
       last = next;
     }
   };
-  if (c.cue?.zone) {
-    const [x,y,z,w,h,d,a=0] = c.cue.zone;
-    const center = new THREE.Vector3(x,y,z), angle = THREE.MathUtils.degToRad(a);
+  if (c.t === 'platform' && c.stepDepth !== undefined) {
+    const [w,h,d] = c.s ?? [8,1,8];
+    const bottom = new THREE.Vector3(c.p[0], c.p[1] - h/2 - c.stepDepth, c.p[2]);
+    outline(bottom, w, d);
+    for (const x of [-w/2,w/2]) for (const z of [-d/2,d/2]) {
+      const corner = local(x,z,bottom);
+      line(corner, corner.clone().setY(c.p[1] + h/2 - .2));
+    }
+  }
+  const wireBox = (center: THREE.Vector3, w: number, h: number, d: number, angle: number) => {
+    const y = center.y;
     const corners = (height: number) => [-1,1].flatMap(s => [-1,1].map(t =>
       local(s*w/2,t*d/2,center,angle).setY(y+height)));
     const top = corners(h/2), bottom = corners(-h/2);
@@ -95,7 +104,19 @@ export function platformGuide(c: CustomComponent): THREE.LineSegments | undefine
         line(bottom[i],bottom[i|bit]);
       }
     });
+  };
+  if (c.cue?.zone) {
+    const [x,y,z,w,h,d,a=0] = c.cue.zone;
+    const center = new THREE.Vector3(x,y,z);
+    wireBox(center, w, h, d, THREE.MathUtils.degToRad(a));
     line(base,center);
+  }
+  if (c.t === 'gate') {
+    const opening = c.invisible ? c.w : undefined;
+    const box = finishGlowBounds(c.p, c.yaw, opening);
+    const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    if (opening !== undefined) wireBox(center, Math.max(1, opening), size.y, FINISH_DOOR_DEPTH, yaw);
+    else wireBox(center, size.x, size.y, size.z, 0);
   }
   if (c.t === 'stone' && c.cue && c.pts) {
     for (let i=1; i<c.pts.length; i++)

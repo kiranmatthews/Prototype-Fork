@@ -37,10 +37,9 @@ import {ENEMY_KINDS} from './enemies/types';
 import {ENEMY_NAMES,ENEMY_ROSTER} from './enemies/catalog';
 import {enemyQuarter, enemyFacingLabel, isDirectionalEnemy} from './enemies/direction';
 import { validVerticalLoop } from "./verticalLoop";
-import { EditorEnvironment, courseSettings, setTraversalSwitch, traversalSwitches, wrapForSpawn } from "./editorEnvironment";
+import { EditorEnvironment, courseSettings, portableCourseCopy, setTraversalSwitch, traversalSwitches, wrapForSpawn } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
 import { LADDER, RIGGING } from "./ladder";
-import { withPortableAtmosphere } from "./levelAtmosphere";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TUNING } from "./tuning";
 import { CAMPAIGN_MAP_HUBS, resolveMedalTimes, editMedalTime, TIME_MEDALS, type TimeMedal, MAX_RELIC_TIME_SECONDS } from "./campaign";
@@ -643,6 +642,13 @@ export const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
       {
         label: "slow floor", ...elementItem("slowFloor", "speed limit soft ground"),
         icon: x => { box(x, "#58b8af", "#286f7e"); glyph(x, "≪", "#e7ffff"); },
+      },
+      {
+        label: "raised step", ...elementItem("raisedStep", "stairs ledge temple block foundation"),
+        icon: x => {
+          x.fillStyle = "#a88769"; x.fillRect(1, 11, 16, 5); x.fillRect(6, 6, 11, 5); x.fillRect(11, 1, 6, 5);
+          x.fillStyle = "#ffdd95"; x.fillRect(1, 11, 5, 2); x.fillRect(6, 6, 5, 2); x.fillRect(11, 1, 6, 2);
+        },
       },
       {
         label: "crawl tunnel roof", ...elementItem("crawlRoof", "crouch slide under low ceiling"),
@@ -1772,7 +1778,7 @@ export const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
             x.fillRect(5 + i * 2, 4, 2, 3);
           }
         },
-        ...elementItem("gate"),
+        ...elementItem("gate", "exit portal doorway finish line warp pad"),
       },
       {
         label: "tt clock",
@@ -3290,7 +3296,7 @@ export class Editor {
         : `${originalName} edit`;
     const previousName = this.data.name;
     this.data.name = forkName;
-    const prepared = this.prepareDraft("", forkName, this.data);
+    const prepared = this.prepareDraft("", forkName, portableCourseCopy(this.data, this.targetId));
     const draftJson = JSON.stringify(this.data);
     if (!prepared || !this.hooks.preflight(prepared.entry) || JSON.stringify(this.data) !== draftJson) {
       this.data.name = previousName;
@@ -7801,7 +7807,7 @@ export class Editor {
     mk("export", () => {
       this.cancelScrub?.(); this.rollbackActiveGesture(true);
       const checked = normalizeCustomLevelData(this.data);
-      const portable = checked && withPortableAtmosphere(checked, this.targetId);
+      const portable = checked && portableCourseCopy(checked, this.targetId);
       const data = portable === checked ? checked : normalizeCustomLevelData(portable);
       if (!data) { this.showMessage("EXPORT FAILED", "finish or undo the invalid edit first"); return; }
       const pretty = JSON.stringify(data, null, 1);
@@ -7904,7 +7910,7 @@ export class Editor {
       const id = saveUserLevel({
         id: "",
         name: `${this.targetName} copy`,
-        data: withPortableAtmosphere(this.data, this.targetId),
+        data: portableCourseCopy(this.data, this.targetId),
       });
       if (!findLevel(id)?.data) { this.showMessage("LEVEL LIMIT REACHED", "export and remove an unused level first"); return; }
       const persisted = userLevelStorageHealthy();
@@ -9339,11 +9345,12 @@ export class Editor {
       this.propsEl.appendChild(this.pickRow("travel axis",
         axis.choices.map(key => [key, names[key]]), () => axis.value, axis.set));
     };
-    const wallVisibility = (): void => togglePlatform("invisible", "invisible in play");
-    const boundaryRow = (): void => boolRow("no wallrides", () => c.containment === true, (value) => {
-      if (value) c.containment = true;
-      else delete c.containment;
-    });
+    const wallVisibility = (): void => {
+      togglePlatform("invisible", "invisible in play");
+      togglePlatform("fullWallContact", "full wall contact");
+      if (flags.fullWallContact) help("Use full contact behind scenery to allow wall plants and stop a rider falling off a rail.");
+    };
+    const boundaryRow = (): void => togglePlatform("containment", "no wallrides");
     const colorRow = (): void => {
       const row = document.createElement("div");
       row.className = "ed-row";
@@ -9458,6 +9465,11 @@ export class Editor {
     }
     switchRow("ledgeGrab", "allow ledge grabs");
     switchRow("feetOnly", "climb ledge on foot only");
+    switchRow("stepBlock", "extend step sides");
+    if (c.stepDepth !== undefined) {
+      num("foundation (m)", () => c.stepDepth!, value => { c.stepDepth = Math.max(0, value); }, .1, "stepDepth");
+      help("The foundation blocks movement below the visible step. Use 0 for a flush base. Keep yaw in 90° steps.");
+    }
     switchRow("crawlUnder", "check crawl clearance");
     switchRow("suspended", "suspend between ends");
     if (selfPinned(c)) help(elementPresets.suspensionBridge.hint);
@@ -9673,7 +9685,8 @@ export class Editor {
         this.propsEl.appendChild(remove);
       }
     };
-    if(c.t==="decor"||c.t==="wall"||(c.t==="mesh"&&!painted))boolRow("hide in side view",()=>c.cameraCutaway===true,value=>{if(value)c.cameraCutaway=true;else delete c.cameraCutaway;});
+    switchRow("cameraCutaway", "hide in side view");
+    if (c.t === "platform" || c.t === "pit" || c.t === "ramp") wallVisibility();
     switchRow("edgeGrinding", "grindable edges");
     if (!c.pts && !defaultPathPoints(c) && drawPath(c)) {
       const outline = ["platform", "wall", "pit"].includes(c.t);
@@ -9788,8 +9801,8 @@ export class Editor {
         if (value) { c.solid = true; delete c.burns; delete c.swimDepth; clearLoop(); if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
         this.renderProps();
       });
-      if (!painted) boolRow("material fog", () => c.fog ?? true, value => { c.fog = value; });
-      if(c.materialStyle!=='jungle-stream')boolRow("cast sun shadow",()=>c.castShadow??true,value=>{c.castShadow=value;});
+      switchRow("fog", "material fog");
+      switchRow("castShadow", "cast sun shadow");
       if (!painted) num("opacity", () => c.opacity ?? (String(c.materialStyle) === "jungle-stream" ? 0.48 : 1), value => { c.opacity = Math.max(0, Math.min(1, value)); }, .05);
       const count = Math.floor((c.vertices?.length ?? 0) / 3);
       const note = document.createElement("div");
@@ -9820,9 +9833,9 @@ export class Editor {
           }, 0.1);
         num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
       }
-      if (!painted) boolRow("beach sand friction", () => c.beachSand === true, value => { c.beachSand = value; });
-      if (!painted) boolRow("double-sided surface", () => c.doubleSided ?? (String(c.materialStyle) === "jungle-stream" || c.materialStyle === "water"), value => { c.doubleSided = value; });
-      if (!c.tide && !c.breakable && !c.cue) boolRow("invisible in play", () => c.invisible === true, value => { c.invisible = value; });
+      switchRow("beachSand", "beach sand friction");
+      switchRow("doubleSided", "double-sided surface");
+      wallVisibility();
       if (!painted) colorRow();
       if (count > 0 && c.loopRadius === undefined && !c.tide) {
         this.meshVertexIndex = Math.min(count - 1, Math.max(0, this.meshVertexIndex || 0));
@@ -9902,14 +9915,8 @@ export class Editor {
           v => c.collisionHeight = Math.max(0.2, v), 0.25);
       }
       togglePlatform("solid", "solid collision");
-      boolRow("contain player", () => c.containment === true, (value) => {
-        if (value) c.containment = true;
-        else { delete c.containment; delete c.glide; }
-      }, true);
-      if (c.containment) boolRow("leads riders", () => c.glide === true, (value) => {
-        if (value) c.glide = true;
-        else delete c.glide;
-      });
+      togglePlatform("containment", "contain player");
+      togglePlatform("glide", "leads riders");
       wallVisibility();
       const toggle = (text: () => string, action: () => void): void => {
         const button = document.createElement("button");
@@ -10025,11 +10032,7 @@ export class Editor {
           (v) => (c.supportDepth = Math.max(0.8, v)),
           0.25,
         );
-        boolRow("fixed support foot height", () => c.supportBaseY !== undefined, value => {
-          if (value) c.supportBaseY = c.p[1] - (c.supportDepth ?? c.rise ?? 3.5);
-          else delete c.supportBaseY;
-          this.renderProps();
-        });
+        switchRow("fixedFoot", "fixed support foot height");
         if (c.supportBaseY !== undefined)
           num("support foot y", () => c.supportBaseY!, v => { c.supportBaseY = v; }, 0.25);
         num(
@@ -10060,34 +10063,15 @@ export class Editor {
           });
           this.propsEl.appendChild(button);
         };
-        toggle(
-          () => `construction profile: ${c.structureStyle ?? "light"}`,
-          () => {
-            const styles = ["light", "island", "beach"] as const;
-            const index = styles.indexOf(c.structureStyle ?? "light");
-            c.structureStyle = styles[(index + 1) % styles.length];
-          },
-        );
+        choiceRow("structureStyle", "construction profile", { light: "Light", island: "Island", beach: "Beach" });
         toggle(
           () => `path: ${c.curve === "spline" ? "smooth spline" : "linear"}`,
           () => (c.curve = c.curve === "spline" ? "corner" : "spline"),
         );
-        toggle(
-          () => `scaffold: ${c.scaffold ? "on" : "off"}`,
-          () => (c.scaffold = !c.scaffold),
-        );
-        toggle(
-          () => `support collision: ${(c.supports ?? c.scaffold) ? "on" : "off"}`,
-          () => (c.supports = !(c.supports ?? c.scaffold)),
-        );
-        toggle(
-          () => `post feet: ${c.terrainSupports ? "raycast to ground" : "fixed depth"}`,
-          () => (c.terrainSupports = !c.terrainSupports),
-        );
-        toggle(
-          () => `grind handrails: ${(c.rails ?? c.scaffold) ? "on" : "off"}`,
-          () => (c.rails = !(c.rails ?? c.scaffold)),
-        );
+        switchRow("scaffold", "scaffold");
+        switchRow("supports", "support collision");
+        switchRow("terrainSupports", "set post feet on terrain");
+        switchRow("rails", "grind handrails");
         const pathAction = (label: string, action: () => void): void => {
           const button = document.createElement("button");
           button.className = "ed-btn";
@@ -10196,10 +10180,10 @@ export class Editor {
         () => c.yaw ?? 0,
         v => {
           const pinned = selfPinned(c);
-          c.yaw = c.crawlUnder ? Math.round(v / 90) * 90 : v;
+          c.yaw = c.crawlUnder || c.stepDepth !== undefined ? Math.round(v / 90) * 90 : v;
           if (pinned) c.bridgeSpan = deckPins(c);
         },
-        c.crawlUnder ? 90 : 15,
+        c.crawlUnder || c.stepDepth !== undefined ? 90 : 15,
       );
       if (c.t === "wall") {
         wallVisibility();
@@ -10339,11 +10323,7 @@ export class Editor {
         switchRow("trip", "trip hazard");
         help("Drive accelerates a slower grind. Settle eases a faster grind back to that speed. Leave both at zero for a free grind.");
       }
-      if (c.t === "rail" && this.data.toonPark)
-        boolRow("coping (its wall on its right)", () => c.coping === true, (value) => {
-          if (value) c.coping = true;
-          else delete c.coping;
-        });
+      switchRow("coping", "coping (its wall on its right)");
       if (c.t === "trickrail") {
         this.appendTrickPicker(c);
       }
@@ -10403,11 +10383,13 @@ export class Editor {
         (v) => (c.yaw = v),
         15,
       );
-      const note = document.createElement("div");
-      note.className = "ed-dim";
-      note.textContent =
-        "finish gate — crossing its plane ends the run (one per level; yaw turns it with the course)";
-      this.propsEl.appendChild(note);
+      choiceRow("finishStyle", "finish contact", { pad: "Warp pad", hiddenPad: "Hidden pad", doorway: "Doorway" });
+      if (elements.choices.finishStyle) {
+        if (c.invisible && c.w !== undefined) {
+          num("opening width (m)", () => c.w!, v => { c.w = Math.max(1, v); }, .5, "openingWidth");
+          help("Cross the cyan box to finish. Yaw turns the doorway. The hidden pad still supports a landing.");
+        } else help("Land on the pad or jump through its glow to finish. Hiding the pad keeps both contacts.");
+      } else help("The course rules control the finish.");
     } else if (c.t === "clock") {
       const note = document.createElement("div");
       note.className = "ed-dim";

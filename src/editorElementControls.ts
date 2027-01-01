@@ -11,13 +11,14 @@ import { meshScenerySolid } from './worldSurfaceBinding';
 // Keep the order explicit. A selector can reveal a flag, and a flag can
 // reveal numeric rows. The inspector and the page API share these setters.
 export const elementChoices = ['surface','waterUse','waterMotion','tidePool','minefieldTrap','landings','breakable','loopKind','vkind','dir','trick','turnAxis','gemColour','foe','carry',
-  'patrolAxis','deckAction','trigger','visit','ease','leaves'] as const;
+  'patrolAxis','deckAction','trigger','visit','ease','leaves','finishStyle','structureStyle'] as const;
 export const elementFlags = [
-  'sticky','slippery','customIceGrip','gravitySlide','ledgeGrab','feetOnly','crawlUnder','edgeGrinding',
+  'sticky','slippery','customIceGrip','gravitySlide','ledgeGrab','feetOnly','crawlUnder','stepBlock','edgeGrinding',
   'lethal','outOfBounds','fixedReturn','slopedTop','checkpointTrip','solidSides','sweptLanding','ridgeGrinding',
   'gravityTrack','skateCamera','loopSide','suspended','floating','carvedLog','trip',
   'vert','sideOn','pipeLift','separateWalls','fatalOnFoot','hangLock',
   'scaffold','supports','rails','berms','boards','airOnly','omni','aloft','terrainSupports',
+  'fixedFoot','cameraCutaway','coping','beachSand','doubleSided','fog','castShadow',
   'changeMovement','cameraFollowCourse','cameraKeepDistance','cameraTelephoto','cameraEaseSteps',
   'cold','hiddenUntilTriggered','stayInZone','gone','timedExit',
 ] as const;
@@ -82,7 +83,7 @@ function setLandings(drift: NonNullable<CustomComponent['drift']>, count: number
   }
 }
 
-export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLevelData,'toonPark'|'skatepark'|'components'|'minefields'>>) {
+export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLevelData,'toonPark'|'skatepark'|'components'|'minefields'|'encounter'|'downhill'>>) {
   const flags: Partial<Record<ElementFlag, Toggle>> = {};
   const choices: Partial<Record<ElementChoice, Selector>> = {};
   if (c.t === 'rail' && !c.turning && data?.minefields?.length) {
@@ -223,6 +224,28 @@ export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLe
   }
   const painted = data?.toonPark !== undefined && c.t === 'mesh' && c.paint !== undefined;
   const loop = c.loopRadius !== undefined;
+  if (c.t === 'gate' && !data?.encounter && !data?.downhill)
+    choices.finishStyle = selector(c.invisible ? c.w === undefined ? 'hiddenPad' : 'doorway' : 'pad',
+      ['pad','hiddenPad','doorway'], value => {
+        if (value === 'pad') delete c.invisible; else c.invisible = true;
+        if (value === 'doorway') c.w ??= 6; else delete c.w;
+      });
+  if (c.t === 'decor' || c.t === 'wall' || c.t === 'mesh' && !painted)
+    flags.cameraCutaway = { value: !!c.cameraCutaway, set(on) {
+      if (on) c.cameraCutaway = true; else delete c.cameraCutaway;
+    } };
+  if (c.t === 'mesh') {
+    if (!painted) {
+      flags.beachSand = { value: !!c.beachSand, set(on) { c.beachSand = on; } };
+      flags.doubleSided = { value: c.doubleSided ?? (c.materialStyle === 'jungle-stream' || c.materialStyle === 'water'),
+        set(on) { c.doubleSided = on; } };
+      flags.fog = { value: c.fog ?? true, set(on) { c.fog = on; } };
+    }
+    if (c.materialStyle !== 'jungle-stream')
+      flags.castShadow = { value: c.castShadow ?? true, set(on) { c.castShadow = on; } };
+  }
+  if (c.t === 'rail' && data?.toonPark)
+    flags.coping = { value: !!c.coping, set(on) { if (on) c.coping = true; else delete c.coping; } };
   if (c.t === 'tumblezone') flags.checkpointTrip = { value: !!c.checkpointTrip, set(on) {
     if (on) c.checkpointTrip = true;
     else { delete c.checkpointTrip; delete c.yaw; }
@@ -302,14 +325,20 @@ export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLe
       if (on) c.feetOnly = true; else delete c.feetOnly;
     } };
   if (c.t === 'platform' && !c.pts && !c.bridgeSpan && !c.dkind && !c.cloudRoad &&
-      (c.yaw ?? 0) % 90 === 0 && (c.s?.[1] ?? 1) > .25)
-    flags.crawlUnder = { value: !!c.crawlUnder, set(on) {
-      if (on) c.crawlUnder = true; else delete c.crawlUnder;
-    } };
+      (c.yaw ?? 0) % 90 === 0 && (c.s?.[1] ?? 1) > .25) {
+    if (!c.crawlUnder && !c.shoreProfile && c.solid !== false)
+      flags.stepBlock = { value: c.stepDepth !== undefined, set(on) {
+        if (on) c.stepDepth ??= 1; else delete c.stepDepth;
+      } };
+    if (c.stepDepth === undefined)
+      flags.crawlUnder = { value: !!c.crawlUnder, set(on) {
+        if (on) c.crawlUnder = true; else delete c.crawlUnder;
+      } };
+  }
   if (c.t === 'platform') flags.ledgeGrab = { value: c.ledgeGrab !== false, set(on) {
     if (on) delete c.ledgeGrab; else c.ledgeGrab = false;
   } };
-  if (c.t === 'platform' && !c.pts && !c.crawlUnder && !c.dkind && !c.cloudRoad && !c.shoreProfile &&
+  if (c.t === 'platform' && !c.pts && !c.crawlUnder && c.stepDepth === undefined && !c.dkind && !c.cloudRoad && !c.shoreProfile &&
       !c.tide && !c.turning && !c.invisible && (c.s?.[2] ?? 8) >= .1 && (c.s?.[2] ?? 8) <= 2000 &&
       (!c.bridgeSpan || selfPinned(c)))
     flags.suspended = { value: !!c.bridgeSpan, set(on) {
@@ -421,6 +450,12 @@ export function elementControls(c: CustomComponent, data?: Partial<Pick<CustomLe
   }
   if (c.t === 'terrain') flags.berms = { value: !!c.berms, set(on) { if (on) c.berms = true; else delete c.berms; } };
   if (c.t === 'woodpath') {
+    choices.structureStyle = selector(c.structureStyle ?? 'light', ['light','island','beach'], value => { c.structureStyle = value; });
+    flags.terrainSupports = { value: !!c.terrainSupports, set(on) { c.terrainSupports = on; } };
+    flags.fixedFoot = { value: c.supportBaseY !== undefined, set(on) {
+      if (on) c.supportBaseY ??= c.p[1] - (c.supportDepth ?? c.rise ?? 3.5);
+      else delete c.supportBaseY;
+    } };
     flags.scaffold = { value: !!c.scaffold, set(on) { c.scaffold = on; } };
     flags.supports = { value: c.supports ?? !!c.scaffold, set(on) { c.supports = on; } };
     flags.rails = { value: c.rails ?? !!c.scaffold, set(on) { c.rails = on; } };

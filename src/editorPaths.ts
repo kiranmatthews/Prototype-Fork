@@ -34,7 +34,7 @@ function polygon(c: Piece) {
 // and centre. Keep the component's pivot (including on an orbiting rail).
 function pathPoints(c: Piece): Points | undefined {
   if (c.t === 'stone' && c.cue) return c.pts;
-  if (c.bridgeSpan || c.crawlUnder || c.artProxy || c.cloudRoad || c.shoreProfile || c.sideOn !== undefined ||
+  if (c.bridgeSpan || c.crawlUnder || c.stepDepth !== undefined || c.artProxy || c.cloudRoad || c.shoreProfile || c.sideOn !== undefined ||
       c.dkind || c.copies || c.cue || c.wreck) return;
   if (polygon(c)) {
     if (c.pts) return c.pts;

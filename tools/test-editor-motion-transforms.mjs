@@ -500,6 +500,9 @@ try {
         {axis:"y",pickupLift:true,amp:3,p:[0,4.5,0]}],
       [{t:"wallpath",pts:[[0,0],[1,-1]],solid:false}, {solid:true,walkableTop:true}, {pts:[[0,0],[1,-1]],walkableTop:true}],
       [{t:"wall",invisible:true}, {invisible:false,walkableTop:true}, {walkableTop:true}],
+      [{t:"wall"}, {fullWallContact:true,noWallrides:true}, {invisible:true,fullWallContact:true,containment:true}],
+      [{t:"wallpath",pts:[[0,0],[2,-4]]}, {glide:true}, {pts:[[0,0],[2,-4]],containment:true,glide:true}],
+      [{t:"wallpath",pts:[[0,0],[2,-4]],containment:true,glide:true}, {containment:false}, {pts:[[0,0],[2,-4]]}],
       [{t:"conveyor"}, {speed:-4,travelAxis:"z",crateChutes:false}, {speed:-4,axis:"z",chutes:false}],
       [{t:"phasepad"}, {customLitShare:true,litShare:.73}, {amp:.73}],
       [{t:"phasepad"}, {turns:5,itsTurn:4}, {beats:5,beat:4}],
@@ -686,7 +689,9 @@ try {
   });
   const traversalEditor = type => {
     const piece = elementPresets[type].make([0,4,0]);
-    const editor = editorFor(fixture([piece]));
+    const course = fixture([piece]);
+    if (type === 'gate') course.components.pop();
+    const editor = editorFor(course);
     editor.renderProps = Editor.prototype.renderProps;
     editor.renderProps();
     return editor;
@@ -781,6 +786,11 @@ try {
       {groundSpeedLimit:1.75,tex:"goo",ledgeGrab:false,feetOnly:true}],
     ["sticky",{surface:"ice",iceGrip:.4,slipGravity:.2},{tex:"ice",slip:true,iceGrip:.4,slipGravity:.2,groundSpeedLimit:undefined}],
     ["sticky",{surface:"normal"},{tex:undefined,groundSpeedLimit:undefined}],
+    ["raisedStep",{stepDepth:1.5,height:3,yaw:90},{stepDepth:1.5,s:[6,3,5],yaw:90}],
+    ["raisedStep",{stepBlock:false},{stepDepth:undefined}],
+    ["raisedStep",{fullWallContact:true},{fullWallContact:true,invisible:true}],
+    ["slopedWall",{glide:true,containment:true},{glide:true,containment:true}],
+    ["sticky",{stepDepth:0},{stepDepth:0}],
     ["crawlRoof",{height:2,crawlUnder:false},{crawlUnder:undefined,s:[8,2,5]}],
     ["water",{waterMotion:"crest",flowX:2,tideRise:3,travel:1,high:4,low:5,wake:24},
       {tide:{id:1,start:"crest",rise:3,current:[2,0],wake:24,travel:1,low:5,high:4}}],
@@ -818,6 +828,11 @@ try {
     ["returnportal",{exitX:2,exitY:1,exitZ:-4,x:8,y:3,z:-1,yaw:90},{to:[2,1,-4],p:[8,3,-1],yaw:90}],
     ["returnportal",{airOnly:true},{airOnly:true}],
     ["terrain",{berms:false},{berms:undefined}],
+    ["gate",{finishStyle:"doorway",width:10,yaw:45},{w:10,invisible:true,yaw:45}],
+    ["gate",{finishStyle:"hiddenPad"},{invisible:true,w:undefined}],
+    ["woodpath",{terrainSupports:true,supportBaseY:-6,structure:"beach",width:8},{terrainSupports:true,supportBaseY:-6,structureStyle:"beach",w:8}],
+    ["returnFloor",{cameraCutaway:true,fog:false,beachSand:true,castShadow:false,doubleSided:false},
+      {cameraCutaway:true,fog:false,beachSand:true,castShadow:false,doubleSided:false}],
     ["woodpath",{scaffold:false,supports:false,rails:false},{scaffold:false,supports:false,rails:false}],
   ]) check("traversal controls work in either order on " + type + " (" + Object.keys(values) + ")", () => {
     for (const keys of [values, Object.fromEntries(Object.entries(values).reverse())]) {
@@ -836,6 +851,9 @@ try {
   check("switch errors leave the selection, controls and history unchanged", () => {
     for (const [type,patch] of [
       ["returnFloor",{width:11,lethal:true,outOfBounds:true}],["deepWater",{waterUse:"deadly",depth:5}],
+      ["raisedStep",{crawlUnder:true}],["raisedStep",{suspended:true}],["raisedStep",{stepBlock:false,stepDepth:1}],
+      ["gate",{finishStyle:"hiddenPad",width:5}],["woodpath",{structureStyle:"bad"}],
+      ["slopedWall",{glide:true,containment:false}],["raisedStep",{invisible:false,fullWallContact:true}],
       ["glass",{breakable:"concrete"}],["slopedWall",{collisionHeight:5}],
       ["sticky",{surface:"ice",pace:2}],["sticky",{surface:"normal",sticky:false}],
       ["ladder",{x:-10,swing:1}],["rope",{length:4,len:6}],["ropeswing",{travelAxis:"q"}],

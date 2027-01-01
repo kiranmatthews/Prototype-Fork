@@ -168,6 +168,9 @@ export const elementPresets = {
   slowFloor: preset(surface, 'Slow floor · brake mat', .15,
     'XYZ marks the block centre. Limits ground speed without the sticky walk.',
     { t: 'platform', s: [8, .3, 8], tex: 'solid', color: '#79c1be', groundSpeedLimit: 4 }),
+  raisedStep: preset(surface, 'Raised step', 1.15,
+    'Place the base on the floor. The sides extend below the block to close gaps in uneven ground. Keep yaw in 90° steps.',
+    { t: 'platform', s: [6, 2.3, 5], stepDepth: 1, tex: 'stone' }),
   crawlRoof: preset(surface, 'Crawl tunnel roof', 2.2,
     'Click a floor for 1.7 m of space under the block. The player must crawl through. Raise it for a slide or a standing gap.',
     { t: 'platform', s: [8, 1, 5], crawlUnder: true, tex: 'stone' }),
@@ -265,7 +268,7 @@ export const elementPresets = {
   tumblezone: preset(danger, 'Ragdoll zone', 2, 'XYZ marks the centre of the trigger volume.', { t: 'tumblezone', s: [6,4,6] }),
 
   checkpoint: preset(route, 'Checkpoint', .5, 'XYZ marks the crate centre. Set whether the player returns on a board.', { t: 'checkpoint' }),
-  gate: preset(route, 'Finish gate', 0, 'XYZ marks the finish line. Placing moves the existing gate.', { t: 'gate' }),
+  gate: preset(route, 'Finish gate', 0, 'XYZ marks the pad base. Choose a pad or doorway in the inspector. Placing moves the existing gate.', { t: 'gate' }),
   clock: preset(route, 'Time trial clock', 0, 'XYZ marks the floor. Placing moves the existing clock.', { t: 'clock' }),
   wumpa: preset(route, 'Wumpa fruit', 1.2, 'XYZ marks the fruit centre.', { t: 'wumpa' }),
   crystal: preset(route, 'Crystal', .5, 'XYZ marks the pickup. Replaces the existing crystal outside crystal trials.', { t: 'crystal' }),
@@ -319,6 +322,7 @@ export const elementAliases = {
   fixedLadder: 'ladder', ropeLadder: 'ropeladder', climbingNet: 'rigging',
   ropeSwing: 'ropeswing', grindRope: 'rope', ropeBridge: 'suspensionBridge',
   stickyFloor: 'sticky', goo: 'sticky', crawlTunnel: 'crawlRoof', swimmingPool: 'water',
+  step: 'raisedStep', stair: 'raisedStep', stepBlock: 'raisedStep',
   verticalLoop: 'loop', halfPipe: 'halfpipe', quarterPipe: 'quarterpipe',
   movingRope: 'ferryRope', rotatingRail: 'turningRail', sideOnZone: 'sideZone',
   bonusPlatform: 'bonusplatform', colouredGem: 'colouredgem', coloredGem: 'colouredgem',
@@ -354,6 +358,7 @@ export function elementType(c: CustomComponent): ElementPreset | undefined {
     if (c.bridgeSpan) return 'suspensionBridge';
     if (c.loopRadius !== undefined) return c.loopSide ? 'sideLoop' : c.loopKind === 'wall' ? 'wallLoop' : 'loop';
     if (c.swimDepth !== undefined) return c.tide ? 'tidalPool' : 'water';
+    if (c.stepDepth !== undefined) return 'raisedStep';
     if (c.groundSpeedLimit !== undefined) return c.tex === 'goo' ? 'sticky' : 'slowFloor';
     if (c.crawlUnder) return 'crawlRoof';
   }

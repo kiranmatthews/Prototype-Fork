@@ -179,6 +179,9 @@ field in a call.
 | `reverseTravel`, `lit` | Reverse the straight part of a mover's path or toggle its brazier. |
 | `pickupLift` | Toggle split pickup panels on an eligible vertical lift. `pickupPanels` is an alias. Set `pickupFloorY` to the waiting floor. Disable the panels to change the route. |
 | `walkableTop` | Toggle landing support on a visible, solid wall or bendy wall. Walls also expose `invisible`. Bendy walls expose `solid`. |
+| `invisible` | Keep the contact volume while hiding the art in play. Available on blocks, ramps, pits, walls, rails and eligible meshes. |
+| `fullWallContact` | Use on a hidden wall or block behind scenery. Its sides accept wall plants and stop falls from rails like the visible geometry. Invisible lane guides leave this off. |
+| `containment`, `glide` | On a wall, `containment` prevents wallrides. On a bendy wall it creates a course boundary. Enable `glide` there to keep speed when approaching at an angle. |
 | `chutes` | Toggle crate movement on a conveyor. |
 | `customLitShare` | Enable `litShare` on a vanishing pad. Set false to resume the ordinary turn length. |
 | `autoSlide` | Set true to follow half a turn on a retracting step. Setting `slide` explicitly chooses a fixed duration. |
@@ -251,7 +254,8 @@ The other switches are `startWarpPad`, `ledgeGrabs`, `allBalanceCrates` and
 `perfectGrindBoost`. Turn off **Bail on huge spring drops** with
 `{hugeDropBail: false}` to allow a long flight off a trampoline. Ordinary
 drops keep their usual landing rules. The pad is unavailable in hubs, bonuses, boss fights
-and skateparks.
+and skateparks. A duplicate or export keeps the arrival pad even after the
+course gets a new ID.
 The numeric keys are `spawnX`, `spawnY`, `spawnZ`, `killY`, `ledgeAssist`
 and `fallRecoveryDrop`. Spawn coordinates refer to the rider's feet.
 Changing the spawn keeps the current rider in place. On a tall course,
@@ -270,6 +274,7 @@ of the inspector to jump to a piece's settings. Work views show cyan guides.
 | Swing | `ropeswing`, `ferryRope`, `pendulum` | XYZ is the pivot. Yaw rotates the swing plane. The dashed arcs show reach at the anchor stops. Leave enough clearance under the chain for the lethal ball. |
 | Cross a gap | `rope`, `suspensionBridge` | A grind rope starts at post height and sags under load. Its break timer applies during grinds. A suspended deck aligns its top with the clicked bank. Both span local Z at yaw 0. |
 | Set traction | `sticky`, `slowFloor`, `ice` | XYZ is the block centre. On an existing solid platform or ordinary solid mesh, choose **Floor type**. Sticky goo adds the sticking gait and trails. Slow ground only limits pace. Ice exposes grip and downhill slide. |
+| Build stairs | `raisedStep` | Click the base of each step. Stack another on the first landing to rise 2.3 m per step. The cyan guide shows how far solid sides extend below the visible block. |
 | Duck or swim | `crawlRoof`, `water`, `tidalPool` | Click a floor to leave a 1.7 m crawling gap. Water starts at the waterline and extends down by its swimming depth. Leave space underneath it and provide banks to exit. |
 | Build a track | `terrain`, `woodpath` | XYZ is the start of the path. Double-click to move its nodes. Adjust berms, supports, scaffolding or side rails in the inspector. |
 | Loop | `loop`, `sideLoop`, `wallLoop` | XYZ is the entry at floor height. Follow the direction arrows. Double-click to drag radius, width or exit offset. The offset runs across an upright loop and vertically on a banked wall loop. |
@@ -318,6 +323,10 @@ const result = await editor.inspect(swing.index)
 | Swing | `length`, `yaw`, `swingAmp`, `speed`, `phase`, `axis`, `reverseTravel`, `ferryRange`, `ferrySpeed`, `ferryPhase`. Amplitude and phase are radians. Swing speed 0 uses the natural pendulum. Ferry range 0 fixes the anchor. |
 | Rope or suspended deck | `length`, `sag`, `breakSeconds` on a grind rope. On an eligible block, `suspended` pins the two depth ends. Change `depth`, `height`, `width` and `yaw` to resize and turn the whole span. |
 | Surface | `surface` takes `normal`, `slow`, `sticky` or `ice`. Set `pace` in m/s for slow or sticky ground. Set `iceGrip` and `slipGravity` for ice. Use `ledgeGrab`, `feetOnly`, `crawlUnder` or `edgeGrinding` where offered. |
+| Boardwalk | Set `structureStyle` to `light`, `island` or `beach`. Choose `terrainSupports` to follow terrain. Give `supportBaseY` for a common foot height. Turn off `fixedFoot` to go back to relative depth. |
+| Mesh | Where available, change `cameraCutaway`, `fog`, `castShadow`, `doubleSided` or `beachSand`. Use `invisible` for hidden geometry that retains its contact. |
+| Finish | Choose `finishStyle` from `pad`, `hiddenPad` and `doorway`. A doorway accepts `openingWidth` (alias `width`) in metres and turns with `yaw`. The guide shows the trigger. All three styles keep a landing on the pad. Downhill roads and encounters use their own finish rules. |
+| Raised step | On an axis-aligned block taller than 0.25 m, use `stepBlock` to switch the foundation on or off. `stepDepth` sets the depth below the block in metres. Zero keeps a flush base. The landing stays fixed. Use multiples of 90° for yaw. |
 | Tapered wall | Set `length`, `yaw`, `thickness`, `startHeight`, `endHeight` and `walkableTop`. A straight two-node wall with no separate collision height can enable `slopedTop`. |
 | Board trip | Enable `checkpointTrip` on a `tumblezone` to switch to a one-way trigger. Set `width`, `height` and `yaw`. Yaw 0 faces −Z and −90 faces east. |
 | Fall penalties | Set `lethal` or `outOfBounds` on a solid mesh. Use `{outOfBounds:true, fixedReturn:true, returnX:2, returnY:0, returnZ:4, returnYaw:90}` for a specific recovery point. Leave `fixedReturn` off to use the last safe ground. |

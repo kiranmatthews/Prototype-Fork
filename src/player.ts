@@ -23641,7 +23641,7 @@ export class Player {
     if (run && !run.over) run.over = run.finished(this.pos.x, this.pos.z);
     if (run?.over && this.state === 'grind') this.exitGrind(2.5, level); // (the edge he is on goes on behind it, his run does not)
     const touchingFinish = finishReady && (hill ? !!run?.over && this.grounded && !this.isBailing && !run.fall.active
-      : onPad || this.playerBox.intersectsBox(level.finishGlow));
+      : onPad || level.intersectsFinishGlow(this.playerBox));
     const parkGoalsComplete = !level.skateCollectathon || level.skateCollectathon.exitReady;
     if (touchingFinish && !parkGoalsComplete && !this.parkGoalHintShown) {
       this.parkGoalHintShown = true;

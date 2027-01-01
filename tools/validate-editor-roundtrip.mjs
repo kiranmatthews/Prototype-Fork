@@ -2116,6 +2116,47 @@ try {
         captured,
         "captured JSON is not stable after rebuild",
       );
+      // Art can be batched differently after conversion. Every gameplay
+      // slab must still occupy the same volume, including the invisible
+      // cliff, adaptive berms, step foundations and flush ledge lips.
+      if (entry.id === "jungle" || entry.id === "beachfront") {
+        const points = values => values.map(v => round(v, 5)).join(",");
+        const walls = level => level.walls.map(b =>
+          points([...b.min.toArray(), ...b.max.toArray(), +level.wallPlantSurface(b),
+            +level.wallRideSurface(b), +level.isInvisibleWall(b)])).sort();
+        const expected = walls(original), actual = walls(rebuilt);
+        assert.equal(actual.length, expected.length, "wall count changed on capture");
+        for (let i = 0; i < expected.length; ++i)
+          assert.equal(actual[i], expected[i], "wall bounds changed on capture");
+        const railPaths = level => level.rails.map(r => points(r.points.flatMap(p => p.toArray()))).sort();
+        assert.deepEqual(railPaths(rebuilt), railPaths(original), "grind lines drifted on capture");
+        const supports = level => ({
+          movers: level.movers.map(m => points([...m.base.toArray(), ...m.axisV.toArray(), m.amp, m.speed, m.phase])),
+          crumbles: level.crumbles.map(c => points([...c.base.toArray(), c.yaw ?? 0, c.shakeTime, c.fallSpeed, c.respawn])),
+          ropes: level.ropes.map(r => points([...r.rest.flatMap(p => p.toArray()), r.sagAmt, r.breakTime])),
+          spawn: points(level.spawnPos.toArray()),
+          lane: level.lanePts.map(p => points([p.x, p.y, p.z])),
+          checkpoints: level.checkpoints.map(cp => points(cp.spawnPos.toArray())),
+        });
+        assert.deepEqual(supports(rebuilt), supports(original), "traversal changed on capture");
+        if (original.startWarpOriginalSpawn)
+          assert.equal(validCapture.startWarpPad, true, "copy depends on the original ID for the arrival pad");
+        if (entry.id === "beachfront") {
+          const slabs = validCapture.components.filter(c => c.t === "wall" && c.invisible && c.grp !== undefined);
+          assert.ok(slabs.length && slabs.length === original.capturedCliffWalls.length);
+          assert.equal(new Set(slabs.map(c => c.grp)).size, 1, "cliff must move as one");
+          assert.ok(validCapture.groups.some(g => g.id === slabs[0].grp && g.editorOnly), "cliff linked to a switch");
+          assert.ok(slabs.every(c => c.fullWallContact && !c.edgeGrinding));
+          assert.equal(rebuilt.walls.filter(w => rebuilt.wallSupport(w)?.grp === slabs[0].grp).length, slabs.length);
+        } else {
+          const terrain = level => level.groundMeshes.filter(m => m.userData.terrainComp)
+            .map(m => points(Array.from(m.geometry.attributes.position.array)));
+          assert.deepEqual(terrain(rebuilt), terrain(original), "rolling terrain changed shape on capture");
+          const occupants = level => level.enemies.map(e => points(e.group.position.toArray()));
+          assert.deepEqual(occupants(rebuilt), occupants(original), "patrols lost their floor contacts");
+        }
+        console.log(`PASS ${label} (${actual.length} wall boxes, ${rebuilt.rails.length} grind lines, native supports)`);
+      }
       const changed = changedTopLevelKeys(
         levelContract(original),
         levelContract(rebuilt),
