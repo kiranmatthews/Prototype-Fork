@@ -109,10 +109,10 @@ capture, transforms and materials across source and starter fixtures in both
 render modes. Its frozen pack is a compatibility fixture. Current layouts
 come from `src/levels/`.
 
-One known limit affects **The Last Straw**. Its built-in boss uses a
-34,000-unit kite route, beyond the 20,000-unit limit for imports in
-`src/kiteRoute.ts`. The boss can run from source. An editor copy with that
-route fails import validation. Keep this separate from unrelated level work.
+**The Last Straw** uses a 34 km kite tow. Its two-point Hank encounter
+can import and export a straight run up to 40 km when it has no scripted
+events. All other kite routes retain the 20 km limit. The editor security
+tests reopen the built-in course and reject oversized and scripted variants.
 
 `check:editor-capture` is the deliberately strict audit of legacy hand-built
 conversion fidelity. Those courses are protected by the automatic-copy rule,

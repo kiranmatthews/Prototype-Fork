@@ -3501,7 +3501,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if(source.verticalLoop!==undefined&&!validVerticalLoop(source.verticalLoop))return null;
   if (source.downhill !== undefined && (!validDownhill(source.downhill) ||
       source.components.filter(c => c?.t === 'camnode' && !c.cameraView).length < 3)) return null;
-  if(source.kiteRoute!==undefined&&(source.kiteTow!==true||!validKiteRoute(source.kiteRoute)))return null;
+  if (source.kiteRoute !== undefined && (source.kiteTow !== true ||
+      !validKiteRoute(source.kiteRoute, source.encounter === 'hank'))) return null;
   if(source.boulderChase!==undefined&&!validBoulderChase(source.boulderChase))return null;
   if(source.cameraRig!==undefined){
     const rig=source.cameraRig;

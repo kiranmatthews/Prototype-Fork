@@ -34,6 +34,22 @@ try {
   };
   const rejectComponent = (component, reason) => reject({ ...base(), components: [component] }, reason);
   assert.ok(normalize(base()));
+  // Exercise the actual two-point boss tow through the same parser as import.
+  const { LAST_STRAW_LEVEL: hank } = await server.ssrLoadModule("/src/levels/the-last-straw.ts");
+  const copied = parse(JSON.stringify(hank));
+  assert.deepEqual(copied?.kiteRoute, hank.kiteRoute);
+  assert.deepEqual(parse(JSON.stringify(copied)), copied);
+  const longTow = { path:[[0,0,0],[0,0,-31000]], release:30000 };
+  const bossTow = patch => ({...base(), encounter:"hank", kiteTow:true, kiteRoute:{...longTow,...patch}});
+  assert.ok(normalize(bossTow({})));
+  reject({...base(), kiteTow:true, kiteRoute:longTow}, "ordinary route over 20 km");
+  reject(bossTow({path:[[0,0,0],[0,0,-5000],[0,0,-31000]]}), "winding boss route over 20 km");
+  reject(bossTow({shots:[]}), "scripted boss route over 20 km");
+  reject(bossTow({path:[[0,0,0],[0,0,-41000]]}), "oversized boss coordinate");
+  reject(bossTow({path:[[0,0,25000],[0,0,-25000]]}), "oversized boss length");
+  reject(bossTow({path:[[0,0,0],[0,25000,-31000]]}), "oversized boss altitude");
+  reject(bossTow({release:32000}), "release after the route ends");
+
   const archivedSplatCopy = { ...base(), splatScenery: { asset: 'valley', p: [0, 10, -50], scale: 18 } };
   assert.deepEqual(normalize(archivedSplatCopy), normalize(base()), 'retired scenery must leave saved geometry intact');
   assert.ok(archivedSplatCopy.splatScenery, 'normalization must not mutate an editor archive');
