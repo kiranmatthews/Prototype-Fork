@@ -326,6 +326,26 @@ The dynamic cap also includes crumbling platforms, sagging ropes, moving rails, 
 
 `templeplatform`, `templewall`, `roofedtemple` and `hangingarch` expand their `s` dimensions into individual masonry parts. A constant-time conservative estimator beside those builders accounts for every wall course, paving cell, column and roof member, including damaged paving cells visited but omitted. Each layout unit also costs 8 units in the combined budget; the final `w` scale does not add parts. The native Jungle Ruins capture was measured at 48 assemblies, 6,822 emitted parts and 7,460 estimated layout units. Regression tests compare the estimator against actual builder output over 144 combinations of dimensions, damage and floor options, and the complete native capture remains importable.
 
+For a `crumble`, optional `cycle` sets the seconds from the drop to the
+return of solid ground. Omit for 10 seconds, use a value of at least 1
+for a custom interval, or 0 to wait for a reset. The shake delay comes
+before this interval. The deck has no collision during its return animation.
+
+`pickupLift: true` on a rectangular Y-axis mover opens the deck around a
+rider waiting on a solid floor. Width and depth must each be at least 2.4 m
+and thickness at most 1 m. The top at the low stop is `p[1] - amp`, with
+an intended floor 0.5 m below it. The floor is a separate piece. The
+pickup panels are incompatible with orbit, spin, bounce and a brazier.
+
+The optional mover field `pathYaw` rotates the entire travel path around
+world Y in degrees after applying axis travel and orbit. The default is 0.
+Deck `yaw` and `spin` remain independent. A plain `phasepad` also accepts
+`yaw` in degrees. For `wall` and `wallpath`, `walkableTop` enables landing
+on the visible cap. It defaults on for polygon walls and off for box and
+path walls. Invisible and scenery-only walls have no landing surface.
+Older editors that reject unknown fields require an update to import
+files containing `pathYaw` or `walkableTop`.
+
 Drawn walls and rotated slabs generate collision across their entire footprint. The old 240-slab cutoff and omission of spans narrower than 0.2 m are removed. Scan strips stop at polygon vertex heights, have at most 1 m of Z depth, and subdivide diagonal edges to at most 0.25 m of X movement. Their AABBs cover both strip endpoints, preserving thin branches without broad boxes across empty diagonal space. The import budget accounts for all strips, subdivisions and edge visits before construction; excessive footprints fail validation instead of silently losing collision.
 
 Terrain support queries have three independent bounds. The coarse triangle count permits spatially separated native sand meshes while a fixed 8×8 triangle-bound occupancy estimate rejects coincident-face amplification. Before each real query, BVH bounds and leaf ranges are counted against a cumulative 2,000,000-unit budget. Dense fallback queries use exact buffer triangle counts. Nearest-only applies to the private support raycaster, not gameplay consumers. Source Island Hopper and Beachfront support generation remains valid. Exact runtime rejection is checked in disposable editor preflight before a changed draft enters history or the saved registry; imports already build a probe before adoption. Selecting a saved course also constructs a candidate before tearing down the current run. A failed selection leaves the old world active and reports failure. Explicit cloud-library restoration retains its requested registry replacement even when the selected replacement cannot build, and reports that the previous run was retained.

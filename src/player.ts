@@ -15524,13 +15524,23 @@ export class Player {
     const over = this.groundHit; // what he was above a step ago
     this.groundHit = hit;
 
-    // Ceiling: rising into the UNDERSIDE of a deck or ramp belly bonks
-    // (surfaces are 1 thick; tall blocks already have wall colliders). Stops
+    // First test the actual bottom face. A thick platform can extend above
+    // the entire floor probe, while a thin one leaves more room underneath.
+    if (this.vVel > 0) {
+      const height = this.hitboxHalf.y * 2;
+      const ceiling = level.deckCeiling(this.pos, this.prevPos.y, height);
+      if (ceiling < this.pos.y + height) {
+        this.pos.y = ceiling - height;
+        this.vVel = 0;
+      }
+    }
+    // Fallback for open surfaces without a modelled belly. Stops
     // the head passing up through elevated platforms AND sloped ramp
     // undersides. Rising past a near-vertical transition clears its coping.
     // A pickup lift opens around a rider jumping out of its recess, then
     // catches the descent through the ordinary landing check below.
-    if (hit && this.vVel > 0 && hit.normal.y >= 0.4 && !isPickupLift(hit)) {
+    if (hit && this.vVel > 0 && hit.normal.y >= 0.4 && !isPickupLift(hit) &&
+        hit.undersideThickness === undefined && !hit.mesh?.userData.nativeRampDeck) {
       const underside =
         hit.y -
         (hit.undersideThickness ?? 1) * Math.max(0.1, hit.normal.y);
@@ -23332,10 +23342,13 @@ export class Player {
         if (forecast && !level.wallPathForBox(w)) {
           this.bailResponse.considerWall(w, this.pos, BAIL_WALL_TRAVEL, this.hitboxHalf, forecastGravity);
         }
+        if (level.walkableWalls.has(w) && this.pos.y >= w.max.y - .001) continue;
         if (this.playerBox.intersectsBox(w)) {
           if (this.wallPlantTouch(w, level, dt)) break; // planted on it: the timed press owns this wall
           if (this.tryWallride(w, level)) break; // stuck to the wall — ride it
           const wallPath = level.wallPathForBox(w);
+          const swept = level.exactSideWalls.has(w) && !wallMove && !this.wallriding &&
+            this.wallPlantStickT <= 0 && this.state !== 'hang';
           if (wallPath) {
             const contact = level.closestWallPath(
               wallPath,
@@ -23353,6 +23366,7 @@ export class Player {
               this.tryLedgeGrab(w, level)
             )
               break;
+            if (swept) continue;
             const bx = this.pos.x;
             const bz = this.pos.z;
             const bs = this.speed;
@@ -23365,6 +23379,7 @@ export class Player {
           if (this.tryLedgeGrab(w, level)) break; // caught its lip — hanging
           const bx = this.pos.x;
           const bz = this.pos.z;
+          if (swept) continue;
           const bs = this.speed; // pushOutOf full-stops; keep the crash speed
           if (!this.pushOutOf(w))
             this.wallSmack(bx, bz, bs, w); // face-first at speed: that's a wipeout — or a fling over a low one
@@ -25780,7 +25795,9 @@ export class Player {
         receiverDrop: data.ledgeReceiverDrop,
         slope: LEDGE_FACE_NORMAL.y < .9999 && !legacyLedgeReplay()
           ? new THREE.Plane().setFromNormalAndCoplanarPoint(LEDGE_FACE_NORMAL, hit.point) : undefined,
-        vert, feetOnly: data.feetOnly === true, piece: data.cued === true || data.wreck !== undefined ? hit.object : undefined,
+        vert, feetOnly: data.feetOnly === true,
+        piece: data.cued || data.wreck !== undefined || hit.object.userData.phasePad || hit.object.userData.spinBridge
+          ? hit.object : undefined,
       };
     }
     return null;
@@ -28269,6 +28286,61 @@ export class Player {
     return this.grounded ? this.groundHit?.crate?.mesh ?? this.groundHit?.mesh : undefined;
   }
 
+  /** The live editor removed or hid the surface under the rider. Let the
+   * next ground query decide whether there is another floor underneath. */
+  releasePlaytestSupport(level: Level): void {
+    if (this.state === 'hang') this.ledgeLetGo(this.ledgeCrumbleVy);
+    else if (this.state === 'grind' && this.grindRail) this.exitGrind(0, level);
+    else if (this.grounded) this.groundHit = null;
+  }
+
+  /** A structural edit can renumber a mechanism even if its pose stayed
+   * identical. Transfer the player's contact before the next carry tick. */
+  rebindPlaytestDecks(previous: Level, level: Level, decks: ReadonlyMap<THREE.Object3D, THREE.Mesh>): void {
+    const hit = this.groundHit;
+    if (hit?.mesh && (hit.moverId !== undefined || hit.conveyorId !== undefined || hit.crumbleId !== undefined ||
+        hit.mesh.userData.phasePad || hit.mesh.userData.slotStepId !== undefined || hit.mesh.userData.spinBridge)) {
+      const mesh = decks.get(hit.mesh);
+      hit.mesh = mesh;
+      hit.moverId = mesh?.userData.moverId;
+      hit.conveyorId = mesh?.userData.conveyorId;
+      hit.crumbleId = mesh?.userData.crumbleId;
+    }
+    if (this.state === 'grind' && this.grindRail) {
+      const old = this.grindRail, owner = previous.edgeSupport(old);
+      if (owner) {
+        const replacement = decks.get(owner);
+        // Only continue along the same oriented path at the same pose. A
+        // stale rail cannot react to a subsequent fall or clock boundary.
+        const rail = level.surfaceEdgeRails.find(r => r.grindable &&
+          (!replacement || level.edgeSupport(r) === replacement) &&
+          r.points.length === old.points.length &&
+          r.points.every((p, i) => p.distanceToSquared(old.points[i]) < 1e-8));
+        if (rail) this.grindRail = rail;
+        else this.exitGrind(0, level);
+      }
+    }
+    if (this.state !== 'hang') return;
+    const held = this.ledgeMoverId !== undefined ? previous.movers[this.ledgeMoverId]?.mesh :
+      this.ledgeSlotStepId !== undefined ? previous.slotSteps[this.ledgeSlotStepId]?.mesh :
+      this.ledgeCrumbleId !== undefined ? previous.crumbles[this.ledgeCrumbleId]?.mesh :
+      this.ledgePiece?.userData.phasePad || this.ledgePiece?.userData.spinBridge ? this.ledgePiece : undefined;
+    if (!held) {
+      // A stationary rim has no motion id. Resolve the validated landing
+      // point against the new geometry before letting the old mesh go.
+      if (this.playtestSupport(previous)?.userData.editorIdx !== undefined && !this.playtestSupport(level))
+        this.releasePlaytestSupport(level);
+      return;
+    }
+    if (held.userData.editorIdx === undefined) return;
+    const next = decks.get(held);
+    if (!next) { this.releasePlaytestSupport(level); return; }
+    if (held === this.ledgePiece) this.ledgePiece = next;
+    this.ledgeMoverId = next.userData.moverId;
+    this.ledgeCrumbleId = next.userData.crumbleId;
+    this.ledgeSlotStepId = next.userData.slotStepId;
+  }
+
   /** A live height edit is a displacement, never a launch or a respawn. */
   carryPlaytestSupport(transform: THREE.Matrix4): void {
     const contact = this.state === 'hang' ? this.ledgeLanding : this.pos;
@@ -28300,6 +28372,13 @@ export class Player {
   private stepHang(dt: number, input: Input, level: Level): void {
     this.runTime += dt;
     this.ledgeSourceSeconds += dt;
+    if ((this.ledgePiece?.userData.phasePad || this.ledgePiece?.userData.spinBridge) &&
+        !level.groundMeshes.includes(this.ledgePiece as THREE.Mesh)) {
+      // A vanished pad or a folding bridge no longer has an edge.
+      this.ledgeLetGo();
+      this.measurePlanar(dt);
+      return;
+    }
     if (this.ledgePiece?.userData.standing === false) { this.ledgeLetGo(); this.measurePlanar(dt); return; }
     if (this.ledgePiece?.userData.wreck !== undefined) level.toonPark?.wrecks?.stood(this.ledgePiece, this.pos); // (his weight is on it as if he stood there)
     if (this.ledgeMoverId !== undefined) {
@@ -28346,25 +28425,25 @@ export class Player {
         return;
       }
     }
-    // A SLOT STEP's edge carries the hands with it, in and out of its wall.
-    // Carried into the cliff, the hanging body meets the wall under the slot
-    // and is knocked off.
+    // The leading edge and sides slide into the slot. A freestanding
+    // step also has a reachable rear edge, fixed at the mouth. A rear
+    // catch must never be pushed through the deck to its opposite face.
     if (this.ledgeSlotStepId !== undefined) {
-      const delta = level.slotStepDelta(this.ledgeSlotStepId);
-      if (delta.lengthSq() > 0) {
-        this.pos.add(delta);
-        this.ledgeAnchor.add(delta);
-        this.ledgeLanding.add(delta);
-        this.ledgeFrom.add(delta);
-        this.ledgeClimbFrom.add(delta);
-        this.ledgeClimbTo.add(delta);
-        this.ledgeHands.carry(delta);
-        this.ledgeVisualCentre?.add(delta);
-      }
-      if (level.slotStepWallGap(this.ledgeSlotStepId, this.pos) < SLOT_STEP_WALL_CLEARANCE) {
-        this.knockedOffSlotStep(level, this.ledgeSlotStepId);
+      const id = this.ledgeSlotStepId;
+      const rear = this.ledgeNormal.dot(level.slotStepOutward(id, SLOT_KNOCK)) < -.5;
+      if (!level.slotSteps[id] || (rear && !level.groundMeshes.includes(level.slotSteps[id].mesh))) {
+        this.ledgeLetGo();
         this.measurePlanar(dt);
         return;
+      }
+      if (!rear) {
+        const delta = level.slotStepDelta(id);
+        if (delta.lengthSq() > 0) this.carryLedge(delta);
+        if (level.slotStepWallGap(id, this.pos) < SLOT_STEP_WALL_CLEARANCE) {
+          this.knockedOffSlotStep(level, id);
+          this.measurePlanar(dt);
+          return;
+        }
       }
     }
     // state-local timers (uber already advanced before this early route)

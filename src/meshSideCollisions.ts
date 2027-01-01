@@ -11,6 +11,9 @@ export class MeshSideCollisions {
 
   add(mesh: THREE.Mesh, active: () => boolean, dynamic = false): void {
     const positions = mesh.geometry.getAttribute('position'), index = mesh.geometry.index;
+    // Suspended decks keep an empty parent as the owner of collapse
+    // state. Their separate moving board meshes supply the triangles.
+    if (!positions?.count) return;
     const count = index?.count ?? positions.count, vertices: number[] = [];
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
     const triangle = new THREE.Triangle(a, b, c), normal = new THREE.Vector3();
@@ -26,6 +29,15 @@ export class MeshSideCollisions {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     this.geometries.push(geometry);
     this.solids.add(mesh, { geometry, active, dynamic });
+  }
+
+  removeMesh(mesh: THREE.Mesh): void {
+    for (const surface of this.solids.surfaces) {
+      if (surface.mesh !== mesh) continue;
+      this.solids.remove(surface);
+      const index = this.geometries.indexOf(surface.geometry);
+      if (index >= 0) this.geometries.splice(index, 1)[0].dispose();
+    }
   }
 
   /** Snapshot before movers advance, so both players sweep the same motion. */

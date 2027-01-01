@@ -40,7 +40,7 @@ import type { GouraudVortex } from './levels/gouraud-vortex';
 // Node (Vite's SSR loader, which every tool uses) attaches the built-in level
 // sources here; in a browser this resolves to ./levelSources and does nothing.
 import '#level-sources';
-import { ICE_SURFACE, FALL_AWAY_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
+import { EMISSIVE_COMPONENT_TYPES, ICE_SURFACE, FALL_AWAY_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
 import { createIceMaterial } from './surfacePresentation';
 import { addMasonryLook, isMasonryTexture } from './masonryMaterial';
 import {BoulderLightning} from './boulderLightning';
@@ -574,6 +574,7 @@ interface Mover {
   orbit?: [number, number];
   spin?: number;
   restYaw?: number;
+  pathYaw?: number; // radians
   carry?: THREE.Matrix4;
   lastSpinYaw?: number;
   /** How it stands from this step on, where something else says so (toonWrecks.ts). */
@@ -713,8 +714,6 @@ interface MovingRail extends Cycle {
   lastDelta: THREE.Vector3;
 }
 
-// All fallaway pads return ten seconds after dropping, including editor levels.
-const CRUMBLE_RESPAWN_SECONDS = 10;
 const CRUMBLE_RETURN_SECONDS = 0.8;
 
 // Crumble pad: stand on it and it shakes, drops away, then rises back into place.
@@ -723,6 +722,7 @@ interface Crumble {
   base: THREE.Vector3;
   state: "idle" | "shake" | "fall" | "gone";
   t: number; // shake age, then continuous time since the drop (fall + gone)
+  respawn: number; // time from the drop until solid again, or 0 for reset only
   shakeTime: number; // seconds of shaking before it drops (near-0 = breaks on landing)
   fallSpeed: number; // how hard it drops once it goes (accel, world units/s²) — 30 is the classic tumble
   yaw: number; // resting spin (radians) — restored after the tumble-and-regrow animation
@@ -1000,12 +1000,12 @@ export interface CustomComponent {
     | "mesh" // bounded authored triangle surface: local metre vertices, optional indices/normals/uvs/colors; s is a scale factor
     | "enemy" // patrols along X around p, range each way
     | "crusher" // stomping block: p = [x, deckY, z], s = [w,-,d], cycle seconds, phase
-    | "mover" // moving platform: p = [x, topY, z], s = [w,-,d], axis x/y/z, amp = travel each way, speed, phase
+    | "mover" // moving platform: p = [x, topY, z], s = [w,thickness,d], yaw degrees, axis x/y/z, amp = travel each way, speed, phase
     | "conveyor" // conveyor belt: p = [x, topY, z], s = [w,h,d], axis = 'x'|'z' (default 'x'), yaw degrees, speed m/s (default 4); carries resting boxes & BoneMan without moving boxes floating above it
     | "spinbridge" // spin-deployed timber: p = hinge/deployed deck height, s = [span,thickness,width], local +X before yaw, cycle = opening seconds; hold = optional deployed seconds before folding, otherwise latches until reset
     | "firetiki" // turning carved head: yaw base direction, amp sweep degrees, range fire reach, cycle/phase seconds
     | "torch" // fire on a bracket: p = base of the post, rise = post height, w = flame scale. THE light source in a dark level — it burns, flickers, throws embers and lights what's around it. `fire` burns one of the Fire Lab's living flames there instead of the three cones
-    | "phasepad" // TIMED STEP that flips between solid and a ghost you fall through: p = top center, s = [w,-,d]. Pads TAKE TURNS on one clock: `cycle` seconds is cut into `beats` equal turns (default 2) and the pad is solid for turn `beat` (default 0); `phase` (a fraction of the cycle) shifts the whole clock. Pads that share cycle and phase hand over in the same frame: one appears exactly as the other vanishes. `amp` (an on-share other than one turn) is for a pad that never hands over (alone, or a set all on one turn). While off it shows a ghost; the pad due next brightens, the pad about to go gathers an outline
+    | "phasepad" // TIMED STEP that flips between solid and a ghost you fall through: p = top center, s = [w,thickness,d], yaw degrees. Pads TAKE TURNS on one clock: `cycle` seconds is cut into `beats` equal turns (default 2) and the pad is solid for turn `beat` (default 0); `phase` (a fraction of the cycle) shifts the whole clock. Pads that share cycle and phase hand over in the same frame: one appears exactly as the other vanishes. `amp` (an on-share other than one turn) is for a pad that never hands over (alone, or a set all on one turn). While off it shows a ghost; the pad due next brightens, the pad about to go gathers an outline
     | "slotstep" // STEP THAT RECEDES INTO A SLOT in the wall behind it, instead of vanishing: p = top centre of the step when fully out, s = [w, thickness, depth out of the wall]; the slot is on its -Z side (before yaw). It takes turns like a phasepad (`cycle`, `beats`, `beat`, `phase`): out for its turn, then it slides into the slot over `slide` seconds (default half a turn) as the next turn's step slides out. The floor is only the part still out of the wall, so a body standing (or landing) close enough to the wall keeps its footing on the last sliver; a body standing on it is never carried. Its edges are ledges: a hang rides the step, and when the step goes in, the wall at the slot knocks the hanging body off. Solid sides; no edge grinds. Leave an opening in the wall for its frame
     | "stone" // rolling boulder: p = [x, floorY, z] (patrol center), range = half the travel along Z, speed, radius
     | "pendulum" // swinging bob: p = [x, pivotY, z], len arm, amp radians, speed
@@ -1042,6 +1042,7 @@ export interface CustomComponent {
   p: [number, number, number];
   bridgeSpan?: BridgeAnchors; // shared pinned ends for rope, suspended deck and attached scenery; preserves each component's unloaded geometry
   s?: [number, number, number];
+  walkableTop?: boolean; // wall/wallpath: use the visible cap as a landing (default for drawn polygons)
   collisionHeight?: number; // wall/wallpath: optional collider height when visual height differs
   wallHeights?: [number, number]; // straight two-knot wallpath: exact height at each end, including triangular caps
   slip?: boolean; // supported ground primitive: shared ice visuals and vector inertia
@@ -1086,6 +1087,7 @@ export interface CustomComponent {
   w?: number;
   yaw?: number;
   axis?: "z" | "x" | "y"; // mover: which way it slides ("y" = a lift)
+  pathYaw?: number; // mover: turn the translation path around Y, in degrees
   travelSign?: 1 | -1; // mover/rail/ropeswing: signed axis direction; absent preserves positive-axis motion
   travelPhase?: number; // ropeswing: independent anchor cycle phase; absent follows phase for legacy files
   orbit?: [number, number]; // mover: ellipse radii in the plane normal to axis; p is its centre
@@ -1158,7 +1160,7 @@ export interface CustomComponent {
   glide?: boolean; // wallpath with containment: it only leads him to a line. A rider who meets it at a slant slides along it and keeps his pace
   scenerySolid?: boolean; // explicit hard/soft override for rendered scenery; native gameplay support remains authored
   solid?: boolean; // wallpath: false makes a visual-only scenery sweep (earth banks/backdrops)
-  cycle?: number;
+  cycle?: number; // crumble: seconds from dropping to solid again (default 10, 0 waits for reset)
   beats?: number; // phasepad/slotstep: how many equal turns the cycle is cut into (2..8, default 2)
   beat?: number; // phasepad/slotstep: the turn (0-based) this step is solid/out for (default 0)
   slide?: number; // slotstep: seconds to travel all the way into its slot, or back out (default half a turn)
@@ -1245,10 +1247,7 @@ export interface CustomComponent {
   nm?: string; // editor display name (outliner rename)
 }
 
-/** Only surfaces whose builders implement this material property expose it. */
-export const EMISSIVE_COMPONENT_TYPES: readonly CustomComponent["t"][] = Object.freeze([
-  "mesh", "platform", "ramp", "wall", "wallpath", "rock", "terrain", "vertramp", "crumble", "spinbridge",
-]);
+export { EMISSIVE_COMPONENT_TYPES } from './surfaceBehavior';
 
 // EDITOR BUILD MODE. Scenery batches into one mesh per shape for play, which
 // is what keeps a jungle inside a phone's draw-call budget — but a batch has
@@ -3169,8 +3168,8 @@ const LEVEL_DATA_KEYS = new Set([
 ]);
 const COMPONENT_DATA_KEYS = new Set([
   "tide", "drift", "exactCrateY", "crawlUnder", "laneTurn",
-  "orbit", "spin", "bounce", "legacyBounce",
-  "minefieldTrap", "drive", "settle", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment", "glide",
+  "orbit", "pathYaw", "spin", "bounce", "legacyBounce",
+  "minefieldTrap", "drive", "settle", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "walkableTop", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment", "glide",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
   "lit", "fire", "cold", "pickupLift", "chutes", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
@@ -3447,7 +3446,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     "spin", "bounce", "legacyBounce",
     "minefieldTrap", "drive", "settle", "loopRadius", "loopOffset",
     "len", "rise", "w", "yaw", "arc", "arcSteps", "deck", "lipRise", "outerBank", "depthBias", "bank", "shake", "range", "wake", "windup", "recovery",
-    "speed", "cycle", "beats", "beat", "slide", "hold", "phase", "travelPhase", "amp", "seed", "n", "vr", "tn", "spacing", "wobble",
+    "speed", "cycle", "beats", "beat", "slide", "hold", "phase", "travelPhase", "pathYaw", "amp", "seed", "n", "vr", "tn", "spacing", "wobble",
     "baySpacing", "supportDepth", "exitYaw", "coverage", "radius",
     "collisionHeight", "supportBaseY", "shoreSeaLevel", "shorePhase", "cameraFollowDistance", "cameraFollowTargetHeight", "cameraFollowLead", "cameraFollowAcross", "cameraIntroDistance", "iceGrip", "slipGravity", "groundSpeedLimit",
   ];
@@ -3639,7 +3638,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     ...(migrate ? [...RETIRED_SURFACES.keys(), ...RETIRED_ROOM_PICTURES] : []),
   ]);
   const booleanKeys: (keyof CustomComponent)[] = [
-    "artProxy", "fog", "hangLock", "sideOn", "laneTurn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder",
+    "artProxy", "fog", "hangLock", "sideOn", "laneTurn", "checkpointTrip", "openFloor", "flatShading", "crawlUnder", "walkableTop",
     "slip", "closed", "vert", "lit", "cold", "pickupLift", "chutes", "berms", "outline", "strapped", "feetOnly", "invisible", "containment", "glide",
     "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
     "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraFollowCourse", "cameraTelephoto", "cameraEaseSteps", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "burns", "skateCamera", "outOfBounds", "loopSide",
@@ -3711,6 +3710,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if((component.t==='colouredgem'&&!isColouredGemColour(component.gemColour))||
       (component.gemColour!==undefined&&component.t!=='colouredgem'))return null;
     if(component.t!=='enemy'&&(component.kookRole!==undefined||component.alertGroup!==undefined))return null;
+    if (component.walkableTop !== undefined && component.t !== "wall" && component.t !== "wallpath") return null;
     if (component.wallHeights !== undefined && (
       component.t !== 'wallpath' || !finiteTuple(component.wallHeights, 2) ||
       component.wallHeights.some(h => h < 0 || h > MAX_ABS) || Math.max(...component.wallHeights) < .2 ||
@@ -3722,6 +3722,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (component.t === 'spinbridge' && (component.s?.some(value => value <= 0) ||
       component.outline || component.solid === false ||
       (component.cycle !== undefined && component.cycle <= 0))) return null;
+    if (component.pathYaw !== undefined && component.t !== "mover") return null;
     if (component.orbit !== undefined && (component.t !== 'mover' || !finiteTuple(component.orbit, 2) || component.orbit.some(r => r < 0 || r > 120))) return null;
     if (component.spin !== undefined && (component.t !== 'mover' || Math.abs(component.spin) > 180)) return null;
     if (component.bounce !== undefined && ((component.t !== 'mover' && component.t !== 'trampoline') ||
@@ -4211,7 +4212,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
           return null;
         break;
       case "crumble":
-        if ((component.shake ?? 0.7) < 0 || (component.speed ?? 30) < 2)
+        if ((component.shake ?? 0.7) < 0 || (component.speed ?? 30) < 2 ||
+            (component.cycle !== undefined && component.cycle !== 0 && component.cycle < 1))
           return null;
         break;
       case "enemy":
@@ -5074,6 +5076,26 @@ export class Level {
   readonly meshSideCollisions=new MeshSideCollisions();
   private readonly worldWallSources=new WeakMap<THREE.Box3,CustomComponent|THREE.Mesh>();
   private worldSurfaceBinding:WorldSurfaceBinding|null=null;
+  private readonly ceilingRay = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+  private readonly ceilingHits: THREE.Intersection[] = [];
+  /** The downwards floor probe can start inside a thick slab or below its
+   * top. Sweep the head against the real underside, including pitched ramps.
+   * Ground membership excludes withdrawn steps and vanished pads. */
+  deckCeiling(feet: THREE.Vector3, previousY: number, height: number): number {
+    const ray = this.ceilingRay, hits = this.ceilingHits;
+    ray.ray.origin.copy(feet).y = Math.min(feet.y, previousY) + .05;
+    ray.far = feet.y + height - ray.ray.origin.y;
+    let y = Infinity;
+    for (const mesh of this.groundMeshes) {
+      const u = mesh.userData;
+      if (u.pickupLift || (!u.nativeRampDeck && u.undersideThickness === undefined)) continue;
+      mesh.raycast(ray, hits);
+      for (const hit of hits) if (hit.face && hit.face.normal.y < -.01) y = Math.min(y, hit.point.y);
+      hits.length = 0;
+    }
+    return y;
+  }
+
   prepareWorldSolids():void{this.worldSurfaceBinding?.prepare();}
   raycastGround(ray:THREE.Raycaster):THREE.Intersection[]{return this.worldSurfaceBinding?.raycastGround(ray)??ray.intersectObjects(this.groundMeshes,false);}
   get worldSolidDiagnostics(){return this.worldSurfaceBinding?.diagnostics??null;}
@@ -5138,6 +5160,10 @@ export class Level {
   skippedBackTo: Pick<CheckpointSnapshot, 'savedSetPieces' | 'savedKiteDistance'> | null = null;
   walls: THREE.Box3[] = []; // solid barriers: bump = full stop, never break
   readonly crawlRoofs: THREE.Box3[] = [];
+  /** Slabs still supply authored barrier and ledge metadata. An exact
+   * footprint prevents a slanted edge from acting like a staircase. */
+  readonly exactSideWalls = new WeakSet<THREE.Box3>();
+  readonly walkableWalls = new WeakSet<THREE.Box3>();
   readonly invisibleWalls = new WeakSet<THREE.Box3>();
   isInvisibleWall(box: THREE.Box3): boolean { return this.invisibleWalls.has(box); }
   /** A long, invisible containment slab on each side of a side view
@@ -5498,6 +5524,10 @@ export class Level {
   private readonly greenEcoVents: GreenEcoVent[] = [];
   private pops: { obj: THREE.Object3D; t: number }[] = [];
   private time = 0;
+  // Poses are sampled before the level clock advances. A live transaction
+  // must use the pose already on screen, even between two fixed ticks.
+  private posedAt = 0;
+  get platformTime(): number { return this.posedAt; }
   get enemyTime():number { return this.time; }
   private thornClusters: ProceduralThornCluster[] = [];
   private tropicalPlants: TropicalPlantKit | null = null;
@@ -6594,11 +6624,8 @@ export class Level {
     this.installGroundAcceleration(this.groundMeshes);
     // Register after component transforms. Ghost wedges share the existing
     // ground-membership switch/checkpoint lifecycle, including hard resets.
-    this.root.traverse(object=>{
-      const mesh=object as THREE.Mesh;
-      const moving=mesh.userData.moverId!==undefined||mesh.userData.bridgeBoard===true||mesh.userData.slotStepId!==undefined;
-      if(mesh.isMesh && (mesh.userData.solidSides || moving) && !mesh.userData.carlisleScenery)
-        this.meshSideCollisions.add(mesh,()=>this.groundMeshes.includes(mesh),moving);
+    this.root.traverse(object => {
+      if ((object as THREE.Mesh).isMesh) this.registerSurfaceSides(object as THREE.Mesh);
     });
     if(!this.isCampaignMap){
       this.worldSurfaceBinding=new WorldSurfaceBinding(this.root,this.worldSolids,{
@@ -6633,8 +6660,9 @@ export class Level {
     // per pickup; pickups spawned later stay native.
     if (!EDITOR_BUILD)
       this.pickupVisualBatch = new PickupVisualBatch(this.root, this.pickups);
-    // Only the original plate should be registered for ground or side hits.
-    if (!EDITOR_BUILD) for (const { mesh } of this.movers) {
+    // Register the solid plate first. Its two visual panels must also exist
+    // in the working editor build, without becoming extra collision meshes.
+    for (const { mesh } of this.movers) {
       if (mesh.userData.pickupLift) this.pickupLifts.push(new PickupLift(mesh));
     }
     // Repeated crate shells are instanced once their sculpts have settled, so
@@ -7031,8 +7059,59 @@ export class Level {
   /** A structural edit can add or remove components before a checkpoint
    * or a crate. Match unchanged homes, never borrow old scene objects or
    * apply an old array index to a different box. */
-  inheritPlaytestProgress(previous: Level): void {
-    if (!this.builtFromData || !previous.builtFromData) return;
+  inheritPlaytestProgress(previous: Level): Map<THREE.Object3D, THREE.Mesh> {
+    const decks = new Map<THREE.Object3D, THREE.Mesh>();
+    if (!this.builtFromData || !previous.builtFromData) return decks;
+    this.time = previous.time;
+    this.posedAt = previous.posedAt;
+    // Structural history may have inserted or removed an earlier deck.
+    // Match unchanged native owners, including duplicate components, once.
+    const match = (old: {mesh: THREE.Mesh}[], current: {mesh: THREE.Mesh}[]) => {
+      const byPiece = new Map<string, number[]>();
+      old.forEach(({mesh}, i) => {
+        const c = previous.builtFromData!.components[mesh.userData.editorIdx];
+        if (!c) return;
+        const key = JSON.stringify(c);
+        const indices = byPiece.get(key);
+        if (indices) indices.push(i); else byPiece.set(key, [i]);
+      });
+      return current.map(({mesh}) => {
+        const c = this.builtFromData!.components[mesh.userData.editorIdx];
+        const index = c ? byPiece.get(JSON.stringify(c))?.shift() ?? -1 : -1;
+        if (index >= 0) decks.set(old[index].mesh, mesh);
+        return index;
+      });
+    };
+    match(previous.movers, this.movers);
+    match(previous.phasePads, this.phasePads);
+    match(previous.slotSteps, this.slotSteps);
+    match(previous.conveyors, this.conveyors);
+    const bridges = match(previous.spinBridges, this.spinBridges);
+    this.spinBridges.forEach((bridge, i) => {
+      if (bridges[i] >= 0) bridge.inheritPlaytestState(previous.spinBridges[bridges[i]]);
+    });
+    this.syncSpinBridgeFloors();
+    const crumbles = match(previous.crumbles, this.crumbles);
+    this.crumbles.forEach((pad, i) => {
+      const old = previous.crumbles[crumbles[i]];
+      if (!old || old.state === "idle") return;
+      pad.state = old.state;
+      pad.t = old.t;
+      pad.mesh.visible = old.mesh.visible;
+      pad.mesh.position.copy(old.mesh.position);
+      pad.mesh.rotation.copy(old.mesh.rotation);
+      pad.mesh.scale.copy(old.mesh.scale);
+      pad.mesh.updateWorldMatrix(true, false);
+      const floor = this.groundMeshes.indexOf(pad.mesh);
+      if (floor >= 0 && (pad.state === "fall" || pad.state === "gone")) this.groundMeshes.splice(floor, 1);
+    });
+    this.poseMovers(false);
+    this.syncPhasePads(false);
+    this.updateSlotSteps(false);
+    this.syncSurfaceEdgeRails();
+    this.meshSideCollisions.resetMotion();
+    this.worldSolids.resetMotion();
+    this.prepareWorldSolids();
     const key = (c: Crate) => [c.homeX, c.homeY, c.homeZ, c.art?.kind,
       !!c.wasOutline, !!c.strapped, !!c.concealed, !!c.cargo].join("/");
     const homes = new Map<string, number[]>();
@@ -7063,7 +7142,7 @@ export class Level {
       savedBangUsed: rows.map(i => old.savedBangUsed[i] ?? false),
       savedHitsRemaining: rows.map((i, j) => old.savedHitsRemaining[i] ?? this.crates[j].hitsRemaining),
       savedFuse: old.savedFuse && rows.map(i => old.savedFuse![i]),
-      savedSpinBridges: old.savedSpinBridges.slice(),
+      savedSpinBridges: bridges.map(i => old.savedSpinBridges[i] ?? false),
       savedSetPieces: old.savedSetPieces?.slice(), savedCharges: old.savedCharges?.slice(),
       savedKiteDistance: old.savedKiteDistance, savedCratesBroken: old.savedCratesBroken,
       savedFruit: old.savedFruit, savedPoints: old.savedPoints,
@@ -7084,6 +7163,7 @@ export class Level {
       this.currentSpawn.copy(previous.currentSpawn);
       this.skippedBackTo = previous.skippedBackTo;
     }
+    return decks;
   }
 
   playtestDraw(mesh: THREE.Mesh, crate?: Crate): THREE.Mesh | undefined {
@@ -7207,6 +7287,7 @@ export class Level {
       this.crateRailsDirty = true;
     } else {
       this.clearPlayFog();
+      this.registerSurfaceSides(mesh);
       if (this.componentEdgeGrinding(c)) {
         this.addSurfaceEdges(mesh, c, [...this.rails, ...this.surfaceEdgeRails], false);
         this.refreshGrindRailList();
@@ -7238,6 +7319,7 @@ export class Level {
     for (let i = this.walls.length - 1; i >= 0; i--)
       if (this.wallSupport(this.walls[i]) === c) this.walls.splice(i, 1);
     this.standingSurfaces = null;
+    this.meshSideCollisions.removeMesh(mesh);
     this.releasePlaytestMesh(mesh);
     this.worldSurfaceBinding?.prepare();
   }
@@ -7286,7 +7368,10 @@ export class Level {
     const valid = (v: number) => Number.isFinite(v) && Math.abs(v) <= 100_000;
     if (!c.p.every(valid) || c.s?.some(v => !valid(v) || v < .0001) ||
         (c.crawlUnder && ((c.s?.[1] ?? 1) <= .25 || (c.yaw ?? 0) % 90 !== 0))) return false;
-    for (const v of [c.yaw, c.rise, c.w, c.len, c.collisionHeight, c.amp, c.speed, c.phase])
+    if (c.t === "phasepad" && (!validTurns(c) || (c.cycle ?? 4) < .5 ||
+        (c.amp ?? .5) < .1 || (c.amp ?? .5) > .9)) return false;
+    if (c.t === "mover" && ((c.amp ?? 4) < 0 || (!c.orbit && (c.speed ?? .6) < 0) || Math.abs(c.spin ?? 0) > 180)) return false;
+    for (const v of [c.yaw, c.rise, c.w, c.len, c.collisionHeight, c.amp, c.speed, c.phase, c.cycle, c.spin, c.pathYaw])
       if (v !== undefined && !valid(v)) return false;
     if ((c.t === "platform" || c.t === "wall") && !c.pts && (c.yaw ?? 0) % 90 !== 0) {
       const s = c.s ?? (c.t === "wall" ? [8,4,1] : [8,1,8]);
@@ -7302,10 +7387,11 @@ export class Level {
     const c = this.builtFromData!.components[mesh.userData.editorIdx];
     const old = mesh.matrixWorld.clone();
     const yawChanged = c.yaw !== next.yaw;
+    const hadDeckSides = !!(mesh.userData.deckSides || mesh.userData.barrierSides);
     // Keep the owner identity used by walls, solids and clamber queries.
     c.p = [...next.p];
     if (next.s) c.s = [...next.s]; else delete c.s;
-    for (const key of ["yaw", "rise", "len", "w", "collisionHeight", "amp", "speed", "phase"] as const) {
+    for (const key of ["yaw", "rise", "len", "w", "collisionHeight", "amp", "speed", "phase", "spin", "pathYaw", "cycle", "beats", "beat"] as const) {
       if (next[key] === undefined) delete c[key]; else c[key] = next[key];
     }
     const box = (mesh.geometry as THREE.BoxGeometry).parameters;
@@ -7320,6 +7406,23 @@ export class Level {
       mesh.position.y += rise / 2;
       mesh.position.add(new THREE.Vector3(0, -.5, 0).applyQuaternion(mesh.quaternion));
       mesh.scale.set((c.w ?? 8) / box.width, 1, Math.hypot(length, rise) / box.depth);
+    } else if (c.t === "phasepad") {
+      const pad = this.phasePads.find(p => p.mesh === mesh)!;
+      const [w,h,d] = c.s ?? [5,.6,5];
+      mesh.position.y -= h / 2;
+      mesh.scale.set(w / box.width, h / box.height, d / box.depth);
+      mesh.userData.undersideThickness = h;
+      pad.cycle = c.cycle ?? 4;
+      pad.beats = c.beats ?? 2;
+      pad.beat = c.beat ?? 0;
+      pad.clockPhase = c.phase ?? 0;
+      const offset = pad.clockPhase - pad.beat / pad.beats;
+      pad.phase = offset - Math.floor(offset);
+      pad.share = c.amp ?? null;
+      pad.duty = pad.share ?? 1 / pad.beats;
+      const { on, untilFlip } = this.phasePadState(pad, this.posedAt);
+      this.showPhasePad(pad, on, untilFlip, false);
+      this.prepareWorldSolids();
     } else if (c.t === "mover") {
       const [w,h,d] = c.s ?? [6,.8,6];
       mesh.scale.set(w / box.width, h / box.height, d / box.depth);
@@ -7328,7 +7431,13 @@ export class Level {
       mover.amp = c.amp ?? 4;
       mover.speed = c.speed ?? .6;
       mover.phase = c.phase ?? 0;
-      kineticPose(mover.base, mover.axisV, mover.amp, mover.speed, mover.phase, this.time, mover.orbit, mesh.position);
+      mover.pathYaw = THREE.MathUtils.degToRad(c.pathYaw ?? 0);
+      mover.restYaw = mesh.rotation.y;
+      mover.spin = c.spin;
+      mover.lastSpinYaw = 0;
+      mover.carry = c.orbit || c.spin ? new THREE.Matrix4() : undefined;
+      mesh.rotation.y += THREE.MathUtils.degToRad(c.spin ?? 0) * this.posedAt;
+      kineticPose(mover.base, mover.axisV, mover.amp, mover.speed, mover.phase, this.posedAt, mover.orbit, mesh.position, mover.pathYaw);
       mover.lastDelta.set(0, 0, 0);
     } else {
       const platform = c.t === "platform";
@@ -7350,6 +7459,7 @@ export class Level {
             c.p[1], Math.max(.2, c.collisionHeight ?? h));
         } else this.addBoxWalls(mesh, c);
         const changed = this.walls.splice(first);
+        if (c.t === "wall") this.configureWallContact(mesh, c, changed);
         for (const wall of changed) this.worldWallSources.set(wall, c);
         if (c.crawlUnder && previous.length) {
           const roof = this.crawlRoofs.indexOf(previous[0]);
@@ -7364,7 +7474,7 @@ export class Level {
     }
     mesh.updateWorldMatrix(true, true);
     const transform = mesh.matrixWorld.clone().multiply(old.invert());
-    if (c.t === "mover") this.syncSurfaceEdgeRails();
+    if (c.t === "mover" || c.t === "phasepad") this.syncSurfaceEdgeRails();
     else if (yawChanged && mesh.userData.edgeGrinding !== false && this.componentEdgeGrinding(c) &&
         (this.groundMeshes.includes(mesh) || this.obstacleEdgeMeshes.includes(mesh))) {
       // Re-evaluate which sides follow the course when a block turns.
@@ -7383,7 +7493,11 @@ export class Level {
       }
     }
     this.worldSurfaceBinding?.refreshMesh(mesh);
-    if (mesh.userData.solidSides || c.t === "mover") this.meshSideCollisions.refreshMesh(mesh);
+    if (c.t === "platform" || c.t === "mover") mesh.userData.undersideThickness = c.s?.[1] ?? (c.t === "mover" ? .8 : 1);
+    if (hadDeckSides !== !!(mesh.userData.deckSides || mesh.userData.barrierSides)) {
+      if (hadDeckSides) this.meshSideCollisions.removeMesh(mesh);
+      else this.registerSurfaceSides(mesh);
+    } else this.meshSideCollisions.refreshMesh(mesh);
     this.standingSurfaces = null;
     this.plainBlockBatch?.sync();
     return transform;
@@ -7426,6 +7540,7 @@ export class Level {
           });
           for (const { rail } of previous) {
             rail.grindable = false;
+            rail.letsGo = true;
             this.surfaceEdgeOwners.delete(rail);
             this.surfaceEdgeRails.splice(this.surfaceEdgeRails.indexOf(rail), 1);
           }
@@ -8729,6 +8844,7 @@ export class Level {
         p: [r2(cr.base.x), r2(cr.base.y + gp.height / 2), r2(cr.base.z)],
         s: [r2(gp.width), r2(gp.height), r2(gp.depth)],
         shake: r2(cr.shakeTime),
+        ...(cr.respawn !== FALL_AWAY_SURFACE.respawn ? { cycle: cr.respawn } : {}),
         speed: cr.fallSpeed !== 30 ? r2(cr.fallSpeed) : undefined,
         yaw: cr.yaw ? Math.round(THREE.MathUtils.radToDeg(cr.yaw)) : undefined,
         ...matInfo(cr.mesh),
@@ -8881,6 +8997,7 @@ export class Level {
               ? "y"
               : "z",
         ...(mv.orbit ? { orbit: mv.orbit } : {}),
+        ...(mv.pathYaw ? { pathYaw: THREE.MathUtils.radToDeg(mv.pathYaw) } : {}),
         ...(mv.spin !== undefined ? { spin: mv.spin } : {}),
         ...(mv.mesh.userData.trampolineBounce !== undefined ? { bounce: mv.mesh.userData.trampolineBounce } : {}),
         ...(mv.mesh.userData.pickupLift ? { pickupLift: true } : {}),
@@ -8936,6 +9053,7 @@ export class Level {
           r2(pad.mesh.position.z),
         ],
         s: [r2(par.width), r2(par.height), r2(par.depth)],
+        ...(pad.mesh.rotation.y ? { yaw: THREE.MathUtils.radToDeg(pad.mesh.rotation.y) } : {}),
         cycle: r2(pad.cycle),
         phase: pad.clockPhase,
         ...(pad.beats !== 2 ? { beats: pad.beats } : {}),
@@ -9385,6 +9503,10 @@ export class Level {
         // Slow ground painted as goo is STICKY: the same pace, and it holds on to what leaves it (stickyGoo.ts).
         if (surface.tex === 'goo') this.groundMeshes[g].userData.sticky = true;
       }
+      if (surface.t === "wall" || surface.t === "wallpath") {
+        const mesh = this.root.children[before] as THREE.Mesh;
+        if (mesh?.isMesh) this.configureWallContact(mesh, surface, this.walls.slice(wallBefore));
+      }
       if(!surface.invisible)for(let w=wallBefore;w<this.walls.length;w++)this.worldWallSources.set(this.walls[w],surface);
       else for(let w=wallBefore;w<this.walls.length;w++)this.unplantableWalls.add(this.walls[w]);
       if(surface.containment)for(let w=wallBefore;w<this.walls.length;w++)this.boundaryWalls.add(this.walls[w]);
@@ -9609,6 +9731,10 @@ export class Level {
               c.p[2],
             );
             mesh.name = c.slip ? "slippy plank" : "platform";
+            if (!c.shoreProfile) {
+              mesh.userData.deckSides = true;
+              mesh.userData.undersideThickness = th;
+            }
             if (c.shoreProfile) {
               mesh.userData.shoreProfile = true;
               // Island Hopper's authored shore shelves are real beach sand.
@@ -9662,7 +9788,6 @@ export class Level {
             }
             this.root.add(mesh);
             this.obstacleEdgeMeshes.push(mesh);
-            if (!c.invisible) this.groundMeshes.push(mesh); // visible wall top is standable
             const wallBefore = this.walls.length;
             this.fillWallSlabs(
               polyPts,
@@ -9729,6 +9854,7 @@ export class Level {
             if(!c.slip&&(c.tex==='coast-timber'||c.tex==='bridge-timber'))dressCarlisleTimberDeck(mesh,c,c.tex==='bridge-timber');
             this.root.add(mesh);
             this.groundMeshes.push(mesh);
+            mesh.userData.undersideThickness = s[1];
             this.addBoxWalls(mesh, c);
           } else if (c.t === "rock") {
             // Low-poly boulder: a seeded, jittered dodecahedron squeezed into
@@ -10109,6 +10235,7 @@ export class Level {
             }), size[0], size[2], c.tex ?? 'wood');
             const bridge = new SpinBridge(this.root, c, material);
             bridge.pivot.traverse(object=>{if((object as THREE.Mesh).isMesh)this.spinBridgeMeshes.set(object,bridge);});
+            bridge.mesh.userData.editorIdx = i;
             this.spinBridges.push(bridge); this.walls.push(bridge.wallBox);
           } else if (c.t === "mesh") {
             this.buildSurfaceMesh(c,gameplayGroupChainOf(c,data));
@@ -10186,6 +10313,7 @@ export class Level {
               c.speed ?? FALL_AWAY_SURFACE.acceleration,
               c.emissive,
               s[1],
+              c.cycle,
             );
             this.applyAuthoredMovingSurface(this.crumbles[this.crumbles.length-1].mesh,c);
             if(c.dkind==="citydeck")this.dressCityMovingDeck(this.crumbles[this.crumbles.length-1].mesh,c,s[1]);
@@ -10286,6 +10414,7 @@ export class Level {
             );
             const moving = this.movers[this.movers.length-1];
             if (c.pickupLift) moving.mesh.userData.pickupLift = true;
+            moving.pathYaw = THREE.MathUtils.degToRad(c.pathYaw ?? 0);
             moving.orbit = c.orbit; moving.spin = c.spin;
             moving.restYaw = THREE.MathUtils.degToRad(c.yaw ?? 0);
             moving.mesh.rotation.y = moving.restYaw;
@@ -10309,8 +10438,9 @@ export class Level {
             const s = c.s ?? [5, 0.6, 5];
             this.phasePad(c.p[0], c.p[1], c.p[2], s[0], s[2],
               { cycle: c.cycle, phase: c.phase, beat: c.beat, beats: c.beats, amp: c.amp }, s[1]);
+            this.phasePads[this.phasePads.length - 1].mesh.rotation.y = THREE.MathUtils.degToRad(c.yaw ?? 0);
           } else if (c.t === "slotstep") {
-            this.slotStep(c);
+            this.slotStep(c, i);
           } else if (c.t === "conveyor") {
             const s = c.s ?? [8, 0.5, 4];
             this.conveyor(
@@ -11141,6 +11271,35 @@ export class Level {
     return null;
   }
 
+  private configureWallContact(mesh: THREE.Mesh, c: CustomComponent, boxes: THREE.Box3[]): void {
+    const height = c.t === "wallpath" ? c.rise ?? c.s?.[1] ?? 5 : c.s?.[1] ?? 4;
+    const cap = !c.invisible && c.solid !== false && (c.walkableTop ?? (c.t === "wall" && !!c.pts));
+    // Swept wall tops use the actual bevel and end caps for their sides
+    // too. At inside bends a centreline can have two equally close faces.
+    const exact = c.solid !== false && (c.collisionHeight ?? height) === height &&
+      (c.t === "wall" ? !!c.pts || (c.yaw ?? 0) % 90 !== 0 : cap && !c.containment);
+    mesh.userData.barrierSides = exact;
+    if (cap) {
+      mesh.userData.undersideThickness = height;
+      if (!this.groundMeshes.includes(mesh)) this.groundMeshes.push(mesh);
+    }
+    for (const box of boxes) {
+      if (cap) this.walkableWalls.add(box);
+      if (exact) this.exactSideWalls.add(box);
+    }
+  }
+
+  /** Only supports with no equivalent native wall box need triangle sides.
+   * Membership, not visibility, controls the entire collision lifetime. */
+  private registerSurfaceSides(mesh: THREE.Mesh): void {
+    const u = mesh.userData;
+    if (u.carlisleScenery || u.visualOnly) return;
+    const moving = u.moverId !== undefined || u.bridgeBoard === true || u.slotStepId !== undefined ||
+      u.crumbleId !== undefined || u.spinBridge === true;
+    if (moving || u.solidSides || u.deckSides || u.barrierSides || u.nativeRampDeck || u.phasePad || u.conveyorId !== undefined)
+      this.meshSideCollisions.add(mesh, () => u.barrierSides || this.groundMeshes.includes(mesh), moving || !!u.solidDynamic);
+  }
+
   /** Native side collision for an authored rectangular block. A platform's
    * side stops below its walk surface. Free-spun footprints use inset slabs. */
   private addBoxWalls(mesh: THREE.Mesh | null, c: CustomComponent): void {
@@ -11148,11 +11307,14 @@ export class Level {
     const [width, height, depth] = c.s ?? (platform ? [8, 1, 8] : [8, 4, 1]);
     const bottom = c.p[1] - (platform ? height / 2 : 0);
     const side = platform ? height - .25 : Math.max(.2, c.collisionHeight ?? height);
+    if (platform && mesh) mesh.userData.deckSides = !c.bridgeSpan && (side <= 0 || (c.yaw ?? 0) % 90 !== 0);
     if (side <= 0 || (platform && c.bridgeSpan)) return;
     const yaw = THREE.MathUtils.euclideanModulo(c.yaw ?? 0, 360);
     if (yaw % 90 !== 0) {
       const inset = platform ? .96 : 1;
+      const first = this.walls.length;
       this.fillWallSlabs(rectCorners(width * inset, depth * inset, yaw), c.p[0], c.p[2], bottom, side);
+      if (platform) for (let i = first; i < this.walls.length; ++i) this.exactSideWalls.add(this.walls[i]);
       return;
     }
     const swapped = yaw % 180 !== 0;
@@ -12092,28 +12254,8 @@ export class Level {
 
     // Moving platforms: sine slide along one axis; the player reads lastDelta
     // at the top of their step so they ride along.
-    for (const m of this.movers) {
-      const prevYaw = m.mesh.rotation.y;
-      m.carry?.copy(m.mesh.matrixWorld).invert();
-      kineticPose(m.base, m.axisV, m.amp, m.speed, m.phase, this.time, m.orbit, MR_DELTA);
-      m.lastDelta.copy(MR_DELTA).sub(m.mesh.position);
-      m.mesh.position.copy(MR_DELTA);
-      if (m.spin) m.mesh.rotation.y = (m.restYaw ?? 0) + THREE.MathUtils.degToRad(m.spin) * this.time;
-      if (m.turned) m.mesh.quaternion.copy(m.turned);
-      m.lastSpinYaw = m.mesh.rotation.y - prevYaw;
-      // Player.step can run several fixed ticks before the renderer gets a
-      // chance to update matrices. Keep collision on the transform authored
-      // by this tick; a local-space BVH itself needs no refit for rigid motion.
-      m.mesh.updateWorldMatrix(true, false);
-      m.carry?.premultiply(m.mesh.matrixWorld);
-      // (one that is turned as a whole: rotation.y only runs from a quarter turn to a quarter turn, and then back)
-      if (m.turned && m.carry) m.lastSpinYaw = Math.atan2(m.carry.elements[8], m.carry.elements[0]);
-      if (m.torch) {
-        // the brazier rides the deck: flame AND its pooled light follow
-        if (m.carry) { m.torch.group.position.applyMatrix4(m.carry); m.torch.lightAt.applyMatrix4(m.carry); }
-        else { m.torch.group.position.add(m.lastDelta); m.torch.lightAt.add(m.lastDelta); }
-      }
-    }
+    this.posedAt = this.time;
+    this.poseMovers(true);
     this.updateConveyors(dt);
 
     for (const bar of this.turningRails) bar.update(this.time);
@@ -12244,13 +12386,15 @@ export class Level {
       }
     }
 
-    // Crumble pads warn through physical shaking only, then drop and return
-    // on one shared ten-second clock. Their authored surfaces stay untouched.
+    // Fall and return use one clock starting at the instant support gives
+    // way. A short authored interval can cut a slow tumble short.
     for (const c of this.crumbles) {
       c.lastDelta.set(0, 0, 0);
       if (c.state === "idle" || c.state === "gone" && c.mesh.userData.chaseCradleReleased) continue;
       const prevX = c.mesh.position.x, prevY = c.mesh.position.y, prevZ = c.mesh.position.z;
       c.t += dt;
+      const rise = Math.min(CRUMBLE_RETURN_SECONDS, c.respawn * .4);
+      if (c.state !== "shake" && c.respawn && c.t >= c.respawn - rise) c.state = "gone";
       if (c.state === "shake") {
         c.mesh.position.x = c.base.x + Math.sin(c.t * 55) * 0.06;
         c.mesh.position.y = c.base.y - c.t * 0.25;
@@ -12274,14 +12418,14 @@ export class Level {
           c.mesh.visible = false;
           c.mesh.position.y = c.base.y - 400; // park far below any raycast
         }
-      } else if (c.state === "gone") {
-        if (c.t >= CRUMBLE_RESPAWN_SECONDS) {
+      } else if (c.state === "gone" && c.respawn) {
+        if (c.t >= c.respawn) {
           this.restoreCrumble(c);
-        } else if (c.t > CRUMBLE_RESPAWN_SECONDS - CRUMBLE_RETURN_SECONDS) {
+        } else if (c.t >= c.respawn - rise) {
           // A small upward unfurl with a finite, gentle overshoot. The whole
           // dressed deck follows; materials stay untouched. Keep it non-solid
           // until the animation has landed exactly on its authored pose.
-          const u = (c.t - CRUMBLE_RESPAWN_SECONDS + CRUMBLE_RETURN_SECONDS) / CRUMBLE_RETURN_SECONDS;
+          const u = (c.t - c.respawn + rise) / rise;
           const remaining = 1 - u;
           const scale = 1 - 2.2 * remaining ** 3 + 1.2 * remaining ** 2;
           c.mesh.visible = true;
@@ -13393,6 +13537,8 @@ export class Level {
     for (const c of this.crumbles) this.restoreCrumble(c);
     for (const cv of this.conveyors) cv.uvOffset = 0;
     this.updateConveyors(0);
+    this.posedAt = this.time;
+    this.poseMovers(false);
     // Timed steps run on the level clock, which a reset does not stop: put
     // each back in its state for this moment at once, quietly.
     this.syncPhasePads(false);
@@ -15927,8 +16073,13 @@ export class Level {
     this.root.add(mesh);
     this.groundMeshes.push(mesh);
     // Only the body below the top is a wall. The top remains a valid landing.
-    const bodyHeight = Math.max(0.02, size[1] - 0.16);
+    if (size[1] < .18) {
+      mesh.userData.deckSides = true; // no ledge box below a thin pad
+      return mesh;
+    }
+    const bodyHeight = size[1] - 0.16;
     const yaw = c.yaw ?? 0;
+    const first = this.walls.length;
     if (Math.abs(yaw % 180) < 0.001) {
       this.walls.push(
         new THREE.Box3().setFromCenterAndSize(
@@ -15944,6 +16095,12 @@ export class Level {
         c.p[1] - 0.16 - bodyHeight,
         bodyHeight,
       );
+    }
+    if (yaw % 90 !== 0) {
+      // Preserve barrier metadata for ledges and wall tricks, but resolve
+      // against the real edge instead of a staircase of boxes.
+      mesh.userData.deckSides = true;
+      for (let i = first; i < this.walls.length; ++i) this.exactSideWalls.add(this.walls[i]);
     }
     return mesh;
   }
@@ -16704,6 +16861,36 @@ export class Level {
 
   // ---------------------------------------------------------- motion kit --
 
+  private poseMovers(carry: boolean): void {
+    for (const m of this.movers) {
+      const prevYaw = m.mesh.rotation.y;
+      m.carry?.copy(m.mesh.matrixWorld).invert();
+      kineticPose(m.base, m.axisV, m.amp, m.speed, m.phase, this.posedAt, m.orbit, MR_DELTA, m.pathYaw);
+      m.lastDelta.copy(MR_DELTA).sub(m.mesh.position);
+      m.mesh.position.copy(MR_DELTA);
+      if (m.spin) m.mesh.rotation.y = (m.restYaw ?? 0) + THREE.MathUtils.degToRad(m.spin) * this.posedAt;
+      if (m.turned) m.mesh.quaternion.copy(m.turned);
+      m.lastSpinYaw = m.mesh.rotation.y - prevYaw;
+      // Player.step can run several fixed ticks before the renderer gets a
+      // chance to update matrices. Keep collision on the transform authored
+      // by this tick; a local-space BVH itself needs no refit for rigid motion.
+      m.mesh.updateWorldMatrix(true, false);
+      m.carry?.premultiply(m.mesh.matrixWorld);
+      // (one that is turned as a whole: rotation.y only runs from a quarter turn to a quarter turn, and then back)
+      if (m.turned && m.carry) m.lastSpinYaw = Math.atan2(m.carry.elements[8], m.carry.elements[0]);
+      if (m.torch) {
+        // the brazier rides the deck: flame AND its pooled light follow
+        if (m.carry) { m.torch.group.position.applyMatrix4(m.carry); m.torch.lightAt.applyMatrix4(m.carry); }
+        else { m.torch.group.position.add(m.lastDelta); m.torch.lightAt.add(m.lastDelta); }
+      }
+      if (!carry) {
+        m.lastDelta.set(0, 0, 0);
+        m.lastSpinYaw = 0;
+        m.carry?.identity();
+      }
+    }
+  }
+
   moverDelta(id: number, at?: THREE.Vector3): THREE.Vector3 {
     const mover = this.movers[id];
     if (mover?.carry && at) return MR_DELTA.copy(at).applyMatrix4(mover.carry).sub(at);
@@ -16760,6 +16947,7 @@ export class Level {
     c.mesh.rotation.set(0, c.yaw, 0);
     c.mesh.scale.setScalar(1);
     if (!this.groundMeshes.includes(c.mesh)) this.groundMeshes.push(c.mesh);
+    this.meshSideCollisions.refreshMesh(c.mesh);
   }
 
   // The player grinds a rope this frame — flag its rope so the update loop sags
@@ -16983,6 +17171,7 @@ export class Level {
     );
     mesh.position.set(x, topY - height / 2, z);
     mesh.name = "moving platform";
+    mesh.userData.undersideThickness = height;
     mesh.userData.moverId = this.movers.length;
     this.root.add(mesh);
     this.groundMeshes.push(mesh);
@@ -17100,6 +17289,7 @@ export class Level {
     mesh.rotation.y = yaw;
     mesh.name = "conveyor belt";
     const id = this.conveyors.length;
+    mesh.userData.undersideThickness = h;
     mesh.userData.conveyorId = id;
     mesh.userData.surfaceName = "metal";
     mesh.userData.collisionOnly = true;
@@ -17437,6 +17627,7 @@ export class Level {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), litMat);
     mesh.position.set(x, topY - height / 2, z);
     mesh.name = "phase pad";
+    mesh.userData.undersideThickness = height;
     mesh.userData.phasePad = true;
     this.root.add(mesh);
     this.groundMeshes.push(mesh); // starts solid; syncPhasePads() sets the real state
@@ -17528,7 +17719,7 @@ export class Level {
   /** Every timed step to the level clock. `sound` is off for a reset or a build, which are not flips anyone saw. */
   private syncPhasePads(sound: boolean): void {
     for (const pad of this.phasePads) {
-      const { on, untilFlip } = this.phasePadState(pad, this.time);
+      const { on, untilFlip } = this.phasePadState(pad, this.posedAt);
       this.showPhasePad(pad, on, untilFlip, sound);
     }
   }
@@ -17537,7 +17728,7 @@ export class Level {
   // out; its slot is on its -Z side before yaw. The sleeve and frame are
   // drawings only: the wall the level stands it in is what keeps a body out
   // of the slot.
-  private slotStep(c: CustomComponent): void {
+  private slotStep(c: CustomComponent, index: number): void {
     const [w, th, depth] = c.s ?? [3, 0.5, 5];
     const beats = c.beats ?? 2, cycle = Math.max(0.5, c.cycle ?? 4);
     const slide = Math.min(c.slide ?? cycle / beats / 2, slotStepMaxSlide(cycle, beats));
@@ -17561,13 +17752,17 @@ export class Level {
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.edgeGrinding = false; // its rim slides into a wall: no edge to grind
     mesh.userData.solidDynamic = true;
+    mesh.userData.undersideThickness = th;
     mesh.userData.slotStepId = this.slotSteps.length; // a hang from it rides it (see slotStepDelta)
     holder.add(mesh);
+    // Keep the native owner available to ledge, support and editor queries.
+    mesh.userData.editorIdx = index;
     const drawing = (geo: THREE.BufferGeometry, material: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number): THREE.Mesh => {
       const part = new THREE.Mesh(geo, material);
       part.position.set(x, y, z);
       part.userData.visualOnly = true;
-      part.raycast = () => {}; // a drawing: never a floor, a wall or a pick
+      // The frame stays pickable even while withdrawn. Only the exposed
+      // deck enters groundMeshes, side collision and world solids.
       parent.add(part);
       return part;
     };
@@ -17635,15 +17830,29 @@ export class Level {
   /** Every slot step to the level clock: slid to its depth out, and a floor only while some of it is out. */
   private updateSlotSteps(sound: boolean): void {
     for (const step of this.slotSteps) {
-      const { out, moving } = this.slotStepOut(step, this.time);
+      const { out, moving } = this.slotStepOut(step, this.posedAt);
       if (sound && moving !== 0 && moving !== step.moving)
         this.playNearbySound("woosh2", step.holder.position, 0.26, moving > 0 ? 1.15 : 0.8, 40);
       step.moving = moving;
-      const z = -(1 - out) * step.depth;
-      // (a reset or a build moves it without carrying anyone: only a live step does)
-      step.lastDelta.set(0, 0, sound ? z - step.mesh.position.z : 0).applyQuaternion(step.holder.quaternion);
+      // The back stays at the mouth. Never expose a floor, ceiling or side
+      // behind the slot, even on a freestanding step. The lip still travels
+      // by the full distance for a hanging rider.
+      step.lastDelta.set(0, 0, sound ? (out - step.out) * step.depth : 0).applyQuaternion(step.holder.quaternion);
+      if (out !== step.out) {
+        // The solid shortens at the back. Keep the grain attached to the
+        // moving lip so the visible boards slide instead of stretching.
+        const { position, normal, uv } = step.mesh.geometry.attributes;
+        for (let i = 0; i < uv.count; i++) {
+          const fromLip = position.getZ(i) > step.depth / 2 ? 0 : out;
+          const x = normal.getX(i), y = normal.getY(i);
+          if (x) uv.setX(i, x > 0 ? fromLip : 1 - fromLip);
+          if (y) uv.setY(i, y > 0 ? fromLip : 1 - fromLip);
+        }
+        uv.needsUpdate = true;
+      }
       step.out = out;
-      step.mesh.position.z = z;
+      step.mesh.scale.z = Math.max(.0001, out);
+      step.mesh.visible = out > 0;
       step.mesh.updateWorldMatrix(true, false);
       const solid = out > SLOT_STEP.solidFrom, at = this.groundMeshes.indexOf(step.mesh);
       if (solid && at === -1) this.groundMeshes.push(step.mesh);
@@ -17693,6 +17902,7 @@ export class Level {
     fallSpeed: number = FALL_AWAY_SURFACE.acceleration,
     emissive = "#000000",
     thickness: number = FALL_AWAY_SURFACE.thickness,
+    respawn: number = FALL_AWAY_SURFACE.respawn,
   ): Crumble {
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(w, thickness, d),
@@ -17701,6 +17911,7 @@ export class Level {
     mesh.position.set(x, topY - thickness / 2, z);
     mesh.rotation.y = THREE.MathUtils.degToRad(yawDeg); // stand-detection is the ground raycast: free spin is fine
     mesh.name = "crumble pad";
+    mesh.userData.undersideThickness = thickness;
     mesh.userData.crumbleId = this.crumbles.length;
     this.root.add(mesh);
     this.groundMeshes.push(mesh);
@@ -17710,6 +17921,7 @@ export class Level {
       state: "idle",
       t: 0,
       shakeTime,
+      respawn,
       fallSpeed,
       yaw: mesh.rotation.y,
       lastDelta: new THREE.Vector3(),
@@ -22312,6 +22524,7 @@ export class Level {
     if(c.t==="mover") {
       this.mover(c.p[0],top,c.p[2],s[0],s[2],c.axis??"x",c.amp??4,c.speed??.6,c.phase??0,!!c.lit,s[1],c.travelSign??1);
       const mover=this.movers[this.movers.length-1];mesh=mover.mesh;delta=mover.lastDelta;
+      mover.pathYaw=THREE.MathUtils.degToRad(c.pathYaw??0);
       mover.orbit=c.orbit; // (a rock may go round like any other deck)
       const previous=mesh.material as THREE.MeshLambertMaterial;previous.map?.dispose();previous.dispose();
       mesh.material=new THREE.MeshLambertMaterial({color:0xa98258,emissive:0x1e2638});

@@ -8,6 +8,7 @@ await withBlockworksRuntime(async r=>{
  const {MeshSideCollisions}=await server.ssrLoadModule('/src/meshSideCollisions.ts');
  const {normalizeCustomLevelData}=await server.ssrLoadModule('/src/level.ts');
  const ramps=sourceModule.BLOCKWORKS_SKATE_RAMPS, half=CONST.playerHalf;
+ const {GEOMETRY_POLICY,setGeometryReplayPolicy}=await server.ssrLoadModule('/src/footMovementPolicy.ts');
  let contacts=0;
  for(const wedge of ramps){
   const component=source.components.find(c=>c.nm===wedge.name);
@@ -20,18 +21,24 @@ await withBlockworksRuntime(async r=>{
   const low=new THREE.Vector3(...wedge.low),high=new THREE.Vector3(...wedge.high);
   const forward=high.clone().sub(low).setY(0).normalize(),right=new THREE.Vector3(-forward.z,0,forward.x);
   const centre=low.clone().lerp(high,.85).setY(low.y);
-  for(const body of [half,{...half,y:.15}])for(const sign of [-1,1]){
-   const from=centre.clone().addScaledVector(right,sign*(wedge.width/2+2));
-   const end=centre.clone().addScaledVector(right,-sign*2),normal=new THREE.Vector3();
-   assert.ok(sides.resolve(from,end,body,normal),`${wedge.name}: side ${sign} must be solid`);
-   const reach=Math.abs(right.x)*body.x+Math.abs(right.z)*body.z;
-   assert.ok(end.clone().sub(centre).dot(right)*sign>=wedge.width/2+reach-.01,`${wedge.name}: stance lost horizontal clearance`);
-   assert.ok(normal.dot(right)*sign>.5,`${wedge.name}: wrong separation direction`);
-   const above=from.clone().setY(high.y+.1),aboveEnd=end.clone().setY(high.y+.1);
-   assert.equal(sides.resolve(above,aboveEnd,body,normal),false,'air above the ramp stays clear');
-   active=false;
-   const ghostEnd=centre.clone();assert.equal(sides.resolve(from,ghostEnd,body,normal),false,'ghost must not block');active=true;
-   contacts++;
+  // Recordings without a geometry version use rectangular clearance.
+  // Current players have a rounded footprint at oblique walls.
+  for(const policy of [undefined,GEOMETRY_POLICY]){
+   setGeometryReplayPolicy(policy);
+   for(const body of [half,{...half,y:.15}])for(const sign of [-1,1]){
+    const from=centre.clone().addScaledVector(right,sign*(wedge.width/2+2));
+    const end=centre.clone().addScaledVector(right,-sign*2),normal=new THREE.Vector3();
+    assert.ok(sides.resolve(from,end,body,normal),`${wedge.name}: side ${sign} must be solid`);
+    const reach=policy===undefined?Math.abs(right.x)*body.x+Math.abs(right.z)*body.z
+      :Math.hypot(right.x*body.x,right.z*body.z);
+    assert.ok(end.clone().sub(centre).dot(right)*sign>=wedge.width/2+reach-.01,`${wedge.name}: stance lost horizontal clearance`);
+    assert.ok(normal.dot(right)*sign>.5,`${wedge.name}: wrong separation direction`);
+    const above=from.clone().setY(high.y+.1),aboveEnd=end.clone().setY(high.y+.1);
+    assert.equal(sides.resolve(above,aboveEnd,body,normal),false,'air above the ramp stays clear');
+    active=false;
+    const ghostEnd=centre.clone();assert.equal(sides.resolve(from,ghostEnd,body,normal),false,'ghost must not block');active=true;
+    contacts++;
+   }
   }
   const back=high.clone().setY(low.y).addScaledVector(forward,2),backEnd=high.clone().setY(low.y).addScaledVector(forward,-2);
   assert.ok(sides.resolve(back,backEnd,half,new THREE.Vector3()),`${wedge.name}: high end must be solid`);
@@ -54,7 +61,8 @@ await withBlockworksRuntime(async r=>{
  for(const crate of l.crates.filter(c=>c.bang))l.triggerBang(crate);
  l.reset(false);assert.equal(ghostContact(),false);
  const captured=l.captureData();assert.ok(normalizeCustomLevelData(captured));
- assert.equal(captured.components.filter(c=>c.solidSides).length,19);
+ assert.deepEqual(captured.components.filter(c=>c.solidSides).map(c=>c.nm),
+   source.components.filter(c=>c.solidSides).map(c=>c.nm),'captured ramp side ownership');
  const invalid=structuredClone(captured);invalid.components.find(c=>c.solidSides).solid=false;
  assert.equal(normalizeCustomLevelData(invalid),null,'non-solid scenery cannot opt into player walls');
 

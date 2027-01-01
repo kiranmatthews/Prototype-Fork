@@ -42,7 +42,7 @@ try {
       numberGetters: new WeakMap(), commits: 0, targetId: "__motion_fixture", targetName: data.name,
       initialJson: JSON.stringify(data), initialTargetId: "__motion_fixture", lastCommitted: JSON.stringify(data),
       commit() { this.commits++; return true; }, renderProps() {},
-      hooks: { rebuild() {}, resetPreview() {} },
+      getLevel: () => ({ pickRoot: new THREE.Group() }), hooks: { rebuild() {}, resetPreview() {} },
     });
     return editor;
   };
@@ -346,8 +346,13 @@ try {
       const before = JSON.stringify(editor.data); editor.renderProps();
       assert.equal(JSON.stringify(editor.data), before);
       const nodes = allElements(editor.propsEl);
-      const direction = nodes.find(node => node.tagName === "BUTTON" && /^(travel|ferry):/.test(node.textContent));
-      assert.ok(direction); direction.dispatch("click"); assert.equal(editor.data.components[0].axis, "z");
+      const direction = nodes.find(node => t === "mover"
+        ? node.tagName === "SELECT" && node["aria-label"] === "travel axis"
+        : node.tagName === "BUTTON" && /^(travel|ferry):/.test(node.textContent));
+      assert.ok(direction);
+      if (t === "mover") { direction.value = "z"; direction.dispatch("change"); }
+      else direction.dispatch("click");
+      assert.equal(editor.data.components[0].axis, "z");
       const reversal = allElements(editor.propsEl).find(node => node.children[0]?.textContent === "reverse travel").children[1];
       reversal.checked = true; reversal.dispatch("change"); assert.equal(editor.data.components[0].travelSign, -1);
       reversal.checked = false; reversal.dispatch("change"); assert.equal(editor.data.components[0].travelSign, undefined);
@@ -355,6 +360,149 @@ try {
         const phase = allElements(editor.propsEl).find(node => node.children[0]?.textContent === "ferry phase").children[1];
         assert.equal(Number(phase.value), .7); phase.value = "1.2"; phase.dispatch("change");
         assert.equal(editor.data.components[0].phase, .7); assert.equal(editor.data.components[0].travelPhase, 1.2);
+      }
+    }
+  });
+  check("resizing a diagonal ferry preserves its route through scaled landings", () => {
+    for (const axis of ["x", "z"]) {
+      const c = { ...baseComponent("mover"), axis, pathYaw: 40, travelSign: -1 };
+      const data = fixture([c]), editor = editorFor(data);
+      const scale = new THREE.Matrix4().makeScale(2,1,3);
+      editor.applyScaleNoCommit(2,1,3,new THREE.Vector3());
+      compareMotion(data, editor.data, "mover", scale, new THREE.Matrix3().setFromMatrix4(scale));
+    }
+  });
+  check("cyan motion handles edit real travel endpoints and both ellipse radii", () => {
+    for (const axis of ["x", "y", "z"]) for (const orbit of [undefined, [4, 6]]) {
+      const c = { t: "mover", p: [2,5,-8], s: [6,.8,4], amp: 3, yaw: 52, pathYaw: 30,
+        axis, travelSign: -1, ...(orbit && { orbit }) };
+      const editor = editorFor(fixture([c]));
+      const handles = editor.handleDefsFor(c).filter(d => d.motion);
+      assert.equal(handles.length, orbit ? 4 : 2);
+      const before = clone(c);
+      for (const [i, h] of handles.entries()) {
+        const next = clone(c);
+        h.apply(c, next, 1);
+        h.apply(c, next, 2);
+        assert.deepEqual(next.p, c.p);
+        assert.deepEqual(next.s, c.s);
+        if (orbit) assert.deepEqual(next.orbit, i < 2 ? [6,6] : [4,8]);
+        else assert.equal(next.amp, 5);
+        const changed = editor.handleDefsFor(next).filter(d => d.motion)[i];
+        vectorNear(changed.pos, h.pos.clone().addScaledVector(h.dir, 2), "drag distance in world space");
+        assert.ok(normalizeCustomLevelData(fixture([next])));
+      }
+      assert.deepEqual(c, before, "drag mutated grab snapshot");
+    }
+  });
+  check("block conversion keeps tops, sizes, yaw, names and selection in one transaction", () => {
+    const data = fixture([
+      { t: "platform", p: [2, 5, -8], s: [7, 2, 4], yaw: 33, nm: "bank" },
+      { t: "wall", p: [2, 4, -14], s: [4, 2, 6], walkableTop: true, nm: "post" },
+    ]);
+    const editor = editorFor(data, 2);
+    editor.renderProps = Editor.prototype.renderProps;
+    editor.renderProps();
+    const choose = () => allElements(editor.propsEl).find(node => node["aria-label"] === "convert to");
+    assert.deepEqual(editor.data, data);
+    const select = choose();
+    select.value = "phasepad";
+    select.dispatch("change");
+    assert.equal(editor.commits, 1);
+    assert.ok(normalizeCustomLevelData(editor.data));
+    assert.deepEqual(editor.sel, [0, 1]);
+    for (const [i, c] of editor.data.components.slice(0,2).entries()) {
+      assert.equal(c.t, "phasepad");
+      assert.equal(c.p[1], 6);
+      assert.equal(c.beat ?? 0, i);
+      assert.equal(c.walkableTop, undefined);
+      for (const key of ["nm", "s", "yaw"]) assert.deepEqual(c[key], data.components[i][key]);
+    }
+    const back = choose();
+    back.value = "platform";
+    back.dispatch("change");
+    assert.equal(editor.commits, 2);
+    assert.deepEqual(editor.data.components[0], data.components[0]);
+    assert.equal(editor.data.components[1].p[1], 5);
+    assert.equal(editor.data.components[1].beat, undefined);
+    editor.data.components[0].emissive = "#112233";
+    editor.renderProps();
+    assert.ok(!allElements(choose()).some(node => node.value === "phasepad"), "can't keep emission on a timed pad");
+    assert.ok(allElements(choose()).some(node => node.value === "crumble"), "crumbling blocks support emission");
+    editor.data.components[0].pts = [[0,0],[4,0],[4,4]];
+    editor.renderProps();
+    assert.equal(choose(), undefined, "drawn geometry must not be flattened");
+  });
+  check("pickup lift travel anchors the loading floor and every handle respects its dimensions", () => {
+    const c = { t: "mover", p: [3,3.5,-8], s: [5,.5,5], pickupLift: true, axis: "y", amp: 3 };
+    const data = fixture([c]), editor = editorFor(data);
+    const handles = editor.handleDefsFor(c);
+    assert.equal(handles.filter(h => h.motion).length, 1);
+    for (const h of handles) {
+      const next = clone(c);
+      h.apply(c, next, h.motion ? 4 : h.dir.y ? 12 : -12);
+      if (h.motion) {
+        assert.equal(next.amp, 5);
+        assert.equal(next.p[1], 5.5);
+      }
+      assert.ok(normalizeCustomLevelData(fixture([next])));
+    }
+    editor.renderProps = Editor.prototype.renderProps;
+    editor.renderProps();
+    const nodes = () => allElements(editor.propsEl);
+    const toggle = () => nodes().find(n => n["aria-label"] === "pickup panels");
+    assert.equal(toggle().checked, true);
+    assert.ok(nodes().some(n => n["aria-label"] === "pickup floor Y"));
+    assert.ok(!nodes().some(n => n["aria-label"] === "orbit"));
+    const panel = toggle();
+    panel.checked = false;
+    panel.dispatch("change");
+    assert.equal(editor.data.components[0].pickupLift, undefined);
+    assert.ok(nodes().some(n => n["aria-label"] === "orbit"));
+    assert.equal(editor.commits, 1);
+  });
+  check("movers sync or stagger their travel without changing routes or spin", () => {
+    const data = fixture([
+      { t: "mover", p: [0, 1, 0], axis: "x", amp: 3, speed: 1.2, phase: 5, spin: 10 },
+      { t: "mover", p: [0, 1, 5], axis: "y", amp: 2, travelSign: -1, speed: .4 },
+      { t: "mover", p: [0, 1, 10], axis: "y", amp: 0, orbit: [4, 6], speed: -.8, pathYaw: 32 },
+    ]);
+    for (const stagger of [false, true]) {
+      const editor = editorFor(data, 3);
+      editor.renderProps = Editor.prototype.renderProps;
+      editor.renderProps();
+      assert.deepEqual(editor.data, data);
+      allElements(editor.propsEl).find(node => node.textContent === (stagger ? "Space phases" : "Sync travel")).dispatch("click");
+      assert.equal(editor.commits, 1);
+      assert.ok(normalizeCustomLevelData(editor.data));
+      for (const [i, c] of editor.data.components.slice(0,3).entries()) {
+        const expected = (5 + (stagger ? i * Math.PI * 2 / 3 : 0)) % (2*Math.PI);
+        assert.ok(Math.abs(expected - c.phase) < 1e-7);
+        assert.deepEqual(c, {...data.components[i], speed: 1.2, phase: c.phase});
+      }
+    }
+  });
+  check("a timed selection can share or alternate a clock in one edit", () => {
+    const data = fixture([
+      { t: "phasepad", p: [0, 1, 0], cycle: 5, beats: 4, beat: 2, phase: .25, amp: .65 },
+      { t: "slotstep", p: [0, 1, 5], cycle: 8, slide: 3 },
+      { t: "phasepad", p: [0, 1, 10] },
+    ]);
+    for (const together of [false, true]) {
+      const editor = editorFor(data, 3);
+      editor.renderProps = Editor.prototype.renderProps;
+      editor.renderProps();
+      assert.deepEqual(editor.data, data);
+      allElements(editor.propsEl).find(node => node.textContent === (together ? "In sync" : "Take turns")).dispatch("click");
+      assert.equal(editor.commits, 1);
+      assert.ok(normalizeCustomLevelData(editor.data));
+      for (const [i, c] of editor.data.components.slice(0, 3).entries()) {
+        assert.equal(c.cycle, 5);
+        assert.equal(c.phase, .25);
+        assert.equal(c.beats, together ? 4 : 3);
+        assert.equal(c.beat, together ? 2 : i);
+        assert.equal(c.amp, undefined);
+        assert.equal(c.slide, undefined);
       }
     }
   });

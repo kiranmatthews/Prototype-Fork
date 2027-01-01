@@ -165,6 +165,7 @@ import { GrindSparks } from "./grindSparks";
 import { sfx } from "./audio";
 import { Recorder, Replayer, ReplayFile, camYawOf, isReplayFile } from "./replay";
 import type { Editor } from "./editor";
+import { platformPresets } from "./editorPlatforms";
 import type { EditorTarget, EditorValues, EditorView, Placement, PointerSample } from "./editorPlaytest";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { puffs, PUFF_PRESETS } from "./puffs";
@@ -3408,7 +3409,8 @@ function rebuildLevel(retarget = false): void {
   const changedLevelId = loadedLevelId !== next.id;
   const keepPlaying = editor.inspectingPlaytest && !retarget;
   if (keepPlaying && !changedLevelId) {
-    candidate.inheritPlaytestProgress(level);
+    const decks = candidate.inheritPlaytestProgress(level);
+    player.rebindPlaytestDecks(level, candidate, decks);
     const pointer = playPointers.get(level);
     if (pointer) playPointers.set(candidate, pointer);
   }
@@ -3648,7 +3650,8 @@ const editorApi = {
       version: 2,
       guidance: "Skydive, use the editor API first. Run const editor = window.__game.editorApi and const state = await editor.context(). Keep the current camera unless asked to switch.",
       targets: "Check state.course and state.level. Use state.pointer.index for a mouse hit, state.index for the selection, state.here for support or state.ahead. Confirm an ambiguous target with await editor.inspect(index, true).",
-      placement: "Use type 'crate', 'platform', 'wall' or 'ramp' with at 'pointer', 'rider' or 'near' (default). Optional x, y, z and snap. Preview pins the spot while the rider moves.",
+      placement: "Use type crate or " + Object.keys(platformPresets).join(", ") +
+        ". phasepad vanishes, slotstep withdraws. Use at 'pointer', 'rider' or 'near' (default). Optional x, y, z and snap. Preview pins the spot while the rider moves.",
       fields: "Use keys from state.fields with absolute or relative values. liveFields update in place. For crates use kind alone with wood, tnt, nitro, life, multihit, bouncy, metalbounce, metal or empty.",
       methods: [
         "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)",

@@ -104,15 +104,17 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
   assert.ok(supports.filter(c=>c.t==='crumble').every(c=>c.s[2]>=6&&c.shake>=.95));
   assert.ok(supports.filter(c=>c.slip).every(c=>c.s[2]>=14&&c.iceGrip===ICE_SURFACE.grip));
   assert.equal(SKY_BRIDGE_LEVEL.components.filter(c=>c.t==='gate').length,1);
-  assert.equal(SKY_BRIDGE_LEVEL.components.filter(c=>c.t==='checkpoint').length,20);
+  const checkpoints=SKY_BRIDGE_LEVEL.components.filter(c=>c.t==='checkpoint');
+  assert.ok(checkpoints.length,'no checkpoint recovery locations');
   const sky=new Level(new THREE.Scene(),{id:'sky',name:'Sky Bridge'});
   try{
     const ray=new THREE.Raycaster(new THREE.Vector3(0,3,5),new THREE.Vector3(0,-1,0));
     sky.root.updateMatrixWorld(true);
     assert.ok(ray.intersectObjects(sky.groundMeshes,false).some(h=>Math.abs(h.point.y)<.001),'spawn unsupported');
-    for(const checkpoint of SKY_BRIDGE_LEVEL.components.filter(c=>c.t==='checkpoint')){
-      ray.ray.origin.set(checkpoint.p[0]-1.05,3,checkpoint.p[2]);
-      assert.ok(ray.intersectObjects(sky.groundMeshes,false).some(h=>Math.abs(h.point.y)<.001),'checkpoint recovery unsupported');
+    assert.equal(sky.checkpoints.length,checkpoints.length,'missing checkpoint');
+    for(const checkpoint of checkpoints){
+      ray.ray.origin.set(checkpoint.p[0]-1.05,checkpoint.p[1]+3,checkpoint.p[2]);
+      assert.ok(ray.intersectObjects(sky.groundMeshes,false).some(h=>Math.abs(h.point.y-checkpoint.p[1])<.001),'checkpoint recovery unsupported at '+checkpoint.p);
     }
   }finally{sky.dispose();}
   for(const file of ['sky-bridge-legacy.json','sky-bridge-placement-legacy.json','sky-bridge-cloud-v1.json.gz','sky-bridge-construction-v1.json.gz','sky-bridge-before-cloud-extension.json.gz']){

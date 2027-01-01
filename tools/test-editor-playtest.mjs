@@ -308,6 +308,13 @@ await withBlockworksRuntime(async ({ server, Level, p, l, tick, worldDirectionIn
   assert.equal(session.here, 16);
   restore(16);
   close(p.ledgeLip, lip, 'handhold restored');
+  const removed = structuredClone(data);
+  removed.components.splice(16,1);
+  const withoutLip = new Level(new THREE.Scene(), { ...entry, data:removed });
+  try {
+    p.rebindPlaytestDecks(l,withoutLip,withoutLip.inheritPlaytestProgress(l));
+    assert.equal(p.state,'air','removing a stationary ledge releases the grip');
+  } finally { withoutLip.dispose(); }
   // The user may already have banked a checkpoint before asking for a crate.
   l.activateCheckpoint(checkpoint,0,0,0,'silent');
   const originalRows = checkpoint.savedAlive.slice();

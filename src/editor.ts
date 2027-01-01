@@ -1,9 +1,11 @@
+import { moverHandles, platformGuide } from "./editorPlatformGuide";
+import { canConvertDeck, convertDeck, deckDimension, deckVariants, fitsDeck, makePlatform, mechanismOffset, platformPresets } from "./editorPlatforms";
 import { editorField, editorNumber, liveCrateKind, pieceLabel, PlaytestTargets, type EditorTarget, type EditorValues,
   type EditorSnapshot, type EditorView, type Placement, type PointerSample } from "./editorPlaytest";
 import { PlacementControls } from "./editorPlacement";
 import type { Player } from "./player";
 import {meshScenerySolid,decorScenerySolid} from './worldSurfaceBinding';
-import { DEFAULT_TRAMPOLINE_BOUNCE, trampolineBounce } from './trampolineSurface';
+import { trampolineBounce } from './trampolineSurface';
 import { ICE_SURFACE, FALL_AWAY_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
 import {BLOCKWORKS_SURFACE_KINDS,type BlockworksSurfaceKind} from './blockworksSurfaces';
 // One in-game editor over source-owned level data. Fast changes update the
@@ -59,6 +61,7 @@ import {
   TEX_KINDS,
   EMISSIVE_COMPONENT_TYPES,
   slotStepMaxSlide,
+  timedStepClock,
   DECOR_KINDS,
   DECOR_LABELS,
   DecorKind,
@@ -588,14 +591,17 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           for (let i = 0; i < 4; i++)
             x.fillRect(1 + i * 4, 7 + (i % 2) * 2.5, 4, 2.5);
         },
-        make: (at) => ({
-          t: "platform",
-          p: [at.x, at.y, at.z],
-          s: [10, 1, 10],
-        }),
+        make: at => makePlatform("platform", at.toArray()),
+      },
+      {
+        label: "ice platform", preview: "ice", keywords: "slippery frozen",
+        icon: x => box(x, "#a2edff", "#4399ca"),
+        make: at => makePlatform("ice", at.toArray()),
       },
       {
         label: "spin bridge",
+        preview: "spinbridge",
+        keywords: "folding platform drawbridge timed",
         icon: (x) => {
           x.fillStyle = "#a77c4b";
           x.fillRect(2, 4, 4, 12);
@@ -603,7 +609,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.lineWidth = 2;
           x.beginPath(); x.arc(9, 9, 6, -1.4, 0.7); x.stroke();
         },
-        make: (at) => ({ t: "spinbridge", p: [at.x, at.y, at.z], s: [5, 0.36, 1.2], yaw: 0, cycle: 0.55 }),
+        make: at => makePlatform("spinbridge", at.toArray()),
       },
       {
         // The one component that is not a flat box. Six default nodes so a
@@ -739,10 +745,12 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
             x.strokeRect(9, 3 + r * 4, 6, 4);
           }
         },
-        make: (at) => ({ t: "wall", p: [at.x, at.y, at.z], s: [8, 4, 1] }),
+        make: (at) => makePlatform("wall", at.toArray()),
       },
       {
         label: "bendy wall",
+        preview: "wallpath",
+        keywords: "curved spline wall path",
         icon: (x) => {
           x.strokeStyle = "#6a5d50";
           x.lineWidth = 5;
@@ -754,19 +762,12 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.lineWidth = 2;
           x.stroke();
         },
-        make: (at) => ({
-          t: "wallpath",
-          p: [at.x, at.y, at.z],
-          pts: [[0, 6], [2, 2], [-2, -3], [0, -8]],
-          w: 1.2,
-          rise: 5,
-          curve: "spline",
-          color: "#9a8a7a",
-          tex: "stone",
-        }),
+        make: at => makePlatform("wallpath", at.toArray()),
       },
       {
         label: "invis wall",
+        preview: "invisibleWall",
+        keywords: "invisible barrier collision",
         icon: (x) => {
           x.strokeStyle = "#64d8ff";
           x.lineWidth = 1.5;
@@ -774,12 +775,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.strokeRect(3, 3, 12, 12);
           x.setLineDash([]);
         },
-        make: (at) => ({
-          t: "wall",
-          p: [at.x, at.y, at.z],
-          s: [8, 4, 1],
-          invisible: true,
-        }),
+        make: at => makePlatform("invisibleWall", at.toArray()),
       },
       {
         label: "rail",
@@ -929,6 +925,8 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
       },
       {
         label: "crumble",
+        preview: "crumble",
+        keywords: "breakaway falling platform collapse drop",
         icon: (x) => {
           x.fillStyle = "#cf6a48";
           x.fillRect(2, 7, 14, 5);
@@ -941,12 +939,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.lineTo(10, 12);
           x.stroke();
         },
-        make: (at) => ({
-          t: "crumble",
-          p: [at.x, at.y + 1, at.z],
-          s: [3, 1, 3],
-          shake: FALL_AWAY_SURFACE.delay,
-        }),
+        make: at => makePlatform("crumble", [at.x, at.y + 1, at.z]),
       },
       {
         label: "death pit",
@@ -1304,7 +1297,8 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
     items: [
       {
         label: "conveyor belt",
-        keywords: "crate chutes moving floor",
+        preview: "conveyor",
+        keywords: "moving platform transport crate chutes moving floor",
         icon: (x) => {
           x.fillStyle = "#485765";
           x.fillRect(1, 4, 16, 11);
@@ -1313,16 +1307,12 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.fillRect(1, 13, 16, 2);
           glyph(x, "→", "#ffffff");
         },
-        make: (at) => ({
-          t: "conveyor",
-          p: [at.x, at.y, at.z],
-          s: [12, 0.5, 6],
-          axis: "x",
-          speed: 4,
-        }),
+        make: at => makePlatform("conveyor", at.toArray()),
       },
       {
-        label: "mover",
+        label: "moving platform",
+        preview: "mover",
+        keywords: "mover moving platform ferry slide travel",
         icon: (x) => {
           x.fillStyle = "#8a96c8";
           x.fillRect(3, 8, 12, 3);
@@ -1334,16 +1324,18 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.stroke();
           glyph(x, "↔", "#c8d4ff");
         },
-        make: (at) => ({
-          t: "mover",
-          p: [at.x, at.y, at.z],
-          s: [6, 0.8, 6],
-          axis: "x",
-          amp: 4,
-          speed: 0.6,
-          phase: 0,
-        }),
+        make: at => makePlatform("mover", at.toArray()),
       },
+      ...(["lift", "pickupLift", "orbit", "turntable", "movingWall"] as const).map((type): PalItem => ({
+        label: platformPresets[type].label.toLowerCase(),
+        keywords: "mover moving platform " + ({
+          lift: "elevator up down vertical", pickupLift: "elevator split opening panels collect rider", orbit: "circle circular wheel ellipse",
+          turntable: "spin rotate rotating turntable", movingWall: "barrier slide wall",
+        }[type]),
+        preview: type,
+        icon: x => glyph(x, { lift: "↕", pickupLift: "⇈", orbit: "◯", turntable: "↻", movingWall: "⇆" }[type], "#9de2ff"),
+        make: at => makePlatform(type, at.toArray()),
+      })),
       {
         label: "fire ferry",
         icon: (x) => {
@@ -1358,16 +1350,8 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.fill();
           glyph(x, "↔", "#ffd08a");
         },
-        make: (at) => ({
-          t: "mover",
-          p: [at.x, at.y, at.z],
-          s: [5, 0.8, 5],
-          axis: "x",
-          amp: 5.5,
-          speed: 0.5,
-          phase: 0,
-          lit: true,
-        }),
+        preview: "fireFerry",
+        make: at => makePlatform("fireFerry", at.toArray()),
       },
       {
         label: "fire lift",
@@ -1383,16 +1367,8 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.fill();
           glyph(x, "↕", "#ffd08a");
         },
-        make: (at) => ({
-          t: "mover",
-          p: [at.x, at.y, at.z],
-          s: [4.5, 0.8, 4.5],
-          axis: "y",
-          amp: 3,
-          speed: 0.7,
-          phase: 0,
-          lit: true,
-        }),
+        preview: "fireLift",
+        make: at => makePlatform("fireLift", at.toArray()),
       },
       {
         label: "moving rail",
@@ -1451,7 +1427,9 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         }),
       },
       {
-        label: "phase pad",
+        label: "vanishing pad",
+        preview: "phasepad",
+        keywords: "phase pad phasepad vanish vanishing disappearing timed platform blink alternate",
         icon: (x) => {
           x.fillStyle = "#9a7f5c"; // the solid half
           x.fillRect(1, 8, 8, 4);
@@ -1462,15 +1440,12 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         },
         // (dropped beside another pad, it takes the next turn of that pad's
         // clock: see Editor.takeNextTimedTurn)
-        make: (at) => ({
-          t: "phasepad",
-          p: [at.x, at.y, at.z],
-          s: [5, 0.6, 5],
-          cycle: 4,
-        }),
+        make: at => makePlatform("phasepad", at.toArray()),
       },
       {
-        label: "slot step",
+        label: "retracting step",
+        preview: "slotstep",
+        keywords: "slot step slotstep withdraw withdrawing retract retracting sliding wall platform",
         icon: (x) => {
           x.fillStyle = "#2c2a2a"; // the wall and its slot
           x.fillRect(1, 3, 4, 12);
@@ -1485,12 +1460,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.lineTo(12.5, 11.5);
           x.stroke();
         },
-        make: (at) => ({
-          t: "slotstep",
-          p: [at.x, at.y, at.z],
-          s: [3, 0.5, 5],
-          cycle: 4,
-        }),
+        make: at => makePlatform("slotstep", at.toArray()),
       },
       ...(["ladder", "ropeladder"] as const).map((t): PalItem => ({
         label: t === "ladder" ? "fixed ladder" : "rope ladder",
@@ -1699,31 +1669,23 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
       },
       {
         label: "trampoline pad",
+        preview: "trampoline",
+        keywords: "bounce platform spring",
         icon: (x) => {
           box(x, "#ff8a2b", "#7b2e00");
           glyph(x, "↑", "#fff2c7");
         },
-        make: (at) => ({
-          t: "trampoline",
-          p: [at.x, at.y + 0.45, at.z],
-          s: [5, 0.45, 5],
-          bounce: DEFAULT_TRAMPOLINE_BOUNCE,
-          amp: 1.25,
-        }),
+        make: at => makePlatform("trampoline", [at.x, at.y + .45, at.z]),
       },
       {
         label: "speed pad",
+        preview: "speedpad",
+        keywords: "boost platform",
         icon: (x) => {
           box(x, "#2bdfff", "#07546a");
           glyph(x, "»", "#ffffff");
         },
-        make: (at) => ({
-          t: "speedpad",
-          p: [at.x, at.y + 0.3, at.z],
-          s: [4, 0.3, 5],
-          speed: 48,
-          cycle: 3.9,
-        }),
+        make: at => makePlatform("speedpad", [at.x, at.y + .3, at.z]),
       },
       {
         label: "trick gate",
@@ -1942,6 +1904,7 @@ const RESIZABLE = new Set([
   "conveyor",
   "phasepad",
   "slotstep",
+  "spinbridge",
   "ramp",
   "rail",
   "trickrail",
@@ -1972,6 +1935,7 @@ interface HandleDef {
   pos: THREE.Vector3;
   dir: THREE.Vector3;
   apply?: (orig: CustomComponent, c: CustomComponent, d: number) => void;
+  motion?: boolean; // travel endpoint or orbit radius
   vtx?: number; // polygon vertex index: drags on the ground plane instead of an axis
 }
 // A group-scale gizmo handle: sits at a normalized spot on the selection's
@@ -2226,8 +2190,10 @@ export class Editor {
   private sessionOnly = false;
   private playPick?: { x: number; y: number; id: number };
   private liveCrateY?: HTMLInputElement;
+  private motionGuide?: THREE.LineSegments;
+  private timingDisplay?: (time: number) => void;
   private placementControls?: PlacementControls;
-  private placement?: { piece: CustomComponent; mesh: THREE.Mesh };
+  private placement?: { piece: CustomComponent; mesh: THREE.Mesh; guide?: THREE.LineSegments };
   private lastAim?: { canvas: { x: number; y: number }; hit: ReturnType<Editor["pickHit"]> };
   private nextHover = 0;
   private renderState: ReturnType<PlaytestTargets["renderState"]> | "pending" = "none";
@@ -2598,7 +2564,12 @@ export class Editor {
       this.placementControls?.updateAim();
       if (visible) this.lastAim = undefined;
     }
-    if (this.placement) this.placement.mesh.visible = visible && !!this.hooks.canInspect?.();
+    if (this.motionGuide) this.motionGuide.visible = visible && !this.playerView && !this.placement;
+    if (visible && this.timingDisplay) this.timingDisplay(this.getLevel().platformTime);
+    if (this.placement) {
+      this.placement.mesh.visible = visible && !!this.hooks.canInspect?.();
+      if (this.placement.guide) this.placement.guide.visible = this.placement.mesh.visible;
+    }
     for (const box of this.selBoxes) box.visible = visible && !this.placement;
     // Update immediately on motion. A stationary cursor can still acquire
     // a different object as the rider moves. API reads always get a fresh ray.
@@ -2607,7 +2578,7 @@ export class Editor {
     if (sample && (sample.canvas !== this.lastAim?.canvas || (sample.overCanvas && performance.now() >= this.nextHover)))
       this.pointerContext();
     const c = this.data.components[this.selected];
-    if (visible && this.editPointerId === null && this.sel.length === 1 && (c?.t === "mover" || c?.t === "crate") && this.selBoxes.length) {
+    if (visible && this.editPointerId === null && this.sel.length === 1 && (c?.t === "mover" || c?.t === "crate" || c?.t === "crumble" || c?.t === "slotstep" || c?.t === "spinbridge") && this.selBoxes.length) {
       this.playtest?.box(this.selected, this.selBoxes[0].box)?.expandByScalar(.15);
       const input = this.liveCrateY;
       if (input && !this.cancelScrub && document.activeElement !== input) {
@@ -2682,15 +2653,19 @@ export class Editor {
   previewPlacement(spec: Placement): void {
     const { piece, origin } = this.resolvePlacement(spec);
     const mesh = this.placement?.mesh ?? this.previewBox();
-    this.placement = { piece, mesh };
+    if (this.placement?.guide) this.removeHelper(this.placement.guide);
+    const guide = platformGuide(piece);
+    this.placement = { piece, mesh, guide };
+    if (guide) this.scene.add(guide);
     this.playtest!.posePreview(mesh, piece);
-    this.placementControls?.preview(piece, spec.snap, origin);
+    this.placementControls?.preview(piece, spec.snap, origin, spec.type);
     this.updatePlaytestStatus();
     this.showMessage("Click a surface to move the preview");
   }
 
   cancelPlacement(): void {
     if (!this.placement) return;
+    if (this.placement.guide) this.removeHelper(this.placement.guide);
     this.removeHelper(this.placement.mesh);
     this.placement = undefined;
     this.placementControls?.preview();
@@ -2701,8 +2676,11 @@ export class Editor {
     const session = this.requireLiveTools();
     const piece = spec === undefined ? this.placement?.piece : this.resolvePlacement(spec).piece;
     if (!piece) throw new Error("Provide an object or preview one first");
-    if (this.forkOnFirstCommit || this.data.downhill) {
-      if (!this.addBatch([piece])) throw new Error("Placement rejected");
+    // Composite pieces own clocks, rail paths, materials and sometimes a hierarchy.
+    // Use the same validated transaction and native builder as palette placement.
+    if (this.forkOnFirstCommit || this.data.downhill || piece.invisible || piece.slip ||
+        !["crate", "wall", "platform", "ramp"].includes(piece.t)) {
+      if (!this.addBatch([this.takeNextTimedTurn(piece)])) throw new Error("Placement rejected");
       this.cancelPlacement();
       return;
     }
@@ -3341,12 +3319,11 @@ export class Editor {
     this.scaleMoveGizmo(); // arrows hold their on-screen size at any zoom
     // keep resize handles a steady on-screen size at any zoom; selected
     // nodes read a step bigger, and the invisible hit targets track along
+    // Axis views use a long lens. Distance alone would make the handles
+    // overlap each other even on a wide deck in plan view.
+    const handleScale = this.handleMeshes.length ? 24 * this.worldUnitsPerPixel() : 0;
     this.handleMeshes.forEach((m, i) => {
-      const base = THREE.MathUtils.clamp(
-        this.camera.position.distanceTo(m.position) * 0.022,
-        0.7,
-        3,
-      );
+      const base = this.camera.position.distanceTo(m.position) * handleScale;
       const def = this.hdlDefs[i];
       const selected = def?.vtx !== undefined && this.selVtxs.has(def.vtx);
       m.scale.setScalar(base * (selected ? 1.35 : 1));
@@ -3940,8 +3917,8 @@ export class Editor {
     if (c.t !== "phasepad" && c.t !== "slotstep") return c;
     let nearest: CustomComponent | null = null, best = 30;
     for (const other of this.data.components) {
-      if (other.t !== c.t) continue;
-      const d = Math.hypot(other.p[0] - c.p[0], other.p[2] - c.p[2]);
+      if (other.t !== c.t || other.amp !== undefined) continue;
+      const d = Math.hypot(other.p[0] - c.p[0], other.p[1] - c.p[1], other.p[2] - c.p[2]);
       if (d < best) { best = d; nearest = other; }
     }
     if (!nearest) return c;
@@ -4300,6 +4277,9 @@ export class Editor {
     ) {
       this.lastCoalesce = "";
       this.lastCommitT = 0;
+      // A settings jump on the previous piece mustn't hide the next
+      // piece's name and controls. Keep the scroll position during edits.
+      if (this.selPane) this.selPane.scrollTop = 0;
     }
     // resize handles only make sense on a lone component
     if (valid.length !== 1 || valid[0] !== this.resizeIdx) this.setResize(-1);
@@ -4420,6 +4400,11 @@ export class Editor {
   }
 
   private refreshSelectionBox(): void {
+    if (this.motionGuide) this.removeHelper(this.motionGuide);
+    const selected = this.data.components[this.selected];
+    this.motionGuide = selected && this.sel.length === 1 && !this.playerView && this.toolsVisible ?
+      platformGuide(selected) : undefined;
+    if (this.motionGuide) this.scene.add(this.motionGuide);
     if (this.playtest && !this.toolsVisible) {
       for (const box of this.selBoxes) this.removeHelper(box);
       this.selBoxes = [];
@@ -4668,9 +4653,9 @@ export class Editor {
     }
     if (c.s)
       c.s = [
-        Math.max(0.001, c.s[0] * sLocX),
-        Math.max(0.001, c.s[1] * sy),
-        Math.max(0.001, c.s[2] * sLocZ),
+        deckDimension(c, 0, c.s[0] * sLocX),
+        deckDimension(c, 1, c.s[1] * sy),
+        deckDimension(c, 2, c.s[2] * sLocZ),
       ];
     switch (c.t) {
       case "wall":
@@ -4791,14 +4776,21 @@ export class Editor {
       case "grindosaurus":
         if (c.range != null) c.range = Math.max(0, c.range * sLocX);
         break;
-      case "mover":
-        if (c.amp != null) {
-          const travelScale =
-            c.axis === "y" ? sy : c.axis === "z" ? sz : sx;
-          c.amp = Math.max(0, c.amp * travelScale);
+      case "mover": {
+        const a = THREE.MathUtils.degToRad(c.pathYaw ?? 0);
+        const x = Math.hypot(Math.cos(a) * sx, Math.sin(a) * sz);
+        const z = Math.hypot(Math.sin(a) * sx, Math.cos(a) * sz);
+        // Stretch a diagonal route in world space, keeping the transformed
+        // endpoints on the same ledges as the rest of a resized selection.
+        if (a && !c.orbit && c.axis !== "y" && sx !== sz) {
+          const alongZ = c.axis === "z";
+          c.pathYaw = THREE.MathUtils.radToDeg(Math.atan2(
+            Math.sin(a) * (alongZ ? sx : sz), Math.cos(a) * (alongZ ? sz : sx)));
         }
-        if (c.orbit) c.orbit = [c.orbit[0] * (c.axis === "y" || c.axis === "z" ? sx : sy), c.orbit[1] * (c.axis === "z" ? sy : sz)];
+        if (c.amp != null) c.amp = Math.max(0, c.amp * (c.axis === "y" ? sy : c.axis === "z" ? z : x));
+        if (c.orbit) c.orbit = [c.orbit[0] * (c.axis === "y" || c.axis === "z" ? x : sy), c.orbit[1] * (c.axis === "z" ? sy : z)];
         break;
+      }
       case "stone":
         if (c.range != null)
           c.range = Math.max(0, c.range * (c.axis === "x" ? sx : sz));
@@ -4901,13 +4893,13 @@ export class Editor {
   }
 
   // ---- move gizmo (Maya-style translate manipulator) ----
-  // Shown for any selection: three axis arrows and a centre box, parked at the
+  // Outside resize mode: three axis arrows and a centre box, parked at the
   // selection's middle. Free dragging the body still works — this is the
   // precision path, and in a 3D view it is the ONLY way to move along the axis
   // pointing into the screen, which a ground-plane drag cannot express at all.
   private refreshMoveGizmo(): void {
     this.teardownMoveGizmo();
-    if (!this.active || this.playerView || !this.toolsVisible || this.sel.length === 0 || this.selVtxs.size > 0) return;
+    if (!this.active || this.playerView || !this.toolsVisible || this.sel.length === 0 || this.resizeIdx >= 0 || this.selVtxs.size > 0) return;
     const box = this.selectionBounds();
     if (!box) return;
     const g = new THREE.Group();
@@ -4959,16 +4951,17 @@ export class Editor {
     this.moveParts = [];
   }
 
-  // Constant on-screen size: without this an arrow is a speck across the level
-  // and a wall up close. Distance x the camera's vertical FOV per pixel.
+  /** World height of one CSS pixel at unit depth. */
+  private worldUnitsPerPixel(): number {
+    return 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.getEffectiveFOV()) / 2) /
+      Math.max(1, this.dom.clientHeight);
+  }
+
   private scaleMoveGizmo(): void {
     const g = this.moveGroup;
     if (!g) return;
     const dist = this.camera.position.distanceTo(g.position);
-    const perPx =
-      (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) /
-      Math.max(1, this.dom.clientHeight);
-    g.scale.setScalar(Math.max(0.05, dist * perPx * MOVE_GIZMO_PX));
+    g.scale.setScalar(Math.max(0.05, dist * this.worldUnitsPerPixel() * MOVE_GIZMO_PX));
   }
 
   // Grab an arrow. Returns true if one was hit (the body drag then stands down).
@@ -5401,8 +5394,10 @@ export class Editor {
   // ---- resize handles (double-click a component) ----
 
   private setResize(idx: number): void {
+    const wasResizing = this.resizeIdx >= 0;
     this.resizeIdx = idx;
     this.refreshHandles();
+    if (wasResizing && this.resizeIdx < 0) this.refreshMoveGizmo();
   }
 
   // Runtime-authored defaults, in one place. Property rendering and handle
@@ -5649,7 +5644,7 @@ export class Editor {
         dir: u,
         apply: (orig, cc, d) => {
           const os = orig.s!;
-          const v = Math.max(min, os[idx] + d);
+          const v = deckDimension(orig, idx, Math.max(min, os[idx] + d));
           const ns: [number, number, number] = [os[0], os[1], os[2]];
           ns[idx] = v;
           cc.s = ns;
@@ -5756,6 +5751,16 @@ export class Editor {
         0.5,
         false,
       ); // grows up from the base
+    } else if (c.t === "spinbridge") {
+      const [span, th, width] = c.s ?? this.defaultSizeFor(c)!;
+      const along = loc(1,0,0), across = loc(0,0,1);
+      const mid = P.clone().addScaledVector(along,span/2);
+      // Span grows out from the hinge. Width handles move the hinge across
+      // the deck so the opposite side stays fixed.
+      face(along, P.clone().addScaledVector(along,span), 0, .1, false);
+      face(across, mid.clone().addScaledVector(across,width/2), 2, .1);
+      face(across.clone().negate(), mid.clone().addScaledVector(across,-width/2), 2, .1);
+      face(loc(0,-1,0), mid.clone().setY(mid.y - th), 1, .01, false);
     } else if (
       c.t === "pit" ||
       c.t === "crumble" ||
@@ -5771,7 +5776,8 @@ export class Editor {
       c.t === "zone"
     ) {
       const s = c.s ?? this.defaultSizeFor(c) ?? [8, 1, 8];
-      const y =
+      const deck = ["mover","phasepad","slotstep","crumble","conveyor","trampoline","speedpad"].includes(c.t);
+      const y = deck ? P.y - s[1] / 2 :
         c.t === "crusher" ? P.y + 1.2 : c.t === "zone" ? P.y + 0.5 : P.y;
       const mid = P.clone().setY(y);
       const ux = loc(1, 0, 0); // spun pits/crumbles keep handles on their faces (crusher/zone yaw = 0)
@@ -5790,6 +5796,8 @@ export class Editor {
         2,
         1,
       );
+      if (c.t === "mover") defs.push(...moverHandles(c));
+      if (deck) face(loc(0,-1,0), P.clone().setY(P.y - s[1]), 1, .01, false);
     } else if (c.t === "ramp") {
       const len = c.len ?? 10;
       const rise = c.rise ?? 4;
@@ -5977,6 +5985,9 @@ export class Editor {
       this.resizeIdx = -1;
       return;
     }
+    // The translate arrows have generous hit targets which would intercept
+    // drags on the positive ends of both deck and route in axis views.
+    this.teardownMoveGizmo();
     const g = new THREE.Group();
     this.hdlDefs.forEach((def, i) => {
       const m = new THREE.Mesh(
@@ -6020,7 +6031,7 @@ export class Editor {
       const isNode = this.hdlDefs[i]?.vtx !== undefined;
       const selected = isNode && this.selVtxs.has(this.hdlDefs[i].vtx!);
       (m.material as THREE.MeshBasicMaterial).color.setHex(
-        selected ? NODE_SEL_COLOR : NODE_COLOR,
+        selected ? NODE_SEL_COLOR : this.hdlDefs[i]?.motion ? 0x67e5ff : NODE_COLOR,
       );
     });
   }
@@ -6060,7 +6071,9 @@ export class Editor {
         this.resizeHintShown = true;
         this.showMessage(
           "RESIZE MODE",
-          "drag the gold handles · esc or click away = done",
+          this.hdlDefs.some(d => d.motion)
+            ? "gold resizes the deck · cyan adjusts travel · Esc to finish"
+            : "drag the gold handles · Esc or click away to finish",
         );
       }
     } else {
@@ -6176,10 +6189,10 @@ export class Editor {
     if (this.resizeIdx >= 0 && this.handleMeshes.length > 0) {
       this.setRay(e);
       this.handleGroup?.updateMatrixWorld(true); // may not have rendered yet
-      const hits = this.raycaster.intersectObjects(
-        [...this.handleMeshes, ...this.handleHits],
-        false,
-      );
+      // Prefer the cube actually under the cursor over a neighbouring
+      // handle's expanded touch target.
+      const hits = this.raycaster.intersectObjects(this.handleMeshes, false);
+      if (!hits.length) this.raycaster.intersectObjects(this.handleHits, false, hits);
       if (hits.length > 0) {
         const i = hits[0].object.userData.hdl as number;
         const def = this.hdlDefs[i];
@@ -6317,7 +6330,7 @@ export class Editor {
         // how far the grabbed piece's origin sits above its own base, so a
         // surface-snap can rest it ON the target rather than half-buried
         const gb = this.boxFor(grabbed);
-        this.dragBottomOffset = gb ? c.p[1] - gb.min.y : 0;
+        this.dragBottomOffset = mechanismOffset(c) ?? (gb ? c.p[1] - gb.min.y : 0);
         // the grabbed one leads; every selected component keeps its offset
         this.dragSel = this.sel.map((idx) => ({
           idx,
@@ -6477,6 +6490,7 @@ export class Editor {
     } else if (d.t === "wallpath") {
       this.addComponent({
         t: "wallpath",
+        walkableTop: true,
         p: [cx, d.y, cz],
         pts: rel,
         w: 1.2,
@@ -7290,7 +7304,9 @@ export class Editor {
           if (this.snap) {
             at.set(snapHalf(at.x), snapHalf(at.y), snapHalf(at.z));
           }
-          this.addComponent(this.takeNextTimedTurn(p.make!(at)), p.preview);
+          const piece = p.make!(at);
+          if (piece.pickupLift) piece.p[1] += mechanismOffset(piece)!;
+          this.addComponent(this.takeNextTimedTurn(piece), p.preview);
           b.blur();
         });
         pal.appendChild(b);
@@ -8082,6 +8098,7 @@ export class Editor {
     const lab = document.createElement("label");
     lab.textContent = label;
     const sel = document.createElement("select");
+    sel.setAttribute("aria-label", label);
     for (const [value, text] of [
       ["", anyLabel] as [string, string],
       ...options,
@@ -8280,12 +8297,8 @@ export class Editor {
         c.dir = map[c.dir ?? "E"];
       } else if (c.t === "crusher" || c.t === "tumblezone") {
         if (c.s) c.s = [c.s[2], c.s[1], c.s[0]];
-      } else if (c.t === "mover") {
-        if (isNightworksSurface(c.dkind))
-          c.yaw = ((((c.yaw ?? 0) + deg) % 360) + 360) % 360;
-        else if (c.s) c.s = [c.s[2], c.s[1], c.s[0]];
-      } else if (c.t === "phasepad") {
-        if (isNightworksSurface(c.dkind))
+      } else if (c.t === "mover" || c.t === "phasepad") {
+        if (isNightworksSurface(c.dkind) || c.yaw !== undefined || c.spin || c.lit || c.pts)
           c.yaw = ((((c.yaw ?? 0) + deg) % 360) + 360) % 360;
         else if (c.s) c.s = [c.s[2], c.s[1], c.s[0]];
       } else if (yawable.has(c.t)) {
@@ -8298,7 +8311,12 @@ export class Editor {
       // Merely swapping X/Z changes which side of the course a ferry occupies
       // at a given time. Keep its clock intact, especially for ropes whose
       // swing and anchor travel may have separate phases.
-      if (c.t === "mover" || (c.t === "rail" && !c.turning) || c.t === "ropeswing") {
+      if (c.t === "mover" && (c.pathYaw !== undefined || (c.orbit && (c.amp ?? 4) > 0 && (c.axis ?? "x") !== "x"))) {
+        // An orbit with simultaneous lift/depth travel cannot change phase
+        // to swap axes without also changing height. Rotate the whole path.
+        c.pathYaw = THREE.MathUtils.euclideanModulo((c.pathYaw ?? 0) + deg, 360);
+        if (!c.pathYaw) delete c.pathYaw;
+      } else if (c.t === "mover" || (c.t === "rail" && !c.turning) || c.t === "ropeswing") {
         const axis = c.axis ?? "x", swing = c.amp ?? 4;
         const slanted = c.t === "mover" && !!c.orbit && axis === "x" && swing > 0;
         if (axis !== "y") {
@@ -8563,7 +8581,33 @@ export class Editor {
     this.propsEl.appendChild(sel);
   }
 
+  /** Only offer replacements that fit every selected block. Selection order,
+   * group ownership, top elevations and the component indices stay intact. */
+  private deckConversionControl(): void {
+    const blocks = this.sel.map(i => this.data.components[i]);
+    if (!blocks.length || !blocks.every(canConvertDeck)) return;
+    const sizes = blocks.map(c => c.s ?? this.defaultSizeFor(c)!);
+    const options: [string, string][] = [];
+    for (const key of deckVariants) {
+      if (blocks.every((c,i) => fitsDeck(c, sizes[i], key)))
+        options.push([key, platformPresets[key].label]);
+    }
+    if (!options.length) return;
+    const row = this.pickRow("convert to", options, () => "", value => {
+      const key = deckVariants.find(k => k === value);
+      if (!key) return;
+      const replacements = blocks.map((c,i) => convertDeck(c, sizes[i], key));
+      if (!replacements.every(c => c !== undefined)) return;
+      this.sel.forEach((index, i) => {
+        this.data.components[index] = this.takeNextTimedTurn(replacements[i]!);
+      });
+    }, "Choose type…");
+    row.title = "Keep the size, top height and yaw. Replace the behaviour and its settings in one undo step.";
+    this.propsEl.appendChild(row);
+  }
+
   private buildProperties(): void {
+    this.timingDisplay = undefined;
     this.panel.dataset.selection = this.sel.join(",");
     this.panel.dataset.editorTarget = this.targetId;
     if (this.courseLabel) this.courseLabel.textContent = this.targetName + " · " + this.targetId;
@@ -8593,6 +8637,7 @@ export class Editor {
       list.className = "ed-dim ed-sellist";
       list.textContent = parts;
       this.propsEl.appendChild(list);
+      this.deckConversionControl();
       if (counts.get("crate") === this.sel.length && this.sel.every(i => this.playtest?.crateBottom(i) !== undefined))
         this.crateKindControl();
       const grid = document.createElement("div");
@@ -8607,6 +8652,52 @@ export class Editor {
         });
         grid.appendChild(b);
       };
+      if (counts.get("mover") === this.sel.length) {
+        const movers = this.sel.map(i => this.data.components[i]);
+        const speed = movers[0].speed ?? .6, phase = movers[0].phase ?? 0;
+        // Spinning-only decks have no travel clock. Only orbits accept
+        // negative angular speeds, so don't silently reverse signed routes.
+        if (movers.every(c => !c.cue && (c.orbit || ((c.amp ?? 4) > 0 && speed >= 0)))) {
+          const sync = (stagger: boolean) => {
+            movers.forEach((c, i) => {
+              if (!i) return;
+              c.speed = speed;
+              c.phase = stagger ? THREE.MathUtils.euclideanModulo(phase + 2 * Math.PI * i / movers.length, 2 * Math.PI) : phase;
+            });
+            this.commit();
+            this.renderProps();
+          };
+          mkBtn("Sync travel", () => sync(false));
+          mkBtn("Space phases", () => sync(true));
+          const note = document.createElement("div");
+          note.className = "ed-dim";
+          note.textContent = "Use the first mover’s speed and phase. Sync travel matches its clock. Space phases spreads the selection evenly around one cycle. Each keeps its route and spin.";
+          this.propsEl.appendChild(note);
+        }
+      }
+      if ((counts.get("phasepad") ?? 0) + (counts.get("slotstep") ?? 0) === this.sel.length) {
+        const sequence = (together: boolean) => {
+          const clock = this.data.components[this.sel[0]];
+          const beats = together ? clock.beats ?? 2 : this.sel.length;
+          for (const [turn, i] of this.sel.entries()) {
+            const step = this.data.components[i];
+            step.cycle = clock.cycle ?? 4;
+            step.phase = clock.phase ?? 0;
+            step.beats = beats;
+            step.beat = together ? clock.beat ?? 0 : turn;
+            delete step.amp;
+            if (step.t === "slotstep") delete step.slide;
+          }
+          this.commit();
+          this.renderProps();
+        };
+        mkBtn("In sync", () => sequence(true));
+        if (this.sel.length <= 8) mkBtn("Take turns", () => sequence(false));
+        const note = document.createElement("div");
+        note.className = "ed-dim";
+        note.textContent = "Use the first selected clock. In sync shares its turn. Select up to 8 to take turns in selection order. Resets custom shares and slide times.";
+        this.propsEl.appendChild(note);
+      }
       mkBtn("copy ⌘C", () => this.copySelected());
       mkBtn("duplicate ⌘D", () => this.duplicateSelected());
       mkBtn("rotate ⟲ 90°", () => this.rotateSelection(90));
@@ -8746,6 +8837,8 @@ export class Editor {
         "pit",
         "crumble",
         "spinbridge",
+        "mover",
+        "phasepad",
         "conveyor",
         "slotstep",
         "rock",
@@ -8873,6 +8966,24 @@ export class Editor {
     const inGroup = this.chainOf(this.selected).length > 0;
     head.textContent = `#${this.selected} · ${this.playtest ? pieceLabel(c) : c.t}${c.nm ? " · " + c.nm : ""}${inGroup ? " · in group" : ""}`;
     this.propsEl.appendChild(head);
+    this.deckConversionControl();
+    // Keep the common transform fields in their usual order and provide
+    // direct access to the mechanism below them on short screens.
+    const settings = (name: string) => {
+      const heading = document.createElement("div");
+      heading.className = "ed-sect ed-mechanism";
+      heading.textContent = name.toUpperCase();
+      this.propsEl.appendChild(heading);
+      const jump = document.createElement("button");
+      jump.className = "ed-jump";
+      jump.textContent = name + " ↓";
+      jump.setAttribute("aria-label", "Show " + name.toLowerCase() + " settings");
+      jump.addEventListener("click", () => {
+        heading.scrollIntoView({ block: "start" });
+        jump.blur();
+      });
+      head.appendChild(jump);
+    };
     const num = (
       label: string,
       get: () => number,
@@ -8916,7 +9027,7 @@ export class Editor {
         () => c.s?.[idx] ?? defaults[idx],
         (v) => {
           const size = c.s ? [...c.s] : [...defaults];
-          size[idx] = Math.max(0.001, v);
+          size[idx] = deckDimension(c, idx, v);
           c.s = size as [number, number, number];
         },
       );
@@ -8925,6 +9036,7 @@ export class Editor {
       labelText: string,
       checked: () => boolean,
       set: (value: boolean) => void,
+      refresh = false,
     ): void => {
       const row = document.createElement("div");
       row.className = "ed-row";
@@ -8937,10 +9049,15 @@ export class Editor {
       checkbox.addEventListener("change", () => {
         set(checkbox.checked);
         this.commit();
+        if (refresh) this.renderProps();
       });
       row.append(label, checkbox);
       this.propsEl.appendChild(row);
     };
+    const wallVisibility = (): void => boolRow("invisible in play", () => c.invisible === true, value => {
+      if (value) c.invisible = true;
+      else delete c.invisible;
+    }, true);
     const boundaryRow = (): void => boolRow("no wallrides", () => c.containment === true, (value) => {
       if (value) c.containment = true;
       else delete c.containment;
@@ -9249,6 +9366,19 @@ export class Editor {
         },
       );
     }
+    if (c.t === "wall" || c.t === "wallpath") {
+      settings("Collision");
+      if (!c.invisible && c.solid !== false)
+        boolRow("walkable top", () => c.walkableTop ?? (c.t === "wall" && !!c.pts), value => {
+          c.walkableTop = value;
+        });
+      const note = document.createElement("div");
+      note.className = "ed-dim";
+      note.textContent = c.invisible || c.solid === false ?
+        "Invisible and scenery walls have no landing surface." :
+        "A walkable top supports landings at the visible height. Collision height controls the sides.";
+      this.propsEl.appendChild(note);
+    }
     if (c.t === "platform" && c.pts) {
       boolRow("island shore profile", () => c.shoreProfile === true, value => {
         if (value) c.shoreProfile = true;
@@ -9257,11 +9387,11 @@ export class Editor {
       num("shore waterline y", () => c.shoreSeaLevel ?? c.p[1] - 1.41, v => { c.shoreSeaLevel = v; }, 0.1);
       num("shore variation phase", () => c.shorePhase ?? 0, v => { c.shorePhase = v; }, 0.1);
     }
-    if (c.t === "mover" || c.t === "rail" || c.t === "ropeswing")
-      boolRow("reverse travel", () => c.travelSign === -1, value => {
-        if (value) c.travelSign = -1;
-        else delete c.travelSign;
-      });
+    const reverseTravel = () => boolRow(c.t === "mover" && c.orbit ? "reverse axial travel" : "reverse travel", () => c.travelSign === -1, value => {
+      if (value) c.travelSign = -1;
+      else delete c.travelSign;
+    });
+    if (c.t === "rail" || c.t === "ropeswing") reverseTravel();
     if (EMISSIVE_COMPONENT_TYPES.includes(c.t) && !(c.t === "wall" && c.invisible) && !painted) {
       const emissionRow = document.createElement("label"); emissionRow.className = "ed-row";
       const emissionLabel = document.createElement("span"); emissionLabel.textContent = "surface glow";
@@ -9328,6 +9458,11 @@ export class Editor {
         else makeScenery();
         this.renderProps();
       });
+      if (c.solid !== false && meshScenerySolid(c)) {
+        boolRow("solid vertical sides", () => !!c.solidSides, value => {
+          if (value) c.solidSides = true; else delete c.solidSides;
+        });
+      }
       if (!painted) boolRow("starts as !-switch outline", () => c.outline === true, value => {
         c.outline = value;
         if (value) { c.solid = true; delete c.burns; delete c.swimDepth; clearLoop(); if (['water','jungle-stream','lime-water'].includes(c.materialStyle ?? '')) delete c.materialStyle; }
@@ -9438,19 +9573,16 @@ export class Editor {
       boolRow("solid collision", () => c.solid !== false, (value) => {
         if (value) delete c.solid;
         else c.solid = false;
-      });
+      }, true);
       boolRow("contain player", () => c.containment === true, (value) => {
         if (value) c.containment = true;
         else { delete c.containment; delete c.glide; }
-      });
+      }, true);
       if (c.containment) boolRow("leads riders", () => c.glide === true, (value) => {
         if (value) c.glide = true;
         else delete c.glide;
       });
-      boolRow("invisible in play", () => c.invisible === true, (value) => {
-        if (value) c.invisible = true;
-        else delete c.invisible;
-      });
+      wallVisibility();
       const toggle = (text: () => string, action: () => void): void => {
         const button = document.createElement("button");
         button.className = "ed-btn";
@@ -9715,10 +9847,7 @@ export class Editor {
             () => c.collisionHeight ?? c.s?.[1] ?? 4,
             (v) => (c.collisionHeight = Math.max(0.2, v)),
           );
-          boolRow("invisible in play", () => c.invisible === true, (value) => {
-            if (value) c.invisible = true;
-            else delete c.invisible;
-          });
+          wallVisibility();
           boundaryRow();
         }
         if (!(c.t === "wall" && c.invisible)) colorRow();
@@ -9741,10 +9870,7 @@ export class Editor {
         15,
       ); // platforms AND walls spin freely now
       if (c.t === "wall") {
-        boolRow("invisible in play", () => c.invisible === true, (value) => {
-          if (value) c.invisible = true;
-          else delete c.invisible;
-        });
+        wallVisibility();
         boundaryRow();
       }
       if (c.t === "wall" && c.invisible) {
@@ -9769,6 +9895,7 @@ export class Editor {
       sizeRow(1, "deck thickness");
       sizeRow(2, "width");
       num("yaw °", () => c.yaw ?? 0, value => { c.yaw = value; }, 15);
+      settings("Timing");
       num("opening time (s)", () => c.cycle ?? 0.55, value => { c.cycle = Math.max(0.15, Math.min(2, value)); }, 0.05);
       num("open duration (s; 0 = latched)", () => c.hold ?? 0, value => { if (value <= 0) delete c.hold; else c.hold = Math.max(1, Math.min(60, value)); }, 0.5);
       colorRow();
@@ -9779,6 +9906,7 @@ export class Editor {
       sizeRow(1, "thickness");
       sizeRow(0, "width");
       sizeRow(2, "depth");
+      settings("Timing");
       num(
         "fall delay",
         () => c.shake ?? FALL_AWAY_SURFACE.delay,
@@ -9791,6 +9919,14 @@ export class Editor {
         (v) => (c.speed = Math.max(2, v)),
         5,
       );
+      num("return (s)", () => c.cycle ?? FALL_AWAY_SURFACE.respawn, v => {
+        if (v === FALL_AWAY_SURFACE.respawn) delete c.cycle;
+        else c.cycle = v <= 0 ? 0 : Math.max(1, v);
+      }, .5);
+      const returnNote = document.createElement("div");
+      returnNote.className = "ed-dim";
+      returnNote.textContent = "Seconds from the drop until the deck is solid again. Set 0 to wait for a reset.";
+      this.propsEl.appendChild(returnNote);
       num(
         "yaw °",
         () => c.yaw ?? 0,
@@ -10657,6 +10793,7 @@ export class Editor {
       sizeRow(1, "thickness");
       sizeRow(2, "depth");
       num("yaw °", () => c.yaw ?? 0, v => this.setYaw(c, v), 15);
+      settings("Motion");
       this.propsEl.appendChild(this.pickRow("travel axis", [["z", "Z"]],
         () => c.axis === "z" ? "z" : "", v => { c.axis = v === "z" ? "z" : "x"; }, "X"));
       num("speed m/s", () => c.speed ?? 4, v => { c.speed = v; }, 0.1);
@@ -10672,26 +10809,36 @@ export class Editor {
       sizeRow(0, "width");
       sizeRow(1, "thickness");
       sizeRow(2, "depth");
-      if (isNightworksSurface(c.dkind))
-        num("yaw °", () => c.yaw ?? 0, value => { c.yaw = value; }, 15);
-      const axisBtn = document.createElement("button");
-      axisBtn.className = "ed-btn";
-      const axLabel = (): string =>
-        `travel: ${(c.axis ?? "x").toUpperCase()}${c.axis === "y" ? " (lift)" : ""}`;
-      axisBtn.textContent = axLabel();
-      axisBtn.title = "which way the platform slides — X / Z slide, Y lifts";
-      axisBtn.addEventListener("click", () => {
-        const axis = c.axis ?? "x";
-        c.axis = axis === "x" ? "z" : axis === "z" ? "y" : "x";
-        this.commit();
-        this.renderProps();
-      });
-      this.propsEl.appendChild(axisBtn);
-      bounceRow();
+      num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
+      settings("Motion");
+      const [width, height, depth] = c.s ?? [6,.8,6];
+      if (c.axis === "y" && !c.orbit && !c.spin && !c.lit && !c.dkind && !c.pts &&
+          !c.vertices && c.bounce === undefined && width >= 2.4 && depth >= 2.4 && height <= 1)
+        boolRow("pickup panels", () => !!c.pickupLift, enabled => {
+          if (enabled) c.pickupLift = true;
+          else delete c.pickupLift;
+        }, true);
+      if (c.pickupLift)
+        num("pickup floor Y", () => c.p[1] - (c.amp ?? 4) - .5,
+          value => { c.p[1] = value + (c.amp ?? 4) + .5; }, .5);
+      if (!c.pickupLift) this.propsEl.appendChild(this.pickRow("travel axis", [["y", "Y · lift"], ["z", "Z · depth"]],
+        () => c.axis === "y" || c.axis === "z" ? c.axis : "",
+        value => { c.axis = value === "y" || value === "z" ? value : "x"; }, "X · across"));
+      reverseTravel();
+      if (!c.pickupLift) {
+        num("path yaw °", () => c.pathYaw ?? 0, v => {
+          if (v === 0) delete c.pathYaw; else c.pathYaw = v;
+        }, 15);
+        bounceRow();
+      }
       num(
         "travel",
         () => c.amp ?? 4,
-        (v) => (c.amp = Math.max(0, v)),
+        (v) => {
+          const travel = Math.max(0, v);
+          if (c.pickupLift) c.p[1] += travel - (c.amp ?? 4);
+          c.amp = travel;
+        },
       );
       num(
         "speed",
@@ -10705,6 +10852,44 @@ export class Editor {
         (v) => (c.phase = v),
         0.2,
       );
+      if (!c.pickupLift) {
+        if (!isNightworksSurface(c.dkind))
+          num("spin °/s", () => c.spin ?? 0, v => {
+            if (v === 0) delete c.spin; else c.spin = THREE.MathUtils.clamp(v, -180, 180);
+          }, 5);
+        boolRow("orbit", () => !!c.orbit, value => {
+          if (value) c.orbit = [4, 4];
+          else { delete c.orbit; if ((c.speed ?? 0) < 0) c.speed = Math.abs(c.speed!); }
+          this.renderProps();
+        });
+        if (c.orbit) {
+          const axes = c.axis === "y" ? ["X", "Z"] : c.axis === "z" ? ["X", "Y"] : ["Y", "Z"];
+          for (const i of [0, 1] as const) num("radius " + axes[i], () => c.orbit![i], v => {
+            c.orbit![i] = THREE.MathUtils.clamp(v, 0, 120);
+          }, .25);
+        }
+      }
+      const period = document.createElement("div");
+      period.className = "ed-clock-label";
+      this.propsEl.appendChild(period);
+      this.timingDisplay = () => {
+        const speed = Math.abs(c.speed ?? .6), spin = Math.abs(c.spin ?? 0);
+        const parts: string[] = [];
+        if ((c.amp ?? 4) > 0 || c.orbit) parts.push(speed > 0 ?
+          (2 * Math.PI / speed).toFixed(2) + (c.orbit ? " s per orbit" : " s per round trip") : "Travel paused");
+        if (spin) parts.push((360 / spin).toFixed(2) + " s per spin");
+        const label = parts.join(" · ") || "Stationary";
+        if (period.textContent !== label) period.textContent = label;
+      };
+      this.timingDisplay(0);
+      const motion = document.createElement("div");
+      motion.className = "ed-dim";
+      motion.textContent = c.pickupLift ?
+        "Set pickup floor Y to the floor where the rider waits. The panels open around the rider and close 0.5 m above the floor. Travel is half the rise. Drag the upper cyan handle to set the high stop." :
+        "Double-click in a work view and drag cyan handles to resize travel. Path yaw turns travel independently of the deck. Travel is metres each way. Speed is radians/s and phase is radians. " +
+        (c.orbit ? "Orbit adds motion on the other two axes. Set travel to 0 for a flat ellipse. Negative speed reverses it." :
+          "Set travel to 0 for a stationary deck. Spin turns the deck about its centre.");
+      this.propsEl.appendChild(motion);
       const litBtn = document.createElement("button");
       litBtn.className = "ed-btn";
       litBtn.textContent = c.lit ? "burning: ON" : "burning: off";
@@ -10716,7 +10901,7 @@ export class Editor {
         this.commit();
         this.renderProps();
       });
-      this.propsEl.appendChild(litBtn);
+      if (!c.pickupLift) this.propsEl.appendChild(litBtn);
     } else if (c.t === "firetiki") {
       num("fire reach",()=>c.range??7.1,v=>c.range=Math.max(1,Math.min(16,v)),.2);
       num("cycle seconds",()=>c.cycle??7.8,v=>c.cycle=Math.max(4,Math.min(30,v)),.2);
@@ -10750,15 +10935,19 @@ export class Editor {
       sizeRow(0, "width");
       sizeRow(1, "thickness");
       sizeRow(2, c.t === "slotstep" ? "depth out of the wall" : "depth");
-      if (c.t === "slotstep" || isNightworksSurface(c.dkind))
-        num("yaw °", () => c.yaw ?? 0, value => { c.yaw = value; }, 15);
+      num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
+      settings("Timing");
+      const clampSlide = () => {
+        if (c.t === "slotstep" && c.slide !== undefined)
+          c.slide = Math.min(c.slide, slotStepMaxSlide(c.cycle ?? 4, c.beats ?? 2));
+      };
       // TURNS: the cycle is cut into equal turns and this step is solid (or
       // out of its slot) for one of them. Steps on one clock (same cycle and
       // phase) hand over in the same frame.
       num(
         "cycle (s)",
         () => c.cycle ?? 4,
-        (v) => (c.cycle = Math.max(0.5, v)),
+        (v) => { c.cycle = Math.max(0.5, v); clampSlide(); },
         0.2,
       );
       num(
@@ -10768,6 +10957,7 @@ export class Editor {
           const beats = Math.round(Math.min(8, Math.max(2, v)));
           if (beats === 2) delete c.beats; else c.beats = beats;
           if ((c.beat ?? 0) >= beats) c.beat = beats - 1;
+          clampSlide();
         },
         1,
       );
@@ -10786,11 +10976,52 @@ export class Editor {
         (v) => (c.phase = ((v % 1) + 1) % 1),
         0.05,
       );
+      const track = document.createElement("div");
+      const cursor = document.createElement("i");
+      const status = document.createElement("div");
+      track.className = "ed-clock";
+      track.appendChild(cursor);
+      status.className = "ed-clock-label";
+      this.propsEl.append(status, track);
+      let lastShare: number | undefined;
+      this.timingDisplay = time => {
+        const cycle = c.cycle ?? 4, turns = c.beats ?? 2, turn = c.beat ?? 0;
+        const { x, turn: active } = timedStepClock(time, cycle, c.phase ?? 0, turn, turns);
+        const share = c.t === "phasepad" ? c.amp ?? 1 / turns : 1 / turns;
+        const slide = c.t === "slotstep" ? c.slide ?? cycle / turns / 2 : 0;
+        const lit = c.t === "phasepad" && c.amp === undefined ? active === turn : x < share;
+        const state = slide ? (lit ? x * cycle < slide ? "Extending" : "Extended" :
+          (x - share) * cycle < slide ? "Retracting" : "Withdrawn") : lit ? "Solid" : "Ghost";
+        const label = state + " · turn " + turn + " · " + (share * cycle).toFixed(2) + " s of " + cycle + " s";
+        if (status.textContent !== label) status.textContent = label;
+        if (share !== lastShare) {
+          track.style.background = "linear-gradient(to right, #468e73 " + (share * 100) + "%, #394961 0)";
+          lastShare = share;
+        }
+        cursor.style.left = (100 * x) + "%";
+      };
+      this.timingDisplay(this.playtest?.level.platformTime ?? 0);
+      const timing = document.createElement("div");
+      timing.className = "ed-dim";
+      timing.textContent = "Turns start at 0. Phase shifts the clock by a fraction of one cycle. Match cycle, turns and phase to alternate steps. " +
+        (c.t === "slotstep" ? "The step withdraws toward local −Z. Place the rear edge at the face of a wall." :
+          "A ghost has no collision. Lit share overrides the normal turn length.");
+      this.propsEl.appendChild(timing);
+      const nextTurn = document.createElement("button");
+      nextTurn.className = "ed-btn";
+      nextTurn.textContent = "Next turn";
+      nextTurn.addEventListener("click", () => {
+        c.beat = ((c.beat ?? 0) + 1) % (c.beats ?? 2);
+        if (!c.beat) delete c.beat;
+        this.commit();
+        this.renderProps();
+      });
+      this.propsEl.appendChild(nextTurn);
       if (c.t === "phasepad") {
         // An on-share other than one turn would overlap (or leave a gap
         // before) the next turn's pad. It is for a pad that never hands over.
         boolRow("lone pad: own lit share", () => c.amp !== undefined, (value) => {
-          if (value) c.amp = 0.5; else delete c.amp;
+          if (value) c.amp = 1 / (c.beats ?? 2); else delete c.amp;
           this.renderProps();
         });
         if (c.amp !== undefined)
@@ -10807,6 +11038,17 @@ export class Editor {
           (v) => (c.slide = Math.min(slotStepMaxSlide(c.cycle ?? 4, c.beats ?? 2), Math.max(0.1, v))),
           0.1,
         );
+        const reset = document.createElement("button");
+        reset.className = "ed-btn";
+        reset.textContent = "Auto slide · half a turn";
+        reset.title = "Reset slide time and follow changes to the cycle and turn count";
+        reset.addEventListener("click", () => {
+          if (c.slide === undefined) return;
+          delete c.slide;
+          this.commit();
+          this.renderProps();
+        });
+        this.propsEl.appendChild(reset);
         colorRow();
       }
     } else if (c.t === "bolt" && c.bolt) {
@@ -11072,7 +11314,15 @@ export class Editor {
         border-radius: 4px; padding: 3px 5px;
       }
       .ed-selhead { color: #ffd75e; margin: 4px 0; }
+      .ed-jump { float: right; margin: 0 0 2px 5px; padding: 1px 5px; cursor: pointer;
+        border: 1px solid #35576c; border-radius: 4px; background: #142d39; color: #a3e8ff; font: inherit; font-size: 10px; }
+      .ed-jump:hover, .ed-jump:focus-visible { border-color: #67e5ff; color: white; }
+      .ed-mechanism { color: #a3e8ff; scroll-margin-top: 4px; }
+      .ed-clock-label { margin: 9px 0 5px; color: #cde0f2; font-variant-numeric: tabular-nums; }
+      .ed-clock { height: 8px; border-radius: 3px; position: relative; }
+      .ed-clock i { position: absolute; width: 2px; height: 14px; top: -3px; background: #fff; }
       .ed-dim { color: #6b7890; margin-top: 8px; line-height: 1.5; }
+      .ed-props .ed-dim, .ed-live-form .ed-dim { color: #a2b3c9; }
       .ed-sellist { margin: 0 0 6px; }
       /* editing: the play HUD gets out of the tools' way (build stamp stays) */
       body.ed-active .side-wrap,

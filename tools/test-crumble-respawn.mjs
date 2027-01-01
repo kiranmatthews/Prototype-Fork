@@ -11,7 +11,7 @@ const server = await createServer({ appType: 'custom', logLevel: 'silent',
   server: { middlewareMode: true, hmr: false, ws: false } });
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, `${a} != ${b}`);
 try {
-  const { Level } = await server.ssrLoadModule('/src/level.ts');
+  const { Level, normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   const makeLevel = () => {
     const data = { v: 1, name: 'Fallaway return regression', spawn: [0, .1, 6], killY: -30,
       components: [
@@ -100,6 +100,40 @@ try {
       for (const c of level.crumbles) restored(level, c);
     }
   } finally { level.dispose(); }
+
+  // Editor return overrides share the native clock. The short timer can
+  // interrupt a slow fall. Reset-only pieces must stay gone until a reset.
+  const custom = { v: 1, name: 'Independent returns', spawn: [0,.1,6], killY: -30, components: [
+    { t: 'platform', p: [0,-.5,6], s: [8,1,5] },
+    { t: 'crumble', p: [0,0,0], s: [4,1,3], shake: 0, speed: 2, cycle: 1.5 },
+    { t: 'crumble', p: [8,0,0], s: [4,1,3], shake: 0, cycle: 0 },
+    { t: 'gate', p: [0,0,-20] },
+  ] };
+  assert.ok(normalizeCustomLevelData(structuredClone(custom)));
+  for (const cycle of [-1, .5, '10']) {
+    const bad = structuredClone(custom);
+    bad.components[1].cycle = cycle;
+    assert.equal(normalizeCustomLevelData(bad), null);
+  }
+  const timed = new Level(new THREE.Scene(), { id: '__independent_returns', name: custom.name, data: custom });
+  try {
+    const [fast, once] = timed.crumbles;
+    timed.touchCrumble(0); timed.touchCrumble(1); timed.update(.01);
+    for (let i=0; i<89; i++) {
+      timed.update(1/60);
+      assert.equal(supported(timed,fast),false);
+      assert.equal(supported(timed,once),false);
+    }
+    assert.ok(fast.mesh.visible && fast.state === 'gone', 'short timer has a non-solid return animation');
+    timed.update(.02);
+    restored(timed,fast);
+    for (let i=0; i<12*60; i++) timed.update(1/60);
+    assert.equal(once.state,'gone');
+    assert.equal(supported(timed,once),false);
+    assert.deepEqual(timed.captureData().components.filter(c => c.t === 'crumble').map(c => c.cycle),[1.5,0]);
+    timed.reset(false);
+    restored(timed,once);
+  } finally { timed.dispose(); }
 
   // The built-in Sky Bridge route uses the same return behavior and keeps its delays.
   const bridge = new Level(new THREE.Scene(), { id: 'sky', name: 'Sky Bridge' });

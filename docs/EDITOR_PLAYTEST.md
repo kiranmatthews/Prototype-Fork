@@ -151,7 +151,23 @@ console.log(result.saved, result.storageHealthy)
 
 ### Placement and values
 
-`type` can be `crate`, `platform`, `wall` or `ramp`. For a crate choose
+The **Add object** menu and the API use the same presets. Placement creates an
+ordinary editable component. Its inspector and saved file use the native type.
+
+| Placement `type` | Native type | What XYZ marks |
+| --- | --- | --- |
+| `platform`, `ice` | platform | Block centre |
+| `wall`, `invisibleWall` | wall | Base centre |
+| `wallpath` | wallpath | Base of the curved wall, with editable nodes |
+| `ramp` | ramp | Base line centre |
+| `mover`, `lift`, `orbit`, `turntable`, `movingWall`, `fireLift`, `fireFerry` | mover | Top at the centre of travel |
+| `pickupLift` | mover with pickup panels | Top at the centre of travel. Point placement uses the loading floor |
+| `phasepad`, `crumble`, `conveyor`, `trampoline`, `speedpad` | Same as placement | Deck top |
+| `slotstep` | slotstep | Fully extended top centre |
+| `spinbridge` | spinbridge | Hinge at deployed deck height |
+| `crate` | crate | Bottom |
+
+For a crate choose
 `wood` (default), `tnt`, `nitro`, `life`, `multihit`, `bouncy`, `metalbounce`,
 `metal` or `empty`. The optional `at` is `near` (default, ahead of the rider),
 `rider` or `pointer`. Explicit `x`, `y` and `z` override the corresponding
@@ -177,14 +193,86 @@ editor because older versions reject unknown fields. A ramp has `rise` and
 `length`. A mesh has `scaleY`. Check the selected piece's available fields.
 
 The fast path covers independent crates, platforms, walls, ramps, meshes
-and simple moving platforms. `liveFields` lists numeric fields that update
+and ordinary moving and vanishing platforms. `liveFields` lists numeric fields that update
 the existing object. Changing crate kind also keeps its collider and support.
 Use the same editor's palette, layers and properties for special objects.
-Structural changes can rebuild the level and reset dynamic objects. The
-player keeps their position and camera when editing the current course.
+Structural changes can rebuild the level. Unchanged decks keep their
+motion clock, active crumble or bridge countdown, and rider contact.
+Removing the support releases the rider. Other dynamic actors can reset.
+The player keeps the current camera while editing.
 Locked pieces stay protected. Boss levels, the tutorial and cutscenes are
 excluded. The API suspends while paused, dead or on a results screen.
 Load the saved level afresh before recording an input replay or a time-trial best.
+
+### Designing moving and timed obstacles
+
+- **Convert to** replaces the behaviour of one or more rectangular
+  blocks in place. It preserves size, top height, yaw, name and group.
+  Each new type starts with its preset settings. Use Undo to bring back
+  the old behaviour and settings. The menu only offers types that fit
+  the selection. Drawn shapes and special scripted pieces keep their
+  own inspectors.
+- **Moving platforms** use metres of travel **each way** around the marked
+  centre. Choose X, Y for a lift, or Z. Path yaw turns the route horizontally.
+  Deck yaw and spin (degrees per second) turn the deck. Speed is in radians
+  per second, so a round trip takes 2π divided by the absolute speed. Phase
+  is in radians. With orbit enabled the two radii add an ellipse on the
+  other axes. Set travel to zero for a flat orbit. Floor snapping uses
+  the lowest point on the route, so the deck stays above the floor
+  regardless of the position of the lift when you grab it. The dashed cyan guide
+  in work views shows travel and the sweep of a spinning deck.
+  Double-click a mover and drag the cyan handles to set its travel or
+  ellipse radii. The centre stays put as the two ends move apart. Gold
+  handles size the deck. Press Escape to bring back the move arrows.
+  Shift-select movers in order. **Sync travel** matches the speed and
+  phase of the first mover. **Space phases** gives the selection the
+  same speed and evenly spaced starts around the cycle. Both keep the
+  individual routes and spins. A negative orbit speed reverses the orbit.
+  **Reverse axial travel** flips the straight part of a combined route.
+- **Pickup lift** opens two panels around a waiting rider. Click a solid
+  floor to put the low stop 0.5 m above it. In the inspector, **Pickup
+  floor Y** (`pickupFloorY`) sets the height of that floor. Drag the upper
+  cyan handle to change the high stop while the low stop stays fixed.
+  Travel is half the rise. On a plain vertical lift at least 2.4 m wide
+  and deep and up to 1 m thick, **Pickup panels** turns the split deck
+  on or off. For a lift that stays solid underneath, leave the panels off.
+- **Fire lift** and **Fire ferry** carry a lit brazier. **Burning** toggles
+  the light on a regular moving platform.
+- **Vanishing platforms** are solid during their turn. A ghost has no
+  floor, sides, ceiling or active grind edges. Lit share gives a lone pad
+  its own fraction of the cycle. **Retracting steps** slide toward local
+  −Z. Their frame marks the opening. Only the exposed deck is solid. Set
+  slide seconds explicitly or leave it at half a turn.
+- **Crumbling platforms** start shaking on contact. Set fall delay and
+  acceleration, then choose the seconds from the drop to the return of
+  solid ground. The default is 10 seconds. Use 0 for a one-use landing
+  that comes back on reset. A returning piece stays non-solid until the
+  animation finishes.
+- **Sequencing** uses a cycle in seconds, 2–8 turns numbered from 0 and
+  a phase measured in fractions of the cycle. The green bar marks the
+  selected step's turn and the white tick follows its clock. Nearby steps
+  of the same type take successive turns on placement. Shift-select up to
+  eight pads or steps in route order and press **Take turns** to sequence
+  them in one undo step. **In sync** gives them all the first selected
+  piece's turn. Both use its clock and reset slide and lit-share overrides.
+- **Walkable top** adds landing support to a visible wall or a bendy
+  wall. Collision height controls the sides. New visible walls start with
+  a walkable cap. Old barriers keep their previous defaults. For a mesh
+  with solid collision, **solid vertical sides** adds swept contact.
+- **Spin bridge** lowers toward local +X when the rider spins against
+  the raised leaf. Set how long it takes to open and how long it stays
+  down. A duration of 0 leaves it latched. Resize it along the deployed
+  guide to keep the hinge in place.
+- **Conveyor belt** uses local X or Z and a speed in metres per second.
+  Negative speed reverses the belt. Choose **Crate chutes** to move
+  supported crates as well as the rider.
+- Double-click in a work view for handles. The lower gold handle changes
+  a deck's thickness while the top stays fixed.
+
+Run `npm run check:editor-platforms` for native contacts. With Playwright
+and Chrome available, run `npm run check:editor-platforms-browser -- http://localhost:5173/`
+against a running game for placement, route handles, rider carry, history
+and the file round trip. Both checks use their own test courses.
 
 Run `npm run check:editor-playtest` for contact and history tests. With
 Playwright and Chrome available, run

@@ -1,6 +1,7 @@
+import { isPlatformPreset, makePlatform, placementOffset, platformPresets, type PlatformPreset } from './editorPlatforms';
 import * as THREE from 'three';
 import { CRATE_SIZE } from './crateDimensions';
-import type { Crate, CustomComponent, CustomLevelData, Level } from './level';
+import { buildBendyWallGeometry, type Crate, type CustomComponent, type CustomLevelData, type Level } from './level';
 import type { Player } from './player';
 
 export type EditorTarget = number | 'selected' | 'here' | 'ahead' | 'pointer' | { x: number; y: number };
@@ -15,9 +16,8 @@ export const liveCrates = {
 export function liveCrateKind(value: unknown): value is keyof typeof liveCrates {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(liveCrates, value);
 }
-export const placementPlatformThickness = 1;
 export interface Placement {
-  type: 'crate' | 'platform' | 'wall' | 'ramp';
+  type: 'crate' | PlatformPreset;
   kind?: keyof typeof liveCrates;
   at?: 'near' | 'rider' | 'pointer';
   x?: number;
@@ -29,7 +29,18 @@ export type PointerSample = { x: number; y: number; overCanvas: boolean; canvas?
 type Point = CustomComponent['p'];
 
 export function pieceLabel(c: CustomComponent): string {
-  return c.t === 'crate' ? liveCrates[(c.kind ?? 'wood') as keyof typeof liveCrates] ?? c.kind + ' crate' : c.t;
+  if (c.t === 'crate') return liveCrates[(c.kind ?? 'wood') as keyof typeof liveCrates] ?? c.kind + ' crate';
+  if (c.t === 'wall' && c.invisible) return platformPresets.invisibleWall.label;
+  if (c.t === 'platform' && c.tex === 'ice') return platformPresets.ice.label;
+  if (c.t === 'mover') {
+    if (c.pickupLift) return platformPresets.pickupLift.label;
+    if (c.lit) return (c.axis === 'y' ? platformPresets.fireLift : platformPresets.fireFerry).label;
+    if (c.orbit) return platformPresets.orbit.label;
+    if (c.spin && c.amp === 0) return platformPresets.turntable.label;
+    if (c.axis === 'y') return platformPresets.lift.label;
+    if (c.s && c.s[1] > Math.min(c.s[0], c.s[2]) && c.edgeGrinding === false) return platformPresets.movingWall.label;
+  }
+  return isPlatformPreset(c.t) ? platformPresets[c.t].label : c.t;
 }
 
 /** Same arithmetic in the inspector and page API. Bare numbers (including
@@ -56,6 +67,10 @@ export function editorNumber(input: string | number, current: number): number {
 }
 
 export function editorField(label: string): string {
+  if (label === 'spin °/s') return 'spin';
+  if (label === 'cycle (s)') return 'cycle';
+  if (label === 'return (s)') return 'returnSeconds';
+  if (label === 'slide (s)') return 'slide';
   return label.replace(/ °$/, '').replace(/ (\w)/g, (_, c: string) => c.toUpperCase());
 }
 
@@ -73,8 +88,12 @@ function supported(c: Readonly<CustomComponent>, mesh: THREE.Mesh, crate?: Crate
   // Only the native box is a target. Leave scripted and wired boxes alone.
   if (c.t === 'crate' && crate && !crate.wasOutline && !crate.cargo && !c.drift && !c.strapped &&
       !crate.concealed && !crate.chute && !crate.afloat && liveCrateKind(c.kind ?? 'wood')) return position;
-  if (c.t === 'mover' && mesh.userData.moverId !== undefined && !c.orbit && !c.spin && !c.lit &&
-      c.bounce === undefined && !mesh.children.length) return [...position, 'width', 'thickness', 'depth', 'travel', 'speed', 'phase'];
+  if (c.t === 'mover' && mesh.userData.moverId !== undefined && !c.lit && !c.pickupLift &&
+      c.bounce === undefined && !mesh.children.length && mesh.geometry.type === 'BoxGeometry')
+    return [...position, 'width', 'thickness', 'depth', 'travel', 'speed', 'phase', 'yaw', 'spin', 'pathYaw'];
+  if (c.t === 'phasepad' && mesh.userData.phasePad && mesh.geometry.type === 'BoxGeometry')
+    return [...position, 'width', 'thickness', 'depth', 'yaw', 'cycle', 'turns', 'itsTurn', 'phase',
+      ...(c.amp !== undefined ? ['litShare'] : [])];
   if (mesh.userData.solidDynamic || mesh.children.length) return;
   if (c.t === 'platform' || c.t === 'wall') {
     if (mesh.geometry.type !== (c.pts ? 'ExtrudeGeometry' : 'BoxGeometry')) return;
@@ -89,7 +108,7 @@ function supported(c: Readonly<CustomComponent>, mesh: THREE.Mesh, crate?: Crate
 
 // History contains only changed transforms and new pieces. Never serialize
 // the whole course on the input thread.
-const dimensions = ['yaw', 'rise', 'len', 'w', 'collisionHeight', 'amp', 'speed', 'phase'] as const;
+const dimensions = ['yaw', 'rise', 'len', 'w', 'collisionHeight', 'amp', 'speed', 'phase', 'spin', 'pathYaw', 'cycle', 'beats', 'beat'] as const;
 type Transform = Pick<CustomComponent, 'p' | 's' | 'exactCrateY' | 'kind' | typeof dimensions[number]>;
 function transform(c: Readonly<CustomComponent>): Transform {
   const out: Transform = { p: [...c.p] };
@@ -109,6 +128,9 @@ interface Target { mesh: THREE.Mesh; fields: string[]; bounds: THREE.Box3; crate
  * and undo in every camera view. */
 export class PlaytestTargets {
   private readonly targets = new Map<number, Target>();
+  // Pieces with multiple owners use the full validated commit. They still
+  // participate in search, support selection and live bounds reporting.
+  private readonly composite = new Map<number, Target>();
   private readonly original = new Map<number, Transform>();
   private readonly changes = new Map<number, Change>();
   private readonly projection = new THREE.Matrix4();
@@ -125,10 +147,17 @@ export class PlaytestTargets {
     if (capture) return;
     const crates = new Map(level.crates.map(crate => [crate.mesh, crate]));
     const seen = new Set<number>();
+    for (const item of [...level.movers, ...level.crumbles, ...level.phasePads, ...level.slotSteps,
+        ...level.spinBridges, ...level.conveyors]) {
+      const mesh = item.mesh, i = mesh.userData.editorIdx;
+      if (Number.isInteger(i)) this.composite.set(i, { mesh, fields: [], bounds: new THREE.Box3() });
+    }
     for (const child of level.pickRoot.children) {
       const mesh = child as THREE.Mesh;
       if (!mesh.isMesh) continue;
       const c = level.playtestComponent(mesh);
+      if (c && !c.lk && (c.t === 'wall' || c.t === 'wallpath' || c.t === 'trampoline' || c.t === 'speedpad'))
+        this.composite.set(mesh.userData.editorIdx, { mesh, fields: [], bounds: new THREE.Box3() });
       const crate = crates.get(mesh);
       const fields = c && supported(c, mesh, crate);
       if (!fields) continue;
@@ -139,6 +168,8 @@ export class PlaytestTargets {
       this.targets.set(index, { mesh, fields, crate, bounds: crate?.box ?? new THREE.Box3().setFromObject(mesh) });
     }
   }
+
+  private target(index: number) { return this.targets.get(index) ?? this.composite.get(index); }
 
   fields(index: number) { return this.targets.get(index)?.fields ?? []; }
 
@@ -155,14 +186,14 @@ export class PlaytestTargets {
   }
 
   box(index: number, out = new THREE.Box3()) {
-    const target = this.targets.get(index);
+    const target = this.target(index);
     return target && out.copy(this.bounds(target));
   }
 
   get here(): number {
     const mesh = this.player.playtestSupport(this.level);
     const i = mesh?.userData.editorIdx;
-    return mesh && this.targets.get(i)?.mesh === mesh ? i : -1;
+    return mesh && this.target(i)?.mesh === mesh ? i : -1;
   }
 
   /** Distinguish a separate collision proxy from the visible piece. Never
@@ -172,14 +203,24 @@ export class PlaytestTargets {
     if (!mesh) return null;
     const index = mesh.userData.editorIdx as number | undefined;
     const c = index === undefined ? undefined : data.components[index];
-    const editable = index !== undefined && this.targets.get(index)?.mesh === mesh;
+    const editable = index !== undefined && !c?.lk && this.target(index)?.mesh === mesh;
     const reason = editable ? undefined : c?.lk ? "Locked" : c?.invisible || mesh.userData.editorGhost ?
       "Separate invisible support" : "Not editable during play";
     return { index, name: c?.nm || (c?.t === 'crate' ? pieceLabel(c) : mesh.name), type: c?.t, editable, reason };
   }
 
   private bounds(t: Target): THREE.Box3 {
-    if (t.mesh.userData.moverId !== undefined) t.bounds.setFromObject(t.mesh);
+    if (!t.fields.length || t.mesh.userData.moverId !== undefined) {
+      const mesh = t.mesh;
+      const crumble = this.level.crumbles[mesh.userData.crumbleId];
+      if (crumble && (crumble.state === 'fall' || crumble.state === 'gone')) {
+        const c = this.level.playtestComponent(mesh);
+        if (c) return t.bounds.setFromCenterAndSize(crumble.base, new THREE.Vector3(...(c.s ?? [3, 1, 3])));
+      }
+      mesh.updateWorldMatrix(true, false);
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      t.bounds.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
+    }
     return t.bounds;
   }
 
@@ -213,10 +254,12 @@ export class PlaytestTargets {
     const captured = this.capture || data.downhill;
     const point = new THREE.Vector3();
     for (const [index, c] of data.components.entries()) {
-      const t = this.targets.get(index);
+      const t = this.target(index);
       if (c.lk || (!t && !captured) || (t?.crate && !t.crate.alive)) continue;
-      const name = c.nm || (c.t === 'crate' ? pieceLabel(c) : '');
-      if (term && !('#' + index + ' ' + c.t + ' ' + pieceLabel(c) + ' ' + name).toLowerCase().includes(term)) continue;
+      const label = pieceLabel(c), name = c.nm || label;
+      const aliases = c.t === 'slotstep' ? 'withdraw sliding' : c.t === 'phasepad' ? 'disappear vanish' :
+        c.t === 'mover' ? 'moving platform ' + (c.spin ? 'spin turntable' : '') : '';
+      if (term && !('#' + index + ' ' + c.t + ' ' + label + ' ' + aliases + ' ' + name).toLowerCase().includes(term)) continue;
       const distance = t ? this.bounds(t).distanceToPoint(this.player.pos) : point.fromArray(c.p).distanceTo(this.player.pos);
       candidates.push({ index, name, type: c.t, kind: c.kind ?? (c.t === 'crate' ? 'wood' : undefined), position: [...c.p], distance });
     }
@@ -234,8 +277,13 @@ export class PlaytestTargets {
     const heading = new THREE.Vector3().copy(this.player.skateCameraHeading).setY(0).normalize();
     const ray = new THREE.Ray(pos.clone(), heading), point = new THREE.Vector3();
     let best = -1, score = Infinity;
-    for (const [index, t] of this.targets) {
+    for (const group of [this.targets, this.composite]) for (const [index, t] of group) {
+      if (group === this.composite && this.targets.has(index)) continue;
       if (index === support || t.mesh.userData.visualOnly || (t.crate && !t.crate.alive)) continue;
+      const u = t.mesh.userData;
+      if (u.editorGhost || this.level.playtestComponent(t.mesh)?.lk) continue;
+      if ((u.phasePad || u.slotStepId !== undefined || u.crumbleId !== undefined) &&
+          !this.level.groundMeshes.includes(t.mesh)) continue;
       const b = this.bounds(t), dy = b.max.y - pos.y;
       if (b.max.y - b.min.y < .05 || dy < -6 || dy > 14) continue;
       ray.origin.y = (b.min.y + b.max.y) / 2;
@@ -271,10 +319,11 @@ export class PlaytestTargets {
   /** The projected centre of a box isn't proof the object was drawn. Check
    * the gameplay render list, following the actual shell or instance cell. */
   renderState(index: number, camera: THREE.Camera, submitted: ReadonlySet<number>) {
-    const target = this.targets.get(index);
+    const target = this.target(index);
     if (!target) return 'none';
     if (target.crate && !target.crate.alive) return 'broken';
-    const draw = this.level.playtestDraw(target.mesh, target.crate);
+    const belt = this.level.conveyors[target.mesh.userData.conveyorId];
+    const draw = belt?.top ?? this.level.playtestDraw(target.mesh, target.crate);
     if (!draw) return 'not drawn';
     this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (!this.view.setFromProjectionMatrix(this.projection).intersectsBox(this.bounds(target))) return 'off screen';
@@ -286,7 +335,7 @@ export class PlaytestTargets {
   placement(spec: Placement, pointer?: Point): { piece: CustomComponent; origin: Point } {
     if (!spec || typeof spec !== 'object' || Array.isArray(spec) ||
         Object.keys(spec).some(key => !['type', 'kind', 'at', 'x', 'y', 'z', 'snap'].includes(key)) ||
-        !['crate', 'platform', 'wall', 'ramp'].includes(spec.type) ||
+        (spec.type !== 'crate' && !isPlatformPreset(spec.type)) ||
         !['near', 'rider', 'pointer'].includes(spec.at ?? 'near') ||
         (spec.snap !== undefined && typeof spec.snap !== 'boolean') ||
         (spec.kind !== undefined && (spec.type !== 'crate' || !liveCrateKind(spec.kind)))) throw new Error('Invalid placement or crate kind');
@@ -297,7 +346,7 @@ export class PlaytestTargets {
     if (spec.at === 'pointer') at.fromArray(pointer!);
     else if (spec.at !== 'rider') {
       const heading = this.player.skateCameraHeading.clone().setY(0).normalize();
-      at.addScaledVector(heading, spec.type === 'platform' || spec.type === 'ramp' ? 7 : 4);
+      at.addScaledVector(heading, spec.type === 'crate' || spec.type === 'wall' || spec.type === 'invisibleWall' ? 4 : 7);
     }
     const snap = (v: number) => spec.snap === false ? v : Math.round(v * 2) / 2;
     const x = spec.x ?? snap(at.x), z = spec.z ?? snap(at.z);
@@ -310,7 +359,7 @@ export class PlaytestTargets {
         this.ray.far = 24;
         y = this.level.raycastGround(this.ray)[0]?.point.y ?? at.y;
       }
-      if (spec.type === 'platform') y += placementPlatformThickness / 2;
+      y += placementOffset(spec.type);
       y = +y.toFixed(4);
     }
     if (![x,y,z].every(v => Number.isFinite(v) && Math.abs(v) <= 100000)) throw new Error('Invalid placement coordinates');
@@ -321,16 +370,30 @@ export class PlaytestTargets {
         if (spec.snap === false && Math.abs(this.level.playtestCrateBase(p) - y) > 1e-5) piece.exactCrateY = true;
         return { piece, origin };
       }
-      case 'platform': return { piece: { t: 'platform', p, s: [10,placementPlatformThickness,10] }, origin };
-      case 'wall': return { piece: { t: 'wall', p, s: [8,4,1] }, origin };
-      case 'ramp': return { piece: { t: 'ramp', p, len: 10, w: 8, rise: 4 }, origin };
+      default: return { piece: makePlatform(spec.type, p), origin };
     }
   }
 
   posePreview(mesh: THREE.Mesh, c: CustomComponent): void {
     mesh.position.fromArray(c.p);
     mesh.rotation.set(0,0,0);
-    if (c.t === 'crate') {
+    // The wall builder produces a world-space sweep. Build the unshifted
+    // preset once so a drag can move its real bends without rebuilding it.
+    const swept = c.t === 'wallpath';
+    if (swept !== !!mesh.userData.wallPathPreview) {
+      const geometry = swept ? buildBendyWallGeometry({ ...c, p: [0, 0, 0] }).geometry : new THREE.BoxGeometry();
+      mesh.geometry.dispose();
+      mesh.geometry = geometry;
+      mesh.userData.wallPathPreview = swept;
+      const lines = mesh.children[0] as THREE.LineSegments | undefined;
+      if (lines?.isLineSegments) {
+        lines.geometry.dispose();
+        lines.geometry = new THREE.EdgesGeometry(geometry);
+      }
+    }
+    if (swept) {
+      mesh.scale.setScalar(1);
+    } else if (c.t === 'crate') {
       mesh.scale.setScalar(CRATE_SIZE);
       mesh.position.y = (c.exactCrateY ? c.p[1] : this.level.playtestCrateBase(c.p)) + CRATE_SIZE / 2;
     } else if (c.t === 'ramp') {
@@ -338,9 +401,15 @@ export class PlaytestTargets {
       mesh.position.y += c.rise! / 2;
       mesh.translateY(-.5);
       mesh.scale.set(c.w!, 1, Math.hypot(c.len!, c.rise!));
+    } else if (c.t === 'spinbridge') {
+      const [span, thickness, width] = c.s!;
+      mesh.scale.set(thickness, span, width);
+      mesh.position.x += thickness / 2;
+      mesh.position.y += span / 2;
     } else {
       mesh.scale.fromArray(c.s!);
       if (c.t === 'wall') mesh.position.y += c.s![1] / 2;
+      else if (c.t !== 'platform') mesh.position.y -= c.s![1] / 2;
     }
     mesh.updateMatrixWorld(true);
   }
@@ -410,7 +479,10 @@ export class PlaytestTargets {
     // Structural history can only grow/shrink the tail. A single undo
     // never reindexes a surviving component or replays gameplay events.
     for (let i = data.components.length - 1; this.added.has(i) && !changes.has(i); i--) {
-      this.level.undoPlaytestPiece(this.targets.get(i)!.mesh);
+      const mesh = this.targets.get(i)!.mesh;
+      const carrying = this.player.playtestSupport(this.level) === mesh;
+      this.level.undoPlaytestPiece(mesh);
+      if (carrying) this.player.releasePlaytestSupport(this.level);
       this.targets.delete(i);
       this.added.delete(i);
       data.components.pop();
@@ -482,7 +554,11 @@ export class PlaytestTargets {
     }
     const carrying = this.player.playtestSupport(this.level) === t.mesh;
     const matrix = t.crate ? this.level.movePlaytestCrate(t.crate, next) : this.level.syncPlaytestSurface(t.mesh, next);
-    if (carrying) this.player.carryPlaytestSupport(matrix);
+    if (carrying) {
+      if (t.mesh.userData.phasePad && !this.level.groundMeshes.includes(t.mesh))
+        this.player.releasePlaytestSupport(this.level);
+      else this.player.carryPlaytestSupport(matrix);
+    }
     if (!t.crate) t.bounds.setFromObject(t.mesh);
   }
 }

@@ -207,6 +207,25 @@ export class SpinBridge {
     });
   }
 
+  /** A rebuild during play keeps an unchanged leaf at its current angle,
+   * including the countdown and any part of the return stroke still owed. */
+  inheritPlaytestState(old: SpinBridge): void {
+    this.activated = old.activated;
+    this.deployed = old.deployed;
+    this.progress = old.progress;
+    this.closing = old.closing;
+    this.holdRemaining = old.holdRemaining;
+    this.fromBank = old.fromBank;
+    this.lead = old.lead;
+    this.leadAge = old.leadAge;
+    this.owed = old.owed;
+    this.leaf.rotation.z = old.leaf.rotation.z;
+    this.pivot.updateMatrixWorld(true);
+    this.hitBox.setFromObject(this.mesh);
+    this.wallBox.copy(old.wallBox);
+    this.updateLamps();
+  }
+
   /** Permanent latches are banked. Timed bridges restart closed at safe checkpoints. */
   restore(activated: boolean): void {
     if (this.hold !== null) activated = false;

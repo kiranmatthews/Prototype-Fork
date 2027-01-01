@@ -1,4 +1,5 @@
-import { liveCrates, placementPlatformThickness, type Placement } from "./editorPlaytest";
+import { isPlatformPreset, placementOffset, platformPresets } from "./editorPlatforms";
+import { liveCrates, type Placement } from "./editorPlaytest";
 import type { CustomComponent } from "./level";
 
 /** Small controls inside the existing selection inspector. No controller
@@ -10,6 +11,7 @@ export class PlacementControls {
   private readonly aim = document.createElement("div");
   private readonly state = document.createElement("div");
   private readonly place = document.createElement("button");
+  private readonly hint = document.createElement("div");
   private origin?: CustomComponent["p"];
 
   constructor(private readonly panel: HTMLElement, private readonly actions: {
@@ -39,8 +41,24 @@ export class PlacementControls {
     form.className = "ed-live-form";
     this.kind.className = "ed-select";
     this.kind.setAttribute("aria-label", "Object to place");
-    for (const [key, name] of Object.entries({ ...liveCrates, platform: "Platform", wall: "Wall", ramp: "Ramp" }))
-      this.kind.add(new Option(name, key));
+    const group = (label: string) => {
+      const items = document.createElement("optgroup");
+      items.label = label;
+      this.kind.add(items);
+      return items;
+    };
+    const crates = group("Crates");
+    for (const [key, name] of Object.entries(liveCrates))
+      crates.appendChild(new Option(name, key));
+    const decks = group("Platforms and ramps"), walls = group("Walls");
+    const moving = group("Moving platforms"), timed = group("Timed and triggered");
+    for (const [key, preset] of Object.entries(platformPresets)) {
+      const section = ["wall","wallpath","invisibleWall","movingWall"].includes(key) ? walls :
+        ["platform","ice","ramp","trampoline","speedpad"].includes(key) ? decks :
+        ["phasepad","slotstep","crumble","spinbridge"].includes(key) ? timed : moving;
+      section.appendChild(new Option(preset.label, key));
+    }
+    this.hint.className = "ed-dim";
     const anchors = document.createElement("div");
     anchors.className = "ed-grid";
     anchors.append(button("Near rider", () => this.suggest("near")), button("At pointer", () => this.suggest("pointer")));
@@ -72,7 +90,7 @@ export class PlacementControls {
     confirm.className = "ed-grid";
     confirm.append(button("Place", actions.create, this.place), button("Cancel", actions.cancel));
     this.place.classList.add("ed-confirm");
-    form.append(this.kind, anchors, grid, xyz, confirm);
+    form.append(this.kind, anchors, grid, xyz, this.hint, confirm);
     root.append(add, form);
     panel.append(root);
     this.aim.className = "ed-live-aim";
@@ -88,7 +106,7 @@ export class PlacementControls {
 
   private spec(): Placement {
     const type = this.kind.value;
-    if (type === "platform" || type === "wall" || type === "ramp") return { type, snap: this.snap.checked };
+    if (isPlatformPreset(type)) return { type, snap: this.snap.checked };
     return { type: "crate", kind: type as keyof typeof liveCrates, snap: this.snap.checked };
   }
 
@@ -98,14 +116,14 @@ export class PlacementControls {
   }
 
   // Retain the marked floor point across kind and grid changes, even as
-  // the rider moves. Only a platform stores its centre above that point.
+  // the rider moves. Different pieces use different native origins.
   private refreshAnchor(toggleGrid: boolean): void {
     const origin = this.origin;
     if (!origin) return;
     const spec = this.spec();
     const axis = (i: 0 | 2) => !toggleGrid ? this.coords[i].valueAsNumber :
       spec.snap ? Math.round(origin[i] * 2) / 2 : origin[i];
-    const y = origin[1] + (spec.type === "platform" ? placementPlatformThickness / 2 : 0);
+    const y = origin[1] + placementOffset(spec.type);
     this.actions.preview({ ...spec, x: axis(0), y, z: axis(2) });
     this.origin = origin;
   }
@@ -114,11 +132,19 @@ export class PlacementControls {
     this.actions.preview({ ...this.spec(), at });
   }
 
-  preview(c?: CustomComponent, snap = true, origin?: CustomComponent["p"]): void {
-    this.origin = origin && c?.t === "platform" ? [origin[0], origin[1] - placementPlatformThickness / 2, origin[2]] : origin;
-    if (!c) { delete this.panel.dataset.placing; return; }
+  preview(c?: CustomComponent, snap = true, origin?: CustomComponent["p"], type?: Placement["type"]): void {
+    if (!c || !type) { delete this.panel.dataset.placing; this.origin = undefined; return; }
+    this.origin = origin && [origin[0], origin[1] - placementOffset(type), origin[2]];
     this.panel.dataset.placing = "true";
-    this.kind.value = c.t === "crate" ? c.kind ?? "wood" : c.t;
+    this.kind.value = type === "crate" ? c.kind ?? "wood" : type;
+    this.hint.textContent = c.t === "spinbridge" ? "XYZ marks the hinge. Spin to lower the bridge toward +X." :
+      c.t === "platform" ? "XYZ marks the centre of the block." :
+      c.t === "wallpath" ? "XYZ marks the base. Double-click in a work view to edit the path." :
+      c.t === "slotstep" ? "XYZ marks the extended top. The slot sits on the −Z side before yaw." :
+      c.pickupLift ? "Click the loading floor. XYZ marks the midpoint. The low stop is 0.5 m above the floor." :
+      c.t === "mover" && c.axis === "y" && !c.orbit ? "XYZ marks the midpoint. Click a floor to rest the low stop on it." :
+      c.t === "mover" ? "XYZ marks the top at the centre of travel. Set motion after placing." :
+      placementOffset(type) ? "XYZ marks the top of the deck." : "XYZ marks the base.";
     this.snap.checked = snap;
     this.coords.forEach((input, i) => {
       if (input.valueAsNumber !== c.p[i]) input.value = String(c.p[i]);

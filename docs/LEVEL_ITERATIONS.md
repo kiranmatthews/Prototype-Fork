@@ -25817,3 +25817,41 @@ to a 22/22 clear in 75.68 s with the gem, no deaths and no console
 or asset errors. The surface scans found no overlapping opaque faces
 within 2 mm on the revised approach, at the bell or on the bridge.
 The level validator and TypeScript passed.
+
+## 2027-01-01 — Native platforms and walls in the level editor
+
+About **13 minutes from the prompt to the first playable build** and
+**28 minutes to the first full browser round trip**. The follow-up pass
+covered live motion controls, collision, structural edits and recovery.
+
+The [editor palette](EDITOR_PLAYTEST.md#designing-moving-and-timed-obstacles)
+and Add object now use the same native pieces. Double-click a mover to
+edit travel with cyan handles. Gold handles size the deck. Select a row
+of movers to synchronise their travel or spread their phases around
+one cycle. Pick vanishing or retracting steps in order to give them
+consecutive turns on one clock. Conversion preserves the top of a
+block when its new type uses a different origin.
+
+A pickup lift can be placed on a solid waiting floor. Moving its upper
+stop leaves the pickup height alone. Adding or deleting other pieces
+keeps riders on unchanged decks, including when hanging or grinding.
+
+The first collision run exposed a rear grab that pushed the rider
+through an isolated retracting step. The back now stays at the slot
+and the front lip carries a hanging rider. A hidden step leaves no
+floor behind the slot. Rising jumps meet the modelled bottom of the
+deck, including thin slabs and thick blocks. Visible wall caps can be
+walkable. Swept contact follows the bevel and end caps of a curved wall,
+even where two faces meet on the inside of a bend. Existing barrier
+defaults stay in effect for older levels.
+
+The native fixture covered 68 side approaches and 22 top and underside
+pairs. Another 200 approaches covered both sides and ends of a bendy
+wall, checking clearance against the triangles at each of 2,000 frames.
+The moving-platform suite checked 128 contacts and the ramp test
+covered 171 contacts across current and recorded movement. At MAX/native,
+Chromium placed all 21 presets in a user course and checked the controls,
+undo, redo, file export, import and reload. The rider travelled with the
+converted spawn deck and landed on the catch platform when the deck
+vanished. TEST kept the rider and all the mechanisms in the course. The
+browser reported no errors. Course layouts and movement tuning are unchanged.

@@ -5,9 +5,9 @@
 //
 // What is asserted:
 //   · every station of timed steps in every level source (two or more of one
-//     kind a body moves between directly) runs on one clock (cycle, phase, turns) and takes whole
-//     turns, so every handover is exact; a custom on-share (`amp`) appears only
-//     where nothing hands over (a lone pad, or a set all on one turn);
+//     kind a body moves between directly) takes exact whole turns on one clock.
+//     A custom on-share (`amp`) is for a lone pad or a single-turn set. Such
+//     sets may form an overlapping wave with deliberately staggered phases.
 //   · the normaliser accepts turns and slot steps and refuses broken ones;
 //   · in the running level a pair and a three-turn chase hand over in ONE frame,
 //     every frame, for many rounds and at any frame rate: never two turns solid
@@ -52,7 +52,18 @@ await withSkateRuntime(async ({ server, THREE, Level, player: p, level: stock, C
     for (const station of stations.values()) {
       if (station.length < 2) continue;
       const name = `${id}: ${kind}s ${station.map(c => c.nm ?? `@${c.p.map(v => +v.toFixed(1))}`).join(', ')}`;
-      const clock = c => JSON.stringify([c.cycle ?? 4, c.phase ?? 0, c.beats ?? 2]);
+      // Custom shares can be staggered to keep successive landings open
+      // together. Only exempt a phase offset when the entire set has a
+      // common solid interval. Mixed duty and turn patterns still fail.
+      const first = station[0];
+      const phase = c => c.phase ?? 0;
+      const wave = kind === 'phasepad' && first.amp !== undefined &&
+        station.every(c => c.amp === first.amp && (c.beat ?? 0) === (first.beat ?? 0)) &&
+        station.some(start => station.every(c => {
+          const elapsed = phase(c) - phase(start);
+          return elapsed - Math.floor(elapsed) < c.amp;
+        }));
+      const clock = c => JSON.stringify([c.cycle ?? 4, wave ? 0 : phase(c), c.beats ?? 2]);
       assert.ok(station.every(c => clock(c) === clock(station[0])), `${name}: one station runs on one clock (cycle, phase, turns)`);
       const turns = new Set(station.map(c => c.beat ?? 0));
       if (turns.size > 1) multiTurnStations++;
@@ -61,7 +72,12 @@ await withSkateRuntime(async ({ server, THREE, Level, player: p, level: stock, C
           `${name}: a custom on-share would overlap or gap the next turn; it is only for steps that never hand over`);
     }
   }
-  assert.ok(checkedSteps >= 40 && multiTurnStations >= 8, `every source was read (${checkedSteps} timed steps, ${multiTurnStations} stations that take turns)`);
+  // Prototype courses come and go. Verify coverage against the loaded
+  // sources, without fixing a minimum roster of particular stations.
+  const authored = sources.flatMap(([, data]) => data.components.filter(c => c.t === 'slotstep' || c.t === 'phasepad'));
+  assert.equal(checkedSteps, authored.length, 'all authored timed steps were checked');
+  assert.ok(multiTurnStations > 0 && authored.some(c => c.t === 'slotstep') && authored.some(c => c.t === 'phasepad'),
+    'loaded the source set with both mechanisms and whole-turn handovers');
 
   const level = (name, components, extra = {}) => {
     const data = { v: 1, name, spawn: [-30, 0.1, 0], killY: -30, components: [
@@ -184,7 +200,16 @@ await withSkateRuntime(async ({ server, THREE, Level, player: p, level: stock, C
         assert.ok(Math.abs(A.out + B.out - 1) < 1e-9, 'one step comes out exactly as the other goes in: the depth out never changes');
         for (const s of [A, B]) {
           assert.equal(l.groundMeshes.includes(s.mesh), s.out > 0.02, 'a floor only while some of it is out');
-          assert.ok(Math.abs(s.mesh.position.z + (1 - s.out) * 6) < 1e-9, 'slid into the wall by what is not out');
+          if (s.out > .02) {
+            const bounds = new THREE.Box3().setFromObject(s.mesh);
+            const { uv, normal, position } = s.mesh.geometry.attributes;
+            for (let j=0; j<uv.count; j++) if (normal.getY(j) > .9) {
+              const fromLip = position.getZ(j) > 3 ? 0 : s.out;
+              assert.ok(Math.abs(uv.getY(j)-fromLip)<1e-6,'wood grain must slide with the leading edge');
+            }
+            assert.ok(Math.abs(bounds.min.z + 3) < 1e-6, 'the floor ends at the wall, never behind it');
+            assert.ok(Math.abs(bounds.max.z + 3 - s.out * 6) < 1e-6, 'leading lip travels by the full slide');
+          }
         }
       }
       // The clock: A is out for the first half of each round, recedes over the first second of the second half.

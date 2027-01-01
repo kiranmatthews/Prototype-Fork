@@ -77,6 +77,11 @@ press **R3** to pick or use **Add object** to place one near the rider or at
 the pointer. **M** hides the tools. Skydive should always start with the
 [in-page editor API](docs/EDITOR_PLAYTEST.md), even with the tools hidden.
 
+To [build a moving or timed section](docs/EDITOR_PLAYTEST.md#designing-moving-and-timed-obstacles),
+choose **Add object** or select an existing block and use **Convert to**.
+Double-click a moving platform in a work view and drag the cyan travel handles.
+Shift-select vanishing pads or retracting steps in order and choose **Take turns**.
+
 Press **M** to show or hide the debug tabs, including during startup and level
 transitions. Open **MENU** to pick a level. If you select several destinations
 while the game is loading, the last selection opens when the current load ends.
