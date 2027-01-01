@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#06292e">
+    <title>Coconut Joe · Face Lab · Bone Man</title>
+    <link rel="icon" href="data:,">
+  </head>
+  <body>
+    <main>
+      <div id="stage">
+        <canvas id="model" aria-label="Coconut Joe. Drag to orbit and scroll to zoom." tabindex="0"></canvas>
+        <p id="loading" role="status">Loading Joe…</p>
+      </div>
+      <header>
+        <a href="./labs/" class="back"><svg viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M4 12h17"/></svg> Labs</a>
+        <a href="./?playtest&amp;level=beachfront&amp;cutscene=coconut-joe" target="_blank" rel="noopener" id="scene">Play in game <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+        <button id="rig" aria-controls="controls" aria-expanded="false">
+          <svg viewBox="0 0 24 24"><path d="M3 7h10m4 0h4M3 17h4m4 0h10"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></svg>
+          Face controls
+        </button>
+      </header>
+      <section class="lockup" aria-label="Character">
+        <h1>Coconut <span>Joe</span></h1>
+        <div>Face Lab</div>
+      </section>
+      <section id="view" aria-label="View">
+        <div class="stack">
+          <button data-angle="0" title="Face the camera (1)">Front</button>
+          <button data-angle="40" title="Three-quarter view (2)">40°</button>
+          <button data-angle="90" title="Profile (3)">Side</button>
+        </div>
+        <div class="stack zoom">
+          <button id="closer" title="Zoom in (+)" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+          <button id="fit" title="Fit in view (0)" aria-label="Fit in view"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5"/></svg></button>
+          <button id="wider" title="Zoom out (-)" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        </div>
+        <button id="clean" title="Hide controls (H). Double-click to restore." aria-label="Hide controls">
+          <svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM3 3l18 18"/><path d="M9.5 10a3.2 3.2 0 0 0 4.5 4.5"/></svg>
+        </button>
+      </section>
+      <footer>
+        <output id="line" aria-live="off" hidden></output>
+        <div class="takes" role="group" aria-label="Performance">
+          <button data-take="dialogue" aria-pressed="true">Dialogue</button>
+          <button data-take="reactions" aria-pressed="false">Reactions</button>
+        </div>
+        <section class="transport" aria-label="Playback">
+          <button id="play" disabled title="Play (Space)" aria-label="Play">
+            <svg class="play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z"/></svg>
+            <svg class="pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6ZM14 4h4v16h-4Z"/></svg>
+          </button>
+          <div id="steps">
+            <button id="prev" title="Previous frame (←)" aria-label="Previous frame"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7Z"/></svg></button>
+            <button id="next" title="Next frame (→)" aria-label="Next frame"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7Z"/></svg></button>
+          </div>
+          <div class="timeline">
+            <div><b id="title"></b><output id="time"></output></div>
+            <input type="range" min="0" step="1" id="scrub" value="0" aria-label="Frame">
+          </div>
+          <button id="loop" title="Loop (L)" aria-label="Loop" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M3 11a6 6 0 0 1 6-6h10m-3-3 3 3-3 3m5 5a6 6 0 0 1-6 6H5m3 3-3-3 3-3"/></svg>
+          </button>
+          <button id="captions" title="Captions (C)" aria-label="Captions" aria-pressed="true">CC</button>
+          <select id="speed" aria-label="Playback speed" title="Playback speed">
+            <option value="0.25">¼×</option>
+            <option value="0.5">½×</option>
+            <option value="1" selected>1×</option>
+          </select>
+        </section>
+      </footer>
+    </main>
+    <aside id="controls" hidden aria-label="Face controls">
+      <div class="heading"><h2>Face controls</h2>
+        <button id="still" aria-label="Save transparent PNG" title="Save transparent PNG">
+          <svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
+        <button id="close" aria-label="Close controls"><svg viewBox="0 0 24 24"><path d="m6 6 12 12m-12 0L18 6"/></svg></button></div>
+      <div class="fields">
+        <select id="preset" aria-label="Isolate a pose"></select>
+        <button id="release">Reset</button>
+        <input id="pose-file" type="file" accept=".json,application/json" hidden>
+        <button id="load" title="Load pose from JSON" aria-label="Load pose">
+          <svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>
+        </button>
+        <button id="save" title="Save current pose as JSON" aria-label="Save pose">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>
+        </button>
+      </div>
+      <p id="guide" role="status"></p>
+      <div id="channels"></div>
+    </aside>
+    <script type="module" src="./src/coconutJoeLab/main.ts"></script>
+  </body>
+</html>

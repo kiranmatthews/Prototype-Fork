@@ -9,7 +9,8 @@ import type { Player } from '../player';
 import { silverSecondaryLabel } from '../secondaryText';
 import { DialoguePerformance } from '../stormDialogue/performance';
 import { faceComparisonControls } from '../stormDialogue/faceComparison';
-import { CutsceneActorInstance } from './actorRig';
+import { CutsceneActorInstance, sampleTransformKeys } from './actorRig';
+import type { CoconutJoeActor } from './coconutJoeActor';
 import {
   evaluateCutsceneCamera,
   type EvaluatedCameraPose,
@@ -227,7 +228,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
   voice.dataset.stormDialogue = '';
   root.append(voice);
 
-  const cast: CutsceneActorInstance[] = [];
+  const cast: Array<CutsceneActorInstance | CoconutJoeActor> = [];
   const lights: LightInstance[] = [];
   const anchors = new Map<string, THREE.Vector3>();
   let subtitles: readonly SubtitleCue[] = [];
@@ -257,7 +258,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
     if (!ready || closed || takes.length < 2) return;
     const index = takes.findIndex(entry => entry.id === activeTakeId);
     activeTakeId = takes[(index + direction + takes.length) % takes.length].id;
-    for (const actor of cast) actor.setActiveTake(activeTakeId);
+    for (const actor of cast) if (actor instanceof CutsceneActorInstance) actor.setActiveTake(activeTakeId);
     labelTake();
     onTake?.(activeTakeId);
     const t = voice.paused ? voice.currentTime : playhead;
@@ -426,17 +427,28 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
       ...loadedSeq.actors.filter(a => a.role === 'primary-player'),
       ...loadedSeq.actors.filter(a => a.role !== 'primary-player'),
     ];
+    const skaters: CutsceneActorInstance[] = [];
     for (const spec of orderedSpecs) {
-      cast.push(new CutsceneActorInstance({
+      if (spec.appearance.head === 'coconut-joe') {
+        const { CoconutJoeActor } = await import('./coconutJoeActor');
+        if (closed) return;
+        const joe = await CoconutJoeActor.spawn(spec, scene);
+        if (closed) { joe.dispose(); return; }
+        cast.push(joe);
+        continue;
+      }
+      const skater = new CutsceneActorInstance({
         spec,
         scene,
         primaryPlayer: player,
         primaryBinding: binding,
         idleClip,
         sampleGroundY,
-      }));
+      });
+      cast.push(skater);
+      skaters.push(skater);
     }
-    const primaryActor = cast[0];
+    const primaryActor = skaters[0];
 
     // Load heads, speech cues, and performance tracks in parallel.
     const takeChoices = takes.length > 0
@@ -445,7 +457,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
 
     const primarySpeechFile = primaryActor.spec.speechFile;
     const [heads, speechData, takeTracks] = await Promise.all([
-      Promise.all(cast.map(actor => actor.prepareHead())),
+      Promise.all(skaters.map(actor => actor.prepareHead())),
       primarySpeechFile ? readJson(primarySpeechFile) : Promise.resolve(null),
       takeChoices.length > 0
         ? Promise.all(takeChoices.map(entry => readJson(entry.file)))
@@ -459,11 +471,11 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
       ? loadedSeq.subtitles
       : (speechData?.subtitles ?? []);
 
-    for (const actor of cast) actor.captureRestEarPivot();
+    for (const actor of skaters) actor.captureRestEarPivot();
 
     // Bind performances to primary hero (and any supporting actors that define their own performanceFile).
     if (speechData && takeTracks.length > 0) {
-      for (const actor of cast) {
+      for (const actor of skaters) {
         if (actor !== primaryActor && !actor.spec.sharePrimaryPerformance) continue;
         const perfMap = new Map<string, DialoguePerformance>();
         takeTracks.forEach((track, i) => {
@@ -473,7 +485,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
       }
     }
 
-    for (const actor of cast) {
+    for (const actor of skaters) {
       if (actor === primaryActor || actor.spec.sharePrimaryPerformance || !actor.spec.performanceFile) continue;
       const [trackData, actorSpeech] = await Promise.all([
         readJson(actor.spec.performanceFile),
@@ -535,8 +547,21 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
       heroHeadCenter.copy(anchors.get(`actor:${primaryActor.id}:head`) ?? primaryActor.player.group.position);
     }
 
+    const origin = primaryActor.player.group.position.clone();
+    const heroSpec = primaryActor.spec;
+    // A blocked primary can start away from the player's mark. Establish
+    // the floor there once, for the cameras and the whole cast. Sampling
+    // terrain again during a jump would pull the trajectory off its keys.
+    if (heroSpec.snapToGround && heroSpec.transformKeys?.length && sampleGroundY) {
+      const first = sampleTransformKeys(heroSpec.offset,heroSpec.yawDeg,heroSpec.transformKeys,0);
+      const mark = new THREE.Vector3().fromArray(first.offset).applyQuaternion(stageQuat).add(origin);
+      const height = sampleGroundY(mark.x,mark.z,origin.y);
+      heroHeadCenter.y += height-origin.y;
+      origin.y = height;
+      primaryActor.plantDeck(mark.setY(height),first.yawDeg);
+    }
     stage = {
-      origin: primaryActor.player.group.position.clone(),
+      origin,
       quaternion: stageQuat,
       heroHeadCenter,
       heroHeadHeight,
@@ -564,9 +589,10 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
 
       // 2. Pose all supporting actors in stage space.
       for (let i = 1; i < cast.length; i++) {
-        cast[i].sample(time, stage, anchors);
-        turnForComparison(cast[i]);
-        cast[i].writeAnchors(anchors);
+        const actor = cast[i];
+        actor.sample(time, stage, anchors);
+        if (actor instanceof CutsceneActorInstance) turnForComparison(actor);
+        actor.writeAnchors(anchors);
       }
 
       // 3. Compute cast group-center anchor for wide multi-character shots.
