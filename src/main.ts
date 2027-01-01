@@ -2872,7 +2872,7 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
     paused = false;
     try {
       await prepareActivePresentationAssets();
-      if (destination.progressKey === 'beachside-run') introLevel = level;
+      if (destination.openingScene) introLevel = level;
     } catch (error) {
       // The destination is already live beneath the menu. A failed asset or
       // lazy-module load must not
@@ -2883,7 +2883,9 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
     }
     gameFlow.hide();
   }).then(() => {
-    if (level === introLevel) return openStormDialogue();
+    if (level === introLevel && destination.openingScene) {
+      return openStormDialogue(DEFAULT_STORM_TAKE, false, destination.openingScene);
+    }
   });
 }
 
@@ -3928,11 +3930,23 @@ async function openStormDialogue(
     const groundRay = new THREE.Raycaster();
     const groundOrigin = new THREE.Vector3();
     const groundDown = new THREE.Vector3(0, -1, 0);
+    let stageMark;
+    if (sequence === 'bumba-man' && current.id === 'utu-boys') {
+      // Put the bikes at their entrance marks without starting the fight.
+      owner.boss?.present(1);
+      // Look along the highway. Rotate about the midpoint of the two
+      // actors' opening marks, keeping the deck clear of the tow chain.
+      const yaw = -1.35;
+      const position = new THREE.Vector3(5.68, 0, -.45)
+        .applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(owner.spawnPos);
+      position.z += 1.78;
+      stageMark = { position, yaw };
+    } else if (isJoeScene(sequence) && current.id === 'beachfront') {
+      stageMark = { position: owner.spawnPos.clone(), yaw: Math.PI };
+    }
     stormCutscene = startStormCutscene({
       player, scene, camera, binding: playerAnimationBinding,
-      take, compare, sequence, cameraMode,
-      stageMark: isJoeScene(sequence) && current.id === 'beachfront'
-        ? { position: owner.spawnPos.clone(), yaw: Math.PI } : undefined,
+      take, compare, sequence, cameraMode, stageMark,
       sampleGroundY: (x, z, fallbackY) => {
         groundOrigin.set(x, fallbackY + 2.5, z);
         groundRay.set(groundOrigin, groundDown);
@@ -3949,8 +3963,8 @@ async function openStormDialogue(
         if (isJoeScene(sequence)) coastPost?.setPortraitInk(false);
         if (!restart || level !== owner) return;
         if (isJoeScene(sequence)) {
-          // This optional scene borrows the current run, including the
-          // rider's checkpoint and collection state. Resume in place.
+          // Resume the current run in place, preserving the boss entrance,
+          // checkpoint and collection state.
           input.armMenuReleaseGuard();
           acc = 0;
           return;
@@ -5558,6 +5572,13 @@ function advanceFrame(nowMs: number): void {
     return;
   }
   if(launchReview)launchReview.advance=0;
+  if (stormCutsceneOpening) {
+    // Keep the fight and run timer stopped while the sequencer loads.
+    input.update();
+    input.consumeEdges(true);
+    acc = 0;
+    return;
+  }
   if (stormCutscene) {
     input.update();
     stormCutscene.update();

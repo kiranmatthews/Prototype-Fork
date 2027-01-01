@@ -45,7 +45,7 @@ const start = root.locator('button').first();
 const skip = root.locator('[data-input-action="cutsceneSkip"]');
 const state = () => page.evaluate(() => {
   const g = window.__game, p = g.player, l = g.getLevel();
-  return {level: g.getCurrentLevel().id, position: p.pos.toArray(), start: l.spawnPos.toArray(),
+  return {level: g.getCurrentLevel().id, position: p.pos.toArray(), start: l.spawnPos.toArray(), grounded: p.grounded,
     bank: l.currentSpawn.toArray(), checkpoint: !!l.activeCheckpoint, preview: p.animationPreviewActive,
     head: p.characterHeadStyle, blocked: g.gameFlow.blocksGameplay};
 });
@@ -59,7 +59,10 @@ async function atStart(level) {
   assert.equal(s.checkpoint, false);
   assert.deepEqual(s.start, s.bank);
   assert.ok(Math.hypot(s.position[0] - s.start[0], s.position[2] - s.start[2]) < .03);
-  assert.ok(Math.abs(s.position[1] - s.start[1]) < .25, 'grounded at the level entrance');
+  // Spawn marks can sit above the deck. A frame after Skip the rider may
+  // already have landed directly below the mark.
+  assert.ok(Math.abs(s.position[1] - s.start[1]) < .25 ||
+    (s.grounded && s.position[1] < s.start[1] && s.position[1] >= s.start[1] - 1), 'grounded at the level entrance');
   return s;
 }
 async function fromLab() {
@@ -206,12 +209,15 @@ try {
   await fromLab();
   await root.locator('button').last().click();
   await atStart(level);
+  // Only the original beach has a replay pad. The campaign course starts on the boardwalk.
+  const replayPad = await checkPad(page, root, start, atStart);
+  const comparison = await checkComparison(page, url, root, start, atStart);
   await page.evaluate(() => { window.stormTestVoice = false; window.__game.switchLevel('test'); });
   await fromLab();
   await root.locator('button').last().click();
   await atStart('test');
 
-  // Enter Beachside Run through the ordinary Level Select on the campaign map.
+  // Enter Banana Bay through the ordinary Level Select on the campaign map.
   await page.evaluate(() => {
     window.stormTestVoice = false;
     const g = window.__game;
@@ -229,10 +235,11 @@ try {
   }
   await start.waitFor({state: 'visible', timeout: 180000});
   assert.equal(await root.getAttribute('data-take'), 'avatar', 'the campaign intro uses the ElevenLabs performance');
+  assert.equal(await page.evaluate(() => window.__game.getCutsceneDiagnostics()?.sequenceId), 'rusty_rails');
+  const campaignBeach = (await state()).level;
+  assert.equal(await page.evaluate(() => window.__game.campaign.recommendedMapLevelKey()), 'beachside-run');
   await page.keyboard.press('Escape');
-  await atStart('beachfront');
-  const replayPad = await checkPad(page, root, start, atStart);
-  const comparison = await checkComparison(page, url, root, start, atStart);
+  await atStart(campaignBeach);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({level, checkpointDistance: checkpoint, performanceCheck, replayPad, comparison, ...proof,
     exits: ['keyboard', 'north button after checkpoint', 'natural end', 'on-screen Skip', 'Carlisle Coast', 'campaign level select']}));

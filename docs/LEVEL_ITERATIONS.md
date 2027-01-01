@@ -26558,6 +26558,16 @@ note. They keep the same centres with a fifth less diameter and a
 slightly flattened lower rim. Both eyes blink together in speech.
 Joe saves one wink for the end.
 
+## 2027-01-01 — The Utu Boys and Banana Bay · Campaign openings
+
+The first campaign wiring was playable two minutes after the placement
+request. The first clear two-shot took ten minutes. Joe delivers **BUMBA
+Man!** on the slab in Quagmire Caverns before the bikes arrive. The
+encounter shows their starting positions without advancing the fight.
+Storm delivers the boilene line on the campaign boardwalk in Motu Motu.
+Both openings follow the campaign destinations in Level Select and on
+the Island Map. The original beach still hosts **One Little Pop**.
+
 ## 2027-01-01 — Native traversal in the level editor and Skydive
 
 About 24 minutes from the brief to the first playable browser build.

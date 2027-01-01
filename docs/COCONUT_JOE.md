@@ -4,12 +4,15 @@ Joe is a floating coconut head. Both sockets and the mouth are empty.
 His brows, lips and the tilt of his shell carry the performance. Bone Man
 is the skater in both scenes.
 
-- [BUMBA Man!](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=beachfront&cutscene=bumba-man) · Joe winds up Bone Man, then laughs as the skater scoops up his board.
+- [BUMBA Man!](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=utu-boys&cutscene=bumba-man) · Joe winds up Bone Man, then laughs as the skater scoops up his board.
 - [One Little Pop](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=beachfront&cutscene=coconut-joe) · Joe's lesson goes a little too well.
 - [Face Lab](https://kiranmatthews.github.io/Prototype-Fork/coconut-joe.html?take=challenge) · Watch the entire delivery on Joe alone.
 
-Find all three in Character Lab under **Coconut Joe**. Both scenes use the
-start of Banana Bay. Finishing or skipping returns to the run.
+Find all three in Character Lab under **Coconut Joe**. Enter **The Utu Boys**
+on Quagmire Caverns to see **BUMBA Man!** before the fight. On Motu Motu,
+**Banana Bay** opens with [Storm's boilene line](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=banana-bay-greybox&cutscene=storm).
+The Island Map and Level Select use the same openings. Finishing or skipping
+returns control to the player. **One Little Pop** stays on the original beach.
 
 ## Direct a performance
 
@@ -18,7 +21,7 @@ server's base URL.
 
 | Path | What to look for |
 | --- | --- |
-| `?playtest&level=beachfront&cutscene=bumba-man` | The five-shot challenge. The board taps the sand at 6.30 s and reaches Bone Man's glove at 6.70 s. |
+| `?playtest&level=utu-boys&cutscene=bumba-man` | The five-shot challenge. The board taps the slab at 6.30 s and reaches Bone Man's glove at 6.70 s. |
 | `coconut-joe.html?take=challenge` | **Bumba** plays the 10.6 s Denzel take. Try **Play in game** to see it in context. |
 | `coconut-joe.html?take=challenge&t=3.84&yaw=40` | Step from the held B through the release and the second lip seal. |
 | `?playtest&level=beachfront&cutscene=coconut-joe` | Listen for the board hitting the ground just as Bone Man takes off. |
@@ -165,7 +168,7 @@ both implementations and run the master comparison below.
   and [speech keys](../src/character/coconutJoe/oneLittlePop.ts) are
   sampled from absolute time. The mix with quiet surf and the board cue
   is the scene clock. The lab uses the same voice alone.
-- [DeckStance](../src/cutscene/deckStance.ts) fits the board to the sand,
+- [DeckStance](../src/cutscene/deckStance.ts) fits the board to the ground,
   the soles to the curved grip and the tail strike to the rear axle. The
   preview borrows the skater. Its fitted shoes and shorts use temporary
   geometry and are released on exit. The animation leaves skating physics,

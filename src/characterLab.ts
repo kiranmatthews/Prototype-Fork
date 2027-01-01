@@ -381,13 +381,13 @@ class CharacterLab implements CharacterLabHandle {
     ));
     this.refreshHeadStyleButtons();
 
-    // The scene is blocked on the open sand at the Banana Bay start.
+    // Open the performances on their own stages.
     // Leave the running level and Character Lab adjustments in this tab.
     this.panel.appendChild(element('div', 'clab-section', 'Coconut Joe'));
     const joe = element('div', 'clab-actions');
     for (const [title, path] of [
       ['One Little Pop', '?playtest&level=beachfront&cutscene=coconut-joe'],
-      ['BUMBA Man!', '?playtest&level=beachfront&cutscene=bumba-man'],
+      ['BUMBA Man!', '?playtest&level=utu-boys&cutscene=bumba-man'],
       ['Face Lab', 'coconut-joe.html'],
     ]) {
       const link = element('a', 'clab-button', title);

@@ -79,6 +79,8 @@ export interface CampaignLevelDefinition {
   fallbackLevelId?: string;
   /** Player-facing name, independent of editor/debug naming. */
   name: string;
+  /** Play once on entry from the island map or Level Select. */
+  openingScene?: 'rusty-rails' | 'bumba-man';
   /** Legacy field: the gold-medal benchmark, in seconds. */
   relicTime: number;
   /** Stable island identity used by the world-map camera and progress ledger. */
@@ -385,7 +387,7 @@ const LEGACY_CAMPAIGN_MAP_HUBS: readonly CampaignLevelDefinition[] = [
 const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: string }> = {
   'shore-thing': {name:'Shore Thing',levelId:'shore-thing',tutorial:true},
   'treehouse-trail': {name:'Treehouse Trail'},
-  'beachside-run': {name:'Banana Bay'},
+  'beachside-run': {name:'Banana Bay',openingScene:'rusty-rails'},
   'rumblewater-run': {name:'Ripcord River',relicTime:96},
   'jungle-cup': {name:'Motu Beach Invitational',boss:false,competition:true},
   jungle: {name:'Jungle Ruins',colouredGem:'green'},
@@ -418,7 +420,7 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   // (the clean way through reads 90 to 93 s for the route bot, with the clock stopped by the boxes on it; gold is that and a seventh)
   nightworks: {name:'Torchlight Trouble',relicTime:105},
   'quagmire-race': {name:'Spaghetti Rails',levelId:'spaghetti-rails',placeholder:true,inactive:true,largeHub:true},
-  'quagmire-boss': {name:'The Utu Boys',levelId:'utu-boys',previewKey:'utu-boys',boss:true,relicTime:240},
+  'quagmire-boss': {name:'The Utu Boys',levelId:'utu-boys',previewKey:'utu-boys',boss:true,relicTime:240,openingScene:'bumba-man'},
   'secret-1': {name:'Sky Bridge',levelId:'sky',previewKey:'sky-bridge',secretRequirement:'medals-5'},
   'secret-3': {name:'The Ancient Gates',levelId:'jungle-gate-run',previewKey:'jungle-gate',secretRequirement:'medals-10'},
   'secret-4': {name:'Rolling Bones',levelId:'rolling-bones',previewKey:'rolling-bones',relicTime:118,secretRequirement:'gems-15'},

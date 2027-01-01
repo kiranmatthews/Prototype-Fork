@@ -187,6 +187,7 @@ async function start() {
     message = '';
     clip = take;
     const link = new URL(scene.href);
+    link.searchParams.set('level',clip==='challenge' ? 'utu-boys' : 'beachfront');
     link.searchParams.set('cutscene',clip==='challenge' ? 'bumba-man' : 'coconut-joe');
     scene.href = link.href;
     seek(0);

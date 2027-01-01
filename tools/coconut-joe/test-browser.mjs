@@ -173,8 +173,9 @@ try {
   await page.locator('[data-take="challenge"]').click();
   assert.equal((await api()).clip,'challenge');
   assert.equal(Number(await slider.getAttribute('max')), Math.round(challenge.metadata.duration * challenge.metadata.fps));
-  const newLink = await page.locator('#scene').evaluate(a=>new URL(a.href).searchParams.get('cutscene'));
-  assert.equal(newLink, 'bumba-man');
+  const newLink = new URL(await page.locator('#scene').evaluate(a => a.href));
+  assert.equal(newLink.searchParams.get('cutscene'), 'bumba-man');
+  assert.equal(newLink.searchParams.get('level'), 'utu-boys');
   for (const cue of challenge.subtitles) {
     await page.evaluate(t=>window.__coconutJoe.seek(t), (cue.start+cue.end)*.5);
     await frame();
