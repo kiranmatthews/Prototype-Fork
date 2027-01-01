@@ -24426,6 +24426,36 @@ rider into live Nitro at 17/36. With both loads and the Nitro cleared,
 the rider had 25 crates at the end of the rail and 31 at the market.
 The final five still require a return to the east quay.
 
+## 2027-01-01 — Uga Ambush (Grey Box) Bonus · Two trips to the loft
+
+About **two minutes from follow-up to a playable layout** and **three
+minutes to the first 36-crate clear** in the 20-minute pass. The six
+easy market crates became a wooden arrow and five outlines on a timber
+loft. Follow the fruit up and left. Hit the loft switch to put the
+spring and its bindings on the far bank. Leave the arrow intact.
+
+The wharf switches load the rail and the market stair. The westbound
+grind hits a new switch that fills the loft, including the life crate.
+Brake at the market with 25 crates. Dismount, use the arrow a second
+time, clear the loft, then break the arrow for crate 31. Take the ferry
+east for the last five.
+
+Spinning or slamming through the arrow on approach earned 10/36 at
+the gate. Breaking it after the first launch or coasting through it
+on the way back earned 31/36. Four double-jump timings with a spin
+left all five loft crates out of reach. The gate stayed open in every
+case. Both immediate braking and braking 18 frames after the rail
+allowed a full clear.
+
+All 22 outlines had switches. All 252 player collision tests, 17,517
+floor samples and 198 ferry side sweeps passed. The surface scan found
+no competing deck faces. In the linked room, falls after 4 and 31 crates
+preserved the parent inventory and checkpoint. The successful retry
+banked 36. Coasting through the arrow and finishing banked only 31.
+At MAX (1600 × 900), the player could see the loaded loft and the intact
+arrow together while braking. The MENU run took 70 seconds and cleared
+all 36 without a death, bail or console error.
+
 ## 2027-01-01 — Tribal Run (Grey Box) Bonus · The Resonance Vault
 
 About **11 minutes from prompt to the first playable 52-box clear**.
