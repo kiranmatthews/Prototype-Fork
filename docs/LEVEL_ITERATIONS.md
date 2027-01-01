@@ -25723,3 +25723,56 @@ the lower route.
 Both keyboard and analog runs earned all 52 crates. In Chromium at MAX
 (1600 × 900), the final run earned the gem in 36.88 seconds with no
 deaths, bails, failed loads or console errors.
+
+## 2027-01-01 — Haunted Hassle (Grey Box) Bonus · Return ticket
+
+The first 29-box clear took **about three minutes** from the request.
+The first version still rewarded spinning on the way up. A second test
+found a way back to the ticket from the steel under car one. The first
+[clear without steel](../src/levels/haunted-hassle-greybox-bonus.json)
+took **about nine minutes**. Further playtests caught a shelf collision
+and a pair of targets crossing behind the BONUS lettering.
+
+At the entrance, bounce off the low crate, turn left and spin into the
+high roll. A double jump from the floor can still save it. Look for
+the same gold arrow over the powder train.
+
+Slide left under the counter and hit the till to reveal the spring.
+Ring the high bell before breaking the spring. That lights the return
+ticket and two stubs. Double jump onto the top TNT, then jump right
+from the rebound and land on the ticket. Turn left as it breaks and
+spin through both stubs. They sit lower and farther left to clear
+the heading. The blast calls three wooden cars. Ease off
+the stick for the short hop to the last one, then jump right at the
+top of its bounce. The striped passage stays open below the jackpot.
+
+All three steel bases are gone. The backward jump that once recovered
+the ticket missed in 18 trials from the track. The ticket bounce worked
+five frames either side of the TNT rebound's peak. The level check
+passed, all seven outlines have switches and the scan found no overlapping
+coplanar faces pointing the same way in the 956 static triangles.
+
+The [input tests](../tools/haunted-hassle-greybox/bonus.mjs) run with
+`node tools/haunted-hassle-greybox/play.mjs --booth`. Breaking the
+spring early left 26/29. Spinning through the return ticket left
+27/29 even after a charged crouch jump, a second jump and repeated
+spins below the stubs. Spinning through the last car left 23/29.
+Both mistakes together paid 21/29. The shortcut paid 2/29. All five
+reached the gate with no gem. The intended route paid 29/29 and the
+gem. All six stayed on foot with no deaths.
+
+The platform checks covered 153 top samples, 80 drops, 16 seam
+crossings, two risers and four low entrances. A jump 32 frames after
+the last car let the player's feet into the upper 19 cm of the prize
+shelf on the way up. A collision strip inside the rim now covers the
+quarter metre where the platform side stops short of the top. The
+[contact check](../tools/haunted-hassle-greybox/booth-checks.mjs)
+covers both ends. Of 26 jump timings, eight landed and 18 missed the
+shelf. None entered the block or caused a death. At all three low
+beams the model cleared the recessed edge by at least 17 cm.
+
+From MENU in Chromium at MAX (1280 × 720), the two early spins
+left 21/29 with no gem. The next run cleared 29/29 and earned the
+gem in 55.75 seconds. Neither run had a death or console error.
+The linked run with `--all --slide --bonus` returned 29 crates to
+the midway and finished with 142 + 29 = 171 and the gem.

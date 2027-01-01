@@ -27,6 +27,15 @@ export function checkBooth({ THREE, p, room, bonus, scene }, step) {
       Math.abs(b.max.x - right) < .001 && Math.abs(b.min.y - (top - h)) < .001 &&
       Math.abs(b.min.z - (z - d / 2)) < .001 && Math.abs(b.max.z - (z + d / 2)) < .001);
     assert(side && side.max.y > side.min.y, c.nm + ' has no solid side');
+    // A late jump off the last car can still be rising as the feet cross
+    // the gallery edge. Check the strip above the ordinary platform side.
+    if (c.nm === 'Big prize · upper gallery') {
+      for (const edge of [left, right]) {
+        assert(bonus.walls.some(b => b.min.x <= edge && b.max.x >= edge && b.min.z <= z && b.max.z >= z &&
+          b.min.y <= side.max.y + .001 && b.max.y >= top - .002 && b.max.y < top),
+          'Open gallery rim at ' + edge);
+      }
+    }
     if (c.crawlUnder) assert(bonus.crawlRoofs.includes(side), c.nm + ' lost its crawl clearance');
   }
 

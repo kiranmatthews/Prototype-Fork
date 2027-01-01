@@ -310,7 +310,7 @@ export async function play(env, data, args, driver = pilot) {
     await bonus.prepareJungleAssets();
     p.enterLevel('bonus-' + id);
     checkBooth(env, step);
-    for (const mode of ['shortcut', 'early', 'recover', 'full']) {
+    for (const mode of ['shortcut', 'early', 'spam', 'cars', 'rush', 'full']) {
       p.setCampaignRelics({ crystal: false, gem: false, combo: false });
       p.respawn(bonus, true);
       bonus.update(0);
