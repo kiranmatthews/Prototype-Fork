@@ -105,8 +105,10 @@ await withBlockworksRuntime(async r => {
     assert.ok(p.ttActive && l.timeTrial, 'Missed the stopwatch');
   }
   const direct = bonus && args.includes('--direct');
+  const rush = bonus && args.includes('--rush');
+  assert.ok(!rush || !direct, 'Choose the rushed crossing or the direct exit');
   const samples = bonus
-    ? runSpillway(r, { board, direct, retry: args.includes('--retry'), bellFirst: args.includes('--bell-first') })
+    ? runSpillway(r, { board, direct, rush, retry: args.includes('--retry'), bellFirst: args.includes('--bell-first') })
     : inputs(p, l, { from, all, board, keys, high, late, entry, mark });
   const cargo = () => p.cratesBroken - l.checkpoints.filter(cp => cp.active).length;
   const checkCurrent = bonus ? null : watchCurrent(l, source);
@@ -135,7 +137,7 @@ await withBlockworksRuntime(async r => {
   const total = l.totalCrates - l.bonusCrateTotal;
   if (bonus || to === 19) {
     assert.equal(p.state, 'finished', 'Did not enter the gate');
-    if (bonus ? !direct : from === 1 && all) assert.equal(p.cratesBroken, total, 'Missed a box');
+    if (bonus ? !direct && !rush : from === 1 && all) assert.equal(p.cratesBroken, total, 'Missed a box');
     if (!bonus && from <= 16) assert.equal(p.hasCrystal, all, 'Check the crystal detour');
   }
   if (trial) {

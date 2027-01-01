@@ -2,7 +2,7 @@
 // longer at the first stack doesn't change how to solve the hanging one.
 import { puzzleControls } from '../puzzle-controls.mjs';
 
-export function* runSpillway(r, { direct = false, retry = false, bellFirst = false, board = false } = {}) {
+export function* runSpillway(r, { direct = false, retry = false, bellFirst = false, board = false, rush = false } = {}) {
   const { p, l } = r;
   const { stepFor, until, check, crateNamed } = puzzleControls(r);
   const x = () => p.pos.x;
@@ -15,6 +15,21 @@ export function* runSpillway(r, { direct = false, retry = false, bellFirst = fal
     yield* stepFor(7, { ...steer(at), jumpHeld: true });
     yield steer(at);
   }
+
+  // Once the arrow is gone, try to steal the switch with a fully charged
+  // double jump and a spin. Try again from the higher eastern lip.
+  function* reachWithoutArrow(land) {
+    const target = high.mesh.position.x, floor = p.pos.y;
+    yield* stepFor(26, { jumpHeld: true });
+    yield {};
+    yield* stepFor(17, () => steer(target));
+    yield* stepFor(7, () => ({ ...steer(target), jumpHeld: true }));
+    yield* stepFor(14, () => ({ ...steer(target), spinHeld: true }));
+    check(Math.abs(x() - target) < .75 && p.pos.y > floor + 4, 'Short attempt at the high bell');
+    yield* wait(() => p.grounded, () => ({ ...steer(land), spinHeld: true }), 'Return without the arrow', 120);
+    check(!high.bangUsed && rewards.every(c => c.pending), 'Skipped the arrow');
+  }
+
   function* knock(at, label) {
     yield* tap(at);
     yield* wait(() => p.grounded, () => steer(at), label, 80);
@@ -25,6 +40,10 @@ export function* runSpillway(r, { direct = false, retry = false, bellFirst = fal
   const wing = crateNamed('Bell · meet the switch');
   const balcony = crateNamed('West balcony · high crossing');
   const cargo = crateNamed('Bell · ride down on the switch');
+  const arrow = crateNamed('Bell · save the arrow');
+  const high = crateNamed('Ring the high bell');
+  const east = crateNamed('East balcony · high crossing');
+  const rewards = l.crates.filter(c => c.pending && c.groupIds?.some(id => high.groupIds?.includes(id)));
   const trigger = crateNamed('Call the bell');
   const release = crateNamed('Bell · release the return spring');
   const spring = crateNamed('Return spring');
@@ -74,7 +93,7 @@ export function* runSpillway(r, { direct = false, retry = false, bellFirst = fal
       yield* stepFor(7, () => ({ ...brace(), jumpHeld: true }));
       yield { ...steer(64), spinHeld: true };
       yield* wait(() => p.grounded, () => ({ ...steer(mid() + 2.3 * dir), spinHeld: true }), 'Ring the bell', 100);
-      check(release.bangUsed && !spring.pending && !wing.pending, 'Missing the spring or landing');
+      check(release.bangUsed && !spring.pending && wing.pending, 'Check the spring and the unclaimed cargo');
     }
     yield* wait(() => dir * (mid() - 64) > 5.8, () => steer(mid() + 2 * dir), 'Ride to shore');
     yield* tap(mid() + 7 * dir);
@@ -104,13 +123,30 @@ export function* runSpillway(r, { direct = false, retry = false, bellFirst = fal
     yield* wait(() => p.grounded, () => ({ ...steer(54), jumpHeld: p.state === 'hang' }), 'Land on the west balcony');
     check(Math.abs(p.pos.y - balcony.box.min.y) < .1, 'Missed the west balcony');
     yield* stop(57.85, 'West pair', true);
-    yield* tap(62);
-    yield* wait(() => p.grounded, () => ({ ...steer(62), spinHeld: p.vVel < 0 }), 'Land beside the switch');
+    check(arrow.alive && !high.bangUsed && rewards.includes(wing) && rewards.includes(east) &&
+      rewards.every(c => c.pending), 'High bell cargo missing or available early');
+    yield* tap(61.96);
+    yield* wait(() => p.grounded, () => ({ ...steer(61.96), spinHeld: rush && p.vVel < 0 }), 'Land beside the arrow');
+    if (!rush) {
+      yield* tap(arrow.mesh.position.x);
+      yield* wait(() => p.vVel > 18, () => ({ ...steer(arrow.mesh.position.x), jumpHeld: true }), 'Ride the wooden arrow', 100);
+      yield* wait(() => p.grounded, () => ({ ...steer(p.vVel > 0 ? high.mesh.position.x : 61.96), spinHeld: p.pos.y > 21 }), 'Ring the high bell');
+      check(high.bangUsed && arrow.alive && rewards.every(c => !c.pending), 'High bell did not fill the crossing');
+    }
     yield* stop(65.85, 'Cross the lowered pier', true);
+    check(!arrow.alive && !cargo.alive, 'Missed the arrow');
     check(Math.abs(p.pos.y - wing.box.min.y) < .1, 'Missed the middle landing');
+    if (rush) {
+      yield* reachWithoutArrow(65.85);
+      yield* stop(65.85, 'Line up for the east balcony');
+    }
     yield* tap(71);
     yield* wait(() => p.grounded, () => ({ ...steer(71), spinHeld: p.vVel < 0 }), 'Land on the east balcony');
-    yield* stop(75, 'East pair', true);
+    if (rush) {
+      yield* stop(69.5, 'Try from the east lip');
+      yield* reachWithoutArrow(70);
+    }
+    yield* stop(75, 'East pyramid', true);
     yield* wait(() => x() > 76.4, { moveX: 1 }, 'Leave the balcony');
     yield* wait(() => p.grounded, () => steer(77.65), 'Rejoin the direct route');
   }
@@ -130,5 +166,7 @@ export function* runSpillway(r, { direct = false, retry = false, bellFirst = fal
     if (x() > 140 && board) check(p.freeSkate, 'Missed the board runout');
     return { moveX: 1, spinHeld: !board && i % 23 < 6, jumpHeld: board };
   }, 'Outlet');
-  if (!direct) check(p.cratesBroken === l.totalCrates, 'Missing boxes');
+  if (rush) {
+    check(!p.gemEarned && p.cratesBroken === l.totalCrates - rewards.length, 'Unexpected payout after losing the arrow');
+  } else if (!direct) check(p.cratesBroken === l.totalCrates, 'Missing boxes');
 }

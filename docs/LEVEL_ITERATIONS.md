@@ -25097,3 +25097,26 @@ Chromium at MAX (1280 × 800) confirmed 25/25 with the gem in 38.63
 seconds and 21/25 without it after the early cut. Both runs finished
 without deaths, bails, failed loads or console errors. The Dusty Road
 bonus tests, level validation and TypeScript passed.
+
+## 2027-01-01 — Limewire Lakes (Grey Box) Bonus · ring the high bell
+
+About **two minutes from prompt to the first 46-box clear** in this
+[bonus pass](../src/levels/waterfall-climb-greybox-bonus.json). The old
+crossing paid all six boxes for spinning straight through. Now each
+knock from the ferry lowers a breakable arrow along with the steel
+pier. The empty west shelf leaves room to stop and see the fruit curve
+up to the high switch. Use the arrow first, spin the switch, then break
+the arrow and its support on the way across. That switch fills two
+outlines on the pier and a pyramid of four one step higher on the east
+balcony.
+
+Spinning early left 40/46 with the exit open. Charged double jumps and
+spins from the pier and the higher balcony both fell short of the switch.
+The [input test](../tools/waterfall-climb-greybox/bonus.mjs) repeats
+those attempts with `--bonus --rush`. Both ferry switch orders, a missed
+pass and a board finish still gave 46/46. Skipping the switches gave 23.
+
+The level and platform checks passed, with no coplanar overlaps in
+145 sampled poses. An intentional fall restored the parent inventory.
+On separate finishes, Waterfall Climb banked 40 and 46 respectively.
+Chromium at MAX (1280 × 720) awarded the gem in 43.1 seconds.
