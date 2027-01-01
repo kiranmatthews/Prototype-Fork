@@ -25997,3 +25997,30 @@ gem. Breaking both setup crates early left the same eight prizes
 behind. All three runs finished without deaths or console errors.
 Entering from the parent and returning with all 29 gave 171/171
 and the gem with `node tools/haunted-hassle-greybox/play.mjs --all --slide --bonus`.
+
+## 2027-01-01 — Skydive platform controls in the running editor
+
+About **six minutes from the prompt to the first playable build** and
+**nine minutes to the first browser pass** with the inspector hidden.
+
+The [platform API](EDITOR_PLAYTEST.md#platform-controls-for-skydive)
+extends version 2. Inspect an ordered list to find compatible conversions
+and clock actions. The first piece sets the clock. The last stays selected.
+Changing a route and setting the two new radii uses one undo step.
+A locked piece or an incompatible route rejects the whole group.
+
+A reload check caught a stale floor reference. Converting a distant
+step rebuilt the floor under the rider. A second call in the same frame
+could then report no support. The player now checks for ground at the
+same height on the rebuilt course before handing control back. The
+contact tests also remove the supporting piece and check that the old
+reference is gone before the next simulation step.
+
+At MAX/native in Chromium, the hidden inspector test changed a mover
+into an orbit, enabled both pickup panels and checked landing support
+on straight and curved wall caps. It converted two blocks together,
+synchronised movers and sequenced a mixed row of vanishing and retracting
+steps. Undo restored the individual timing overrides. After a reload,
+the rider could turn the floor underfoot into a ferry, travel with it
+and undo that conversion without changing cameras. The browser console
+was clear.

@@ -1,6 +1,10 @@
 import { moverHandles, platformGuide } from "./editorPlatformGuide";
-import { canConvertDeck, convertDeck, deckDimension, deckVariants, fitsDeck, makePlatform, mechanismOffset, platformPresets } from "./editorPlatforms";
-import { editorField, editorNumber, liveCrateKind, pieceLabel, PlaytestTargets, type EditorTarget, type EditorValues,
+import {
+  canConvertDeck, convertDeck, deckDimension, deckVariants, fitsDeck, makePlatform, mechanismOffset,
+  platformControls, platformPresets, sequenceLabels, sequenceOptions, sequencePlatforms,
+  type DeckVariant, type PlatformFlag,
+} from "./editorPlatforms";
+import { editorField, editorNumber, liveCrateKind, pieceLabel, planPlatformEdit, platformAliases, PlaytestTargets, type EditorTarget, type EditorValues,
   type EditorSnapshot, type EditorView, type Placement, type PointerSample } from "./editorPlaytest";
 import { PlacementControls } from "./editorPlacement";
 import type { Player } from "./player";
@@ -2692,7 +2696,21 @@ export class Editor {
     this.showPlaytestStatus();
   }
 
-  selectTarget(target?: EditorTarget, repick = false): void {
+  private checkSelection(indices: number[]): void {
+    if (this.cancelScrub || this.editPointerId != null) throw new Error("Finish the current gesture first");
+    if (!indices.length || indices.length > this.data.components.length || new Set(indices).size !== indices.length ||
+        Array.from(indices).some(i => !Number.isInteger(i) || !this.data.components[i] || this.isLockedIdx(i)))
+      throw new Error("Choose distinct, unlocked component indices on this course");
+  }
+
+  selectTarget(target?: EditorTarget | number[], repick = false): void {
+    if (Array.isArray(target)) {
+      this.checkSelection(target);
+      this.cancelPlacement();
+      this.setSelection(target);
+      if (this.playtest) this.showPlaytestStatus();
+      return;
+    }
     if (target === "selected" || (!repick && target === undefined && (this.sel.length || this.placement || !this.playtest))) return;
     if (this.cancelScrub || this.editPointerId != null) throw new Error("Finish the current gesture first");
     let i: number;
@@ -2762,6 +2780,14 @@ export class Editor {
   inspectSelection() {
     const c = this.data.components[this.selected];
     const preview = this.placement?.piece;
+    const pieces = this.sel.map(i => this.data.components[i]);
+    const single = pieces.length === 1 && c;
+    const fields: EditorValues = Object.fromEntries([...this.selectionFields()].map(([key, f]) => [key, f.get()]));
+    const controls = single ? platformControls(single) : undefined;
+    if (controls?.axis) fields.axis = controls.axis.value;
+    if (controls) for (const [key, flag] of Object.entries(controls.flags)) fields[key] = flag.value;
+    const aliases = single ? Object.fromEntries(Object.entries(platformAliases(single))
+      .filter(([, key]) => Object.prototype.hasOwnProperty.call(fields, key))) : {};
     return {
       level: this.targetId, course: this.targetName, mode: "editor", view: this.view,
       selection: [...this.sel], index: this.selected, name: c?.nm || (c?.t === "crate" ? pieceLabel(c) : undefined),
@@ -2778,13 +2804,22 @@ export class Editor {
         ...(this.sel.length > 1 && { selectedPieces: this.sel.map(index => {
           const part = this.data.components[index];
           const renderState = this.lastDraw ? this.playtest!.renderState(index, this.camera, this.lastDraw) : "pending";
-          return { index, type: part.t, kind: part.kind ?? (part.t === "crate" ? "wood" : undefined),
+          const timing = part.t === "mover" ? { speed: part.speed ?? .6, phase: part.phase ?? 0 } :
+            part.t === "phasepad" || part.t === "slotstep" ? {
+              cycle: part.cycle ?? 4, turns: part.beats ?? 2, itsTurn: part.beat ?? 0, phase: part.phase ?? 0,
+              ...(part.t === "slotstep" ? { autoSlide: part.slide === undefined } : { customLitShare: part.amp !== undefined }),
+            } : undefined;
+          return { index, type: part.t, timing, kind: part.kind ?? (part.t === "crate" ? "wood" : undefined),
             position: part.p.slice(), renderState, rendered: renderState === "rendered" };
         }) }),
         liveFields: [...this.playtest.fields(this.selected)],
         saved: !this.pendingEdits && !this.sessionOnly && userLevelStorageHealthy(),
       }),
-      fields: Object.fromEntries([...this.selectionFields()].map(([key, f]) => [key, f.get()])),
+      fields, aliases,
+      options: {
+        ...(controls?.axis && { axis: controls.axis.choices }),
+        convertTo: this.conversionOptions(pieces), sequence: sequenceOptions(pieces),
+      },
       canUndo: !!this.undoStack.length, canRedo: !!this.redoStack.length,
       pending: this.pendingEdits, storageHealthy: userLevelStorageHealthy(),
     };
@@ -2812,27 +2847,66 @@ export class Editor {
     this.showPlaytestStatus();
   }
 
+  /** Run the same ordered actions as the selection panel, in a single
+   * validated transaction. Never silently filter a stale or locked member. */
+  editPlatforms(action: "convertTo" | "sequence", value: unknown, indices = this.sel): void {
+    this.checkSelection(indices);
+    const pieces = indices.map(i => this.data.components[i]);
+    if (action === "convertTo") {
+      const key = this.conversionOptions(pieces).find(k => k === value);
+      if (!key) throw new Error("Incompatible conversion. Check options.convertTo for this selection");
+      this.convertBlocks(indices, key);
+    } else {
+      const mode = sequenceOptions(pieces).find(k => k === value);
+      if (!mode) throw new Error("Incompatible sequence. Check options.sequence and the order of the selection");
+      sequencePlatforms(pieces, mode);
+    }
+    this.cancelPlacement();
+    if (!this.commit()) throw new Error(this.statusEl?.textContent || "Platform change rejected");
+    this.setSelection(indices);
+    if (this.playtest) this.showPlaytestStatus();
+  }
+
   /** One call, one normal editor transaction. Validate every field before
    * invoking any of the exact setters used by the visible inspector. */
   editSelection(values: EditorValues): void {
     if (!this.sel.length || this.sel.some(i => this.isLockedIdx(i))) throw new Error("Select an unlocked piece");
     if (this.cancelScrub || this.editPointerId != null) throw new Error("Finish the current gesture first");
-    const fields = this.selectionFields();
     if (!values || typeof values !== "object" || Array.isArray(values) || !Object.keys(values).length)
       throw new Error("Provide inspector fields and values");
-    const changes = Object.entries(values).map(([key, value]) => {
-      const field = fields.get(key);
-      if (!field) throw new Error("No editable field named " + key);
-      const current = field.get(), next = editorNumber(value, current);
-      if (!Number.isFinite(next) || Math.abs(next) > 100_000) throw new Error("Invalid value for " + key);
-      return { field, current, next };
-    });
-    if (changes.every(({ current, next }) => current === next)) return;
-    this.cancelPlacement();
-    for (const { field, current, next } of changes) if (next !== current) field.set(next);
-    const live = this.sel.length === 1 && Object.keys(values).every(k => this.playtest?.fields(this.selected).includes(k));
+    const index = this.selected, original = this.data.components[index];
+    const { inputs, draft } = this.sel.length === 1 ? planPlatformEdit(original, values) :
+      { inputs: new Map(Object.entries(values)), draft: undefined };
+    // A switch can expose new numeric rows (e.g. radius Z or pickup floor).
+    // Bind those setters to the draft. Invalid combinations leave the old
+    // object, any pending live edits and the undo stack untouched.
+    try {
+      if (draft) {
+        this.data.components[index] = draft;
+        this.renderProps();
+      }
+      const fields = this.selectionFields();
+      const changes = [...inputs].map(([key, value]) => {
+        const field = fields.get(key);
+        if (!field) throw new Error("No editable field named " + key);
+        const current = field.get(), next = typeof value === "boolean" ? NaN : editorNumber(value, current);
+        if (!Number.isFinite(next) || Math.abs(next) > 100_000) throw new Error("Invalid value for " + key);
+        return { field, current, next };
+      });
+      if (!draft && changes.every(({ current, next }) => current === next)) return;
+      this.cancelPlacement();
+      for (const { field, next } of changes) if (next !== field.get()) field.set(next);
+    } catch (error) {
+      if (draft) {
+        this.data.components[index] = original;
+        this.renderProps();
+      }
+      throw error;
+    }
+    const live = !draft && this.sel.length === 1 && [...inputs.keys()].every(k => this.playtest?.fields(index).includes(k));
     if (!(live ? this.commitInPlay("") : this.commit()))
       throw new Error(this.statusEl?.textContent || "Change rejected");
+    if (draft || original.t === "mover") this.renderProps();
   }
 
   enter(target: LevelEntry, initialData?: CustomLevelData, player?: Player, follow = false): void {
@@ -8583,24 +8657,32 @@ export class Editor {
 
   /** Only offer replacements that fit every selected block. Selection order,
    * group ownership, top elevations and the component indices stay intact. */
-  private deckConversionControl(): void {
-    const blocks = this.sel.map(i => this.data.components[i]);
-    if (!blocks.length || !blocks.every(canConvertDeck)) return;
+  private conversionOptions(blocks: CustomComponent[]): DeckVariant[] {
+    if (!blocks.length || !blocks.every(canConvertDeck)) return [];
     const sizes = blocks.map(c => c.s ?? this.defaultSizeFor(c)!);
-    const options: [string, string][] = [];
-    for (const key of deckVariants) {
-      if (blocks.every((c,i) => fitsDeck(c, sizes[i], key)))
-        options.push([key, platformPresets[key].label]);
-    }
+    return deckVariants.filter(key => blocks.every((c, i) => fitsDeck(c, sizes[i], key)));
+  }
+
+  private convertBlocks(indices: number[], key: DeckVariant): void {
+    const replacements = indices.map(i => {
+      const c = this.data.components[i];
+      const replacement = convertDeck(c, c.s ?? this.defaultSizeFor(c)!, key);
+      if (!replacement) throw new Error("Incompatible platform conversion at #" + i);
+      return replacement;
+    });
+    // Establish the entire batch before writing. Assign in route order so
+    // each new timed step can follow the one immediately before it.
+    indices.forEach((index, i) => {
+      this.data.components[index] = this.takeNextTimedTurn(replacements[i]);
+    });
+  }
+
+  private deckConversionControl(): void {
+    const options = this.conversionOptions(this.sel.map(i => this.data.components[i]));
     if (!options.length) return;
-    const row = this.pickRow("convert to", options, () => "", value => {
-      const key = deckVariants.find(k => k === value);
-      if (!key) return;
-      const replacements = blocks.map((c,i) => convertDeck(c, sizes[i], key));
-      if (!replacements.every(c => c !== undefined)) return;
-      this.sel.forEach((index, i) => {
-        this.data.components[index] = this.takeNextTimedTurn(replacements[i]!);
-      });
+    const row = this.pickRow("convert to", options.map(key => [key, platformPresets[key].label]), () => "", value => {
+      const key = options.find(k => k === value);
+      if (key) this.convertBlocks(this.sel, key);
     }, "Choose type…");
     row.title = "Keep the size, top height and yaw. Replace the behaviour and its settings in one undo step.";
     this.propsEl.appendChild(row);
@@ -8652,50 +8734,19 @@ export class Editor {
         });
         grid.appendChild(b);
       };
-      if (counts.get("mover") === this.sel.length) {
-        const movers = this.sel.map(i => this.data.components[i]);
-        const speed = movers[0].speed ?? .6, phase = movers[0].phase ?? 0;
-        // Spinning-only decks have no travel clock. Only orbits accept
-        // negative angular speeds, so don't silently reverse signed routes.
-        if (movers.every(c => !c.cue && (c.orbit || ((c.amp ?? 4) > 0 && speed >= 0)))) {
-          const sync = (stagger: boolean) => {
-            movers.forEach((c, i) => {
-              if (!i) return;
-              c.speed = speed;
-              c.phase = stagger ? THREE.MathUtils.euclideanModulo(phase + 2 * Math.PI * i / movers.length, 2 * Math.PI) : phase;
-            });
-            this.commit();
-            this.renderProps();
-          };
-          mkBtn("Sync travel", () => sync(false));
-          mkBtn("Space phases", () => sync(true));
-          const note = document.createElement("div");
-          note.className = "ed-dim";
-          note.textContent = "Use the first mover’s speed and phase. Sync travel matches its clock. Space phases spreads the selection evenly around one cycle. Each keeps its route and spin.";
-          this.propsEl.appendChild(note);
-        }
-      }
-      if ((counts.get("phasepad") ?? 0) + (counts.get("slotstep") ?? 0) === this.sel.length) {
-        const sequence = (together: boolean) => {
-          const clock = this.data.components[this.sel[0]];
-          const beats = together ? clock.beats ?? 2 : this.sel.length;
-          for (const [turn, i] of this.sel.entries()) {
-            const step = this.data.components[i];
-            step.cycle = clock.cycle ?? 4;
-            step.phase = clock.phase ?? 0;
-            step.beats = beats;
-            step.beat = together ? clock.beat ?? 0 : turn;
-            delete step.amp;
-            if (step.t === "slotstep") delete step.slide;
-          }
-          this.commit();
-          this.renderProps();
-        };
-        mkBtn("In sync", () => sequence(true));
-        if (this.sel.length <= 8) mkBtn("Take turns", () => sequence(false));
+      const all = this.sel.map(i => this.data.components[i]);
+      const modes = sequenceOptions(all);
+      for (const mode of modes) mkBtn(sequenceLabels[mode], () => {
+        sequencePlatforms(all, mode);
+        this.commit();
+        this.renderProps();
+      });
+      if (modes.length) {
         const note = document.createElement("div");
         note.className = "ed-dim";
-        note.textContent = "Use the first selected clock. In sync shares its turn. Select up to 8 to take turns in selection order. Resets custom shares and slide times.";
+        note.textContent = modes.includes("syncTravel")
+          ? "Use the first mover’s speed and phase. Sync travel matches its clock. Space phases spreads the selection evenly around one cycle. Each keeps its route and spin."
+          : "Use the first selected clock. In sync shares its turn. Select up to 8 to take turns in selection order. Resets custom shares and slide times.";
         this.propsEl.appendChild(note);
       }
       mkBtn("copy ⌘C", () => this.copySelected());
@@ -8717,7 +8768,6 @@ export class Editor {
       });
       mkBtn("delete", () => this.deleteSelected(), true);
       this.propsEl.appendChild(grid);
-      const all = this.sel.map((i) => this.data.components[i]);
       const prim = this.data.components[this.selected];
       // POSITION is per-piece, NOT a shared value: the layout IS the
       // relationship between pieces. Editing x/y/z MOVES the whole selection
@@ -9054,10 +9104,19 @@ export class Editor {
       row.append(label, checkbox);
       this.propsEl.appendChild(row);
     };
-    const wallVisibility = (): void => boolRow("invisible in play", () => c.invisible === true, value => {
-      if (value) c.invisible = true;
-      else delete c.invisible;
-    }, true);
+    const { flags, axis } = platformControls(c);
+    const togglePlatform = (key: PlatformFlag, label: string): void => {
+      const toggle = flags[key];
+      if (toggle) boolRow(label, () => toggle.value, toggle.set, true);
+    };
+    const travelAxis = (): void => {
+      if (!axis) return;
+      const names = c.t === "mover" ? { x: "X · across", y: "Y · lift", z: "Z · depth" } : { x: "X", y: "Y", z: "Z" };
+      this.propsEl.appendChild(this.pickRow("travel axis",
+        axis.choices.filter(key => key !== "x").map(key => [key, names[key]]),
+        () => axis.value === "x" ? "" : axis.value, value => axis.set(value || "x"), names.x));
+    };
+    const wallVisibility = (): void => togglePlatform("invisible", "invisible in play");
     const boundaryRow = (): void => boolRow("no wallrides", () => c.containment === true, (value) => {
       if (value) c.containment = true;
       else delete c.containment;
@@ -9368,10 +9427,7 @@ export class Editor {
     }
     if (c.t === "wall" || c.t === "wallpath") {
       settings("Collision");
-      if (!c.invisible && c.solid !== false)
-        boolRow("walkable top", () => c.walkableTop ?? (c.t === "wall" && !!c.pts), value => {
-          c.walkableTop = value;
-        });
+      togglePlatform("walkableTop", "walkable top");
       const note = document.createElement("div");
       note.className = "ed-dim";
       note.textContent = c.invisible || c.solid === false ?
@@ -9387,7 +9443,7 @@ export class Editor {
       num("shore waterline y", () => c.shoreSeaLevel ?? c.p[1] - 1.41, v => { c.shoreSeaLevel = v; }, 0.1);
       num("shore variation phase", () => c.shorePhase ?? 0, v => { c.shorePhase = v; }, 0.1);
     }
-    const reverseTravel = () => boolRow(c.t === "mover" && c.orbit ? "reverse axial travel" : "reverse travel", () => c.travelSign === -1, value => {
+    const reverseTravel = () => boolRow("reverse travel", () => c.travelSign === -1, value => {
       if (value) c.travelSign = -1;
       else delete c.travelSign;
     });
@@ -9570,10 +9626,7 @@ export class Editor {
         (v) => (c.collisionHeight = Math.max(0.2, v)),
         0.25,
       );
-      boolRow("solid collision", () => c.solid !== false, (value) => {
-        if (value) delete c.solid;
-        else c.solid = false;
-      }, true);
+      togglePlatform("solid", "solid collision");
       boolRow("contain player", () => c.containment === true, (value) => {
         if (value) c.containment = true;
         else { delete c.containment; delete c.glide; }
@@ -10794,13 +10847,9 @@ export class Editor {
       sizeRow(2, "depth");
       num("yaw °", () => c.yaw ?? 0, v => this.setYaw(c, v), 15);
       settings("Motion");
-      this.propsEl.appendChild(this.pickRow("travel axis", [["z", "Z"]],
-        () => c.axis === "z" ? "z" : "", v => { c.axis = v === "z" ? "z" : "x"; }, "X"));
+      travelAxis();
       num("speed m/s", () => c.speed ?? 4, v => { c.speed = v; }, 0.1);
-      boolRow("crate chutes", () => c.chutes !== false, on => {
-        if (on) delete c.chutes;
-        else c.chutes = false;
-      });
+      togglePlatform("chutes", "crate chutes");
       const note = document.createElement("div");
       note.className = "ed-dim";
       note.textContent = "Crates resting on the belt ride between chutes. Hovering crates stay put. Turn off chutes to carry only the player. Negative speed reverses the belt.";
@@ -10811,20 +10860,12 @@ export class Editor {
       sizeRow(2, "depth");
       num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
       settings("Motion");
-      const [width, height, depth] = c.s ?? [6,.8,6];
-      if (c.axis === "y" && !c.orbit && !c.spin && !c.lit && !c.dkind && !c.pts &&
-          !c.vertices && c.bounce === undefined && width >= 2.4 && depth >= 2.4 && height <= 1)
-        boolRow("pickup panels", () => !!c.pickupLift, enabled => {
-          if (enabled) c.pickupLift = true;
-          else delete c.pickupLift;
-        }, true);
+      togglePlatform("pickupLift", "pickup panels");
       if (c.pickupLift)
         num("pickup floor Y", () => c.p[1] - (c.amp ?? 4) - .5,
           value => { c.p[1] = value + (c.amp ?? 4) + .5; }, .5);
-      if (!c.pickupLift) this.propsEl.appendChild(this.pickRow("travel axis", [["y", "Y · lift"], ["z", "Z · depth"]],
-        () => c.axis === "y" || c.axis === "z" ? c.axis : "",
-        value => { c.axis = value === "y" || value === "z" ? value : "x"; }, "X · across"));
-      reverseTravel();
+      travelAxis();
+      togglePlatform("reverseTravel", c.orbit ? "reverse axial travel" : "reverse travel");
       if (!c.pickupLift) {
         num("path yaw °", () => c.pathYaw ?? 0, v => {
           if (v === 0) delete c.pathYaw; else c.pathYaw = v;
@@ -10857,11 +10898,7 @@ export class Editor {
           num("spin °/s", () => c.spin ?? 0, v => {
             if (v === 0) delete c.spin; else c.spin = THREE.MathUtils.clamp(v, -180, 180);
           }, 5);
-        boolRow("orbit", () => !!c.orbit, value => {
-          if (value) c.orbit = [4, 4];
-          else { delete c.orbit; if ((c.speed ?? 0) < 0) c.speed = Math.abs(c.speed!); }
-          this.renderProps();
-        });
+        togglePlatform("orbit", "orbit");
         if (c.orbit) {
           const axes = c.axis === "y" ? ["X", "Z"] : c.axis === "z" ? ["X", "Y"] : ["Y", "Z"];
           for (const i of [0, 1] as const) num("radius " + axes[i], () => c.orbit![i], v => {
@@ -10896,12 +10933,11 @@ export class Editor {
       litBtn.title =
         "warm iron deck with a brazier riding it — the platform carries its own light through a dark level";
       litBtn.addEventListener("click", () => {
-        if (c.lit) delete c.lit;
-        else c.lit = true;
+        flags.lit?.set(!c.lit);
         this.commit();
         this.renderProps();
       });
-      if (!c.pickupLift) this.propsEl.appendChild(litBtn);
+      if (flags.lit) this.propsEl.appendChild(litBtn);
     } else if (c.t === "firetiki") {
       num("fire reach",()=>c.range??7.1,v=>c.range=Math.max(1,Math.min(16,v)),.2);
       num("cycle seconds",()=>c.cycle??7.8,v=>c.cycle=Math.max(4,Math.min(30,v)),.2);
@@ -11020,10 +11056,7 @@ export class Editor {
       if (c.t === "phasepad") {
         // An on-share other than one turn would overlap (or leave a gap
         // before) the next turn's pad. It is for a pad that never hands over.
-        boolRow("lone pad: own lit share", () => c.amp !== undefined, (value) => {
-          if (value) c.amp = 1 / (c.beats ?? 2); else delete c.amp;
-          this.renderProps();
-        });
+        togglePlatform("customLitShare", "lone pad: own lit share");
         if (c.amp !== undefined)
           num(
             "lit share",
@@ -11044,7 +11077,7 @@ export class Editor {
         reset.title = "Reset slide time and follow changes to the cycle and turn count";
         reset.addEventListener("click", () => {
           if (c.slide === undefined) return;
-          delete c.slide;
+          flags.autoSlide!.set(true);
           this.commit();
           this.renderProps();
         });

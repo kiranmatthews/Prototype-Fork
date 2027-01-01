@@ -75,7 +75,9 @@ open the **Level editor** with the pencil. Use **Player camera** beside
 to your work view. The controller stays live in every view. Click a piece,
 press **R3** to pick or use **Add object** to place one near the rider or at
 the pointer. **M** hides the tools. Skydive should always start with the
-[in-page editor API](docs/EDITOR_PLAYTEST.md), even with the tools hidden.
+[in-page editor API](docs/EDITOR_PLAYTEST.md#skydive), even with the tools hidden.
+Use [Skydive's platform controls](docs/EDITOR_PLAYTEST.md#platform-controls-for-skydive)
+to change routes, convert blocks and sequence steps in the running game.
 
 To [build a moving or timed section](docs/EDITOR_PLAYTEST.md#designing-moving-and-timed-obstacles),
 choose **Add object** or select an existing block and use **Convert to**.

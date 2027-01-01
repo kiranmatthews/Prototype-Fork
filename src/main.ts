@@ -166,7 +166,7 @@ import { GrindSparks } from "./grindSparks";
 import { sfx } from "./audio";
 import { Recorder, Replayer, ReplayFile, camYawOf, isReplayFile } from "./replay";
 import type { Editor } from "./editor";
-import { platformPresets } from "./editorPlatforms";
+import { deckVariants, platformFlags, platformPresets, sequenceLabels, type DeckVariant, type PlatformSequence } from "./editorPlatforms";
 import type { EditorTarget, EditorValues, EditorView, Placement, PointerSample } from "./editorPlaytest";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { puffs, PUFF_PRESETS } from "./puffs";
@@ -3647,6 +3647,25 @@ async function editingCourse(expectedLevel?: string): Promise<Editor> {
   if (expectedLevel !== undefined && expectedLevel !== instance.targetId) throw new Error("Course changed");
   return instance;
 }
+
+async function editInspection(values: EditorValues, target: EditorTarget | number[] = "selected", expectedLevel?: string) {
+  const instance = await editingCourse(expectedLevel);
+  const action = (["kind", "convertTo", "sequence"] as const)
+    .find(key => values && Object.prototype.hasOwnProperty.call(values, key));
+  if (action) {
+    if (Object.keys(values).length !== 1) throw new Error("Use {" + action + "} alone");
+    if (!Array.isArray(target)) instance.selectTarget(target);
+    const indices = Array.isArray(target) ? target : undefined;
+    if (action === "kind") instance.editCrates(indices ?? instance.inspectSelection().selection, values.kind);
+    else instance.editPlatforms(action, values[action], indices);
+  } else {
+    if (Array.isArray(target)) throw new Error("Use {kind}, {convertTo} or {sequence} alone for a list of indices");
+    instance.selectTarget(target);
+    instance.editSelection(values);
+  }
+  return instance.inspectSelection();
+}
+
 const editorApi = {
   help() {
     return {
@@ -3655,10 +3674,18 @@ const editorApi = {
       targets: "Check state.course and state.level. Use state.pointer.index for a mouse hit, state.index for the selection, state.here for support or state.ahead. Confirm an ambiguous target with await editor.inspect(index, true).",
       placement: "Use type crate or " + Object.keys(platformPresets).join(", ") +
         ". phasepad vanishes, slotstep withdraws. Use at 'pointer', 'rider' or 'near' (default). Optional x, y, z and snap. Preview pins the spot while the rider moves.",
-      fields: "Use keys from state.fields with absolute or relative values. liveFields update in place. For crates use kind alone with wood, tnt, nitro, life, multihit, bouncy, metalbounce, metal or empty.",
+      fields: "Use state.fields or state.aliases. Numbers accept absolute or relative values. Switches take true or false. Choose axis from state.options.axis. liveFields update in place. For crates use kind alone with wood, tnt, nitro, life, multihit, bouncy, metalbounce, metal or empty.",
+      platforms: {
+        switches: [...platformFlags], conversionTypes: [...deckVariants], sequences: { ...sequenceLabels },
+        guide: "Inspect an index or ordered list first. options.convertTo and options.sequence list valid actions. The first piece sets the clock. Use convertTo or sequence alone in edit, or call convert or sequence. Read selectedPieces[].timing to verify each turn.",
+        motion: "Set axis and orbit before or with the matching radius fields. A Y orbit uses radiusX and radiusZ. Enable pickupLift on an eligible vertical mover, disable it before changing its route. Use walkableTop on visible solid walls.",
+      },
       methods: [
-        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)",
+        "context()", "pointer()", "nearby(search, limit)", "inspect(target, reveal)", "inspect([index, ...])",
         "edit({y: '+=0.25'}, index, level)", "edit({kind: 'tnt'}, [index, ...], level)",
+        "edit({axis: 'y', orbit: true, radiusX: 5, radiusZ: 3}, index, level)",
+        "edit({pickupLift: true, pickupFloorY: 0}, index, level)", "edit({walkableTop: true}, index, level)",
+        "convert('mover', target, level)", "sequence('takeTurns', [first, second], level)",
         "preview({type: 'crate', at: 'pointer'}, level)", "create(spec, level) or create(undefined, level) to place the preview",
         "cancelPreview()", "undo()", "redo()", "save()", "view('player' | '3d' | 'x' | 'y' | 'z')", "close()",
       ],
@@ -3677,7 +3704,7 @@ const editorApi = {
   async pointer() {
     return (await inspector()).pointerContext();
   },
-  async inspect(target?: EditorTarget, reveal = false) {
+  async inspect(target?: EditorTarget | number[], reveal = false) {
     const instance = await inspector(reveal);
     instance.selectTarget(target);
     return instance.inspectSelection();
@@ -3686,19 +3713,12 @@ const editorApi = {
     const instance = await inspector();
     return { level: instance.targetId, pieces: instance.nearby(limit, search) };
   },
-  async edit(values: EditorValues, target: EditorTarget | number[] = "selected", expectedLevel?: string) {
-    const instance = await editingCourse(expectedLevel);
-    const hasKind = values && Object.prototype.hasOwnProperty.call(values, "kind");
-    if (Array.isArray(target) || hasKind) {
-      if (!hasKind || Object.keys(values).length !== 1)
-        throw new Error("Use {kind} alone to change one or more crates");
-      if (!Array.isArray(target)) instance.selectTarget(target);
-      instance.editCrates(Array.isArray(target) ? target : instance.inspectSelection().selection, values.kind);
-    } else {
-      instance.selectTarget(target);
-      instance.editSelection(values);
-    }
-    return instance.inspectSelection();
+  edit: editInspection,
+  convert(type: DeckVariant, target: EditorTarget | number[] = "selected", expectedLevel?: string) {
+    return editInspection({ convertTo: type }, target, expectedLevel);
+  },
+  sequence(mode: PlatformSequence, target: number[] | "selected" = "selected", expectedLevel?: string) {
+    return editInspection({ sequence: mode }, target, expectedLevel);
   },
   async preview(spec: Placement, expectedLevel?: string) {
     const instance = await editingCourse(expectedLevel);

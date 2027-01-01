@@ -45,11 +45,12 @@ that same editor directly on the rider. The pencil starts in the work view.
 **Use `window.__game.editorApi` first** in the game tab for every supported
 operation. The API works with the tools hidden. Keep the current view unless
 the player asks to switch. Read `window.__game.editorApi.help()` for the
-installed version, targets, placement and verification. Version 2 supports
-the shared editor and crate type changes. A missing method can indicate a
-different build. Check the build stamp and the active course before editing.
+installed version, targets, placement and verification. The
+[platform controls](#platform-controls-for-skydive) extend version 2.
+Check `editor.help().platforms` for support on the current build. Check
+the build stamp and the active course before editing.
 For operations outside the API, use the labeled controls in
-`#level-editor-inspector[data-playtest]`. Selection fields have
+`#level-editor-inspector[data-playtest]`. Numeric inputs have
 `data-property` attributes matching their API keys.
 
 Read `context()` when the player indicates a target. It leaves the selection
@@ -114,12 +115,14 @@ console.log(result.saved, result.storageHealthy)
 | `await editor.context()` | Held selection, pointer, camera, rider, support, ahead, neighboring pieces and current preview. |
 | `await editor.view(view)` | Reveal the same editor in `"player"`, `"3d"`, `"x"`, `"y"` or `"z"` without restarting. |
 | `await editor.pointer()` | Current cursor in viewport CSS pixels, the last game-canvas hit and its piece, or null before any pointer input. |
-| `await editor.inspect(target?, reveal = false)` | Select a target, read the held selection or get an initial suggestion. Pass true to show the panel. |
+| `await editor.inspect(target?, reveal = false)` | Select a target or ordered array of indices, read the held selection or get an initial suggestion. Pass true to show the panel. |
 | `await editor.nearby(search = "", limit = 12)` | Up to 100 editable matches ordered by distance in play. Each includes an index and projected `screen` centre, or null outside the view. A centre can be occluded. |
 | `await editor.preview(spec, expectedLevel?)` | Show a temporary preview without committing. |
 | `await editor.create(spec?, expectedLevel?)` | Add and select a piece, or place the current preview when spec is omitted. |
 | `await editor.cancelPreview()` | Remove the preview. |
-| `await editor.edit(values, target = "selected", expectedLevel?)` | Apply numeric fields together, or pass `{ kind }` alone with one ID or an array of independent crate IDs. The entire batch must be valid. |
+| `await editor.edit(values, target = "selected", expectedLevel?)` | Set numbers, switches and travel axis together. With an array, pass one action alone using `{ kind }` for crates, `{ convertTo }` or `{ sequence }`. |
+| `await editor.convert(type, target = "selected", expectedLevel?)` | Convert one block or an ordered array of blocks. See `options.convertTo` for compatible presets. |
+| `await editor.sequence(mode, indices = "selected", expectedLevel?)` | Set one clock for two or more pieces. See `options.sequence` for compatible modes. |
 | `await editor.undo()`, `await editor.redo()` | Restore a transform, type change, placement or structural edit in the current session. |
 | `await editor.save()` | Validate and save. Check `saved` and `storageHealthy`. |
 | `editor.close()` | Save and close. Returns false on rejection. |
@@ -135,8 +138,9 @@ console.log(result.saved, result.storageHealthy)
   A pointer placement with no hit rejects. It never falls back to the rider.
 - The response includes the level ID (`level`), `course` name, `view`,
   `selection` IDs, primary `index`, `name`, `type`, `kind`, authored `position`,
-  live `bounds`, `fields`, `canUndo` and `canRedo`. For a group, `selectedPieces`
-  gives each member's type, coordinates and draw status.
+  live `bounds`, `fields`, `aliases`, `options`, `canUndo` and `canRedo`. For a
+  group, `selectedPieces` gives each member's type, coordinates, draw status
+  and `timing` for movers, vanishing pads and retracting steps.
   The rider's `position`, `heading`, `state` and `grounded` describe that instant.
   An unsupported contact can have a `support.reason`. Use `expectedLevel` to
   reject a course change. Invalid targets, fields and numbers reject.
@@ -148,6 +152,66 @@ console.log(result.saved, result.storageHealthy)
   `off screen`, `not drawn`, `broken` and `none` (no tracked draw).
   `pending` reports changes awaiting a save. `saved` requires a healthy
   browser write and no pending changes. `preview.applied` is always false.
+
+### Platform controls for Skydive
+
+Use `const editor = window.__game.editorApi`. Inspect the chosen piece or
+list first. Use the returned `level` and indices for the write. A single
+piece's `fields` contains editable numbers, switches and the current travel
+axis when it can change. Switches take JSON booleans. `aliases` maps short
+input names to the original v2 keys. For example, a conveyor accepts
+`speed` and reports its value under `fields["speedM/s"]`. Use one name per
+field in a call.
+
+| Setting | Behavior |
+| --- | --- |
+| `axis` | Choose from `options.axis`. Movers use `x`, `y` or `z`. Belts use `x` or `z`. |
+| `orbit` | Enables the two radii perpendicular to the travel axis. For Y, set `radiusX` and `radiusZ`. Disabling an orbit makes a negative speed positive. |
+| `reverseTravel`, `lit` | Reverse the straight part of a mover's path or toggle its brazier. |
+| `pickupLift` | Toggle split pickup panels on an eligible vertical lift. `pickupPanels` is an alias. Set `pickupFloorY` to the waiting floor. Disable the panels to change the route. |
+| `walkableTop` | Toggle landing support on a visible, solid wall or bendy wall. Walls also expose `invisible`. Bendy walls expose `solid`. |
+| `chutes` | Toggle crate movement on a conveyor. |
+| `customLitShare` | Enable `litShare` on a vanishing pad. Set false to resume the ordinary turn length. |
+| `autoSlide` | Set true to follow half a turn on a retracting step. Setting `slide` explicitly chooses a fixed duration. |
+
+Combine switches and the numbers they reveal in one undo step. For
+example, given a confirmed mover index, change its route without showing
+the inspector or switching cameras.
+
+```js
+const mover = await editor.inspect(moverIndex)
+await editor.edit({
+  axis: "y", orbit: true, radiusX: 6, radiusZ: 3, travel: 0, speed: -0.5
+}, mover.index, mover.level)
+await new Promise(requestAnimationFrame)
+console.log((await editor.context()).fields)
+```
+
+For group actions, supply distinct, unlocked indices in route order.
+The **first** sets the clock. The **last** is the primary selection.
+Conversion preserves the size, top elevation, yaw, name and group of
+compatible blocks. One incompatible member rejects the whole action.
+
+```js
+const blocks = await editor.inspect(confirmedIndices)
+if (blocks.options.convertTo.includes("slotstep")) {
+  const steps = await editor.convert("slotstep", blocks.selection, blocks.level)
+  if (steps.options.sequence.includes("takeTurns")) {
+    await editor.sequence("takeTurns", steps.selection, steps.level)
+    await new Promise(requestAnimationFrame)
+    console.table((await editor.context()).selectedPieces.map(p => p.timing))
+  }
+}
+const saved = await editor.save()
+console.log(saved.saved, saved.storageHealthy)
+```
+
+- `syncTravel` copies speed and phase from the first mover. `spacePhases`
+  spaces the starts evenly around one trip. Routes and spins are preserved.
+- `inSync` shares the first timed piece's cycle, phase, turn count and turn.
+  `takeTurns` assigns consecutive turns to two through eight pieces. Mix
+  vanishing pads and retracting steps in either mode. Both reset custom lit
+  shares and slide durations.
 
 ### Placement and values
 
@@ -272,7 +336,10 @@ Load the saved level afresh before recording an input replay or a time-trial bes
 Run `npm run check:editor-platforms` for native contacts. With Playwright
 and Chrome available, run `npm run check:editor-platforms-browser -- http://localhost:5173/`
 against a running game for placement, route handles, rider carry, history
-and the file round trip. Both checks use their own test courses.
+and the file round trip. Run
+`npm run check:editor-platform-api-browser -- http://localhost:5173/` for
+Skydive controls, grouped actions, failure handling and reload with the
+inspector hidden. These checks use their own test courses.
 
 Run `npm run check:editor-playtest` for contact and history tests. With
 Playwright and Chrome available, run

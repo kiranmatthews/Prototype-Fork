@@ -81,7 +81,7 @@ export function canConvertDeck(c: CustomComponent): boolean {
     Object.keys(c).every(key => blockFields.has(key));
 }
 
-type DeckVariant = typeof deckVariants[number];
+export type DeckVariant = typeof deckVariants[number];
 export function fitsDeck(c: CustomComponent, [w,h,d]: NonNullable<CustomComponent['s']>, preset: DeckVariant): boolean {
   const type = platformPresets[preset].piece.t;
   if (type === c.t) return false;
@@ -101,4 +101,115 @@ export function convertDeck(c: CustomComponent, size: NonNullable<CustomComponen
   for (const key of ['nm','grp','yaw','color','tex','emissive','edgeGrinding','slip','iceGrip','slipGravity'] as const)
     if (c[key] !== undefined) Object.assign(next, { [key]: c[key] });
   return next;
+}
+
+// These are the switches offered by the inspector, not arbitrary component
+// properties. Re-evaluate them after a change that reveals another control.
+export const platformFlags = [
+  'pickupLift', 'orbit', 'reverseTravel', 'lit', 'chutes', 'invisible', 'solid',
+  'walkableTop', 'customLitShare', 'autoSlide',
+] as const;
+export type PlatformFlag = typeof platformFlags[number];
+type Toggle = { value: boolean; set: (value: boolean) => void };
+type Axis = NonNullable<CustomComponent['axis']>;
+
+export function platformControls(c: CustomComponent) {
+  const flags: Partial<Record<PlatformFlag, Toggle>> = {};
+  let axes: Axis[] = [];
+  if (c.t === 'mover') {
+    const [width, height, depth] = c.s ?? [6, .8, 6];
+    if (c.axis === 'y' && !c.orbit && !c.spin && !c.lit && !c.dkind && !c.pts &&
+        !c.vertices && c.bounce === undefined && width >= 2.4 && depth >= 2.4 && height <= 1)
+      flags.pickupLift = { value: !!c.pickupLift, set(on) {
+        if (on) c.pickupLift = true; else delete c.pickupLift;
+      } };
+    flags.reverseTravel = { value: c.travelSign === -1, set(on) {
+      if (on) c.travelSign = -1; else delete c.travelSign;
+    } };
+    if (!c.pickupLift) {
+      axes = ['x', 'y', 'z'];
+      flags.orbit = { value: !!c.orbit, set(on) {
+        if (on) c.orbit ??= [4, 4];
+        else { delete c.orbit; if ((c.speed ?? 0) < 0) c.speed = Math.abs(c.speed!); }
+      } };
+      flags.lit = { value: !!c.lit, set(on) {
+        if (on) c.lit = true; else delete c.lit;
+      } };
+    }
+  } else if (c.t === 'conveyor') {
+    axes = ['x', 'z'];
+    flags.chutes = { value: c.chutes !== false, set(on) {
+      if (on) delete c.chutes; else c.chutes = false;
+    } };
+  } else if (c.t === 'wall' || c.t === 'wallpath') {
+    flags.invisible = { value: !!c.invisible, set(on) {
+      if (on) c.invisible = true; else delete c.invisible;
+    } };
+    if (c.t === 'wallpath') flags.solid = { value: c.solid !== false, set(on) {
+      if (on) delete c.solid; else c.solid = false;
+    } };
+    if (!c.invisible && c.solid !== false)
+      flags.walkableTop = { value: c.walkableTop ?? (c.t === 'wall' && !!c.pts), set(on) { c.walkableTop = on; } };
+  } else if (c.t === 'phasepad') {
+    flags.customLitShare = { value: c.amp !== undefined, set(on) {
+      if (on) c.amp ??= 1 / (c.beats ?? 2); else delete c.amp;
+    } };
+  } else if (c.t === 'slotstep') {
+    flags.autoSlide = { value: c.slide === undefined, set(on) {
+      if (on) delete c.slide; else c.slide ??= (c.cycle ?? 4) / (c.beats ?? 2) / 2;
+    } };
+  }
+  const axis = axes.length ? {
+    value: c.axis === 'z' || (c.axis === 'y' && axes.includes('y')) ? c.axis : 'x',
+    choices: axes,
+    set(value: unknown) {
+      const choice = axes.find(key => key === value);
+      if (!choice) throw new Error('Expected axis ' + axes.join(', '));
+      c.axis = choice;
+    },
+  } : undefined;
+  return { flags, axis };
+}
+
+export const sequenceLabels = {
+  syncTravel: 'Sync travel', spacePhases: 'Space phases', inSync: 'In sync', takeTurns: 'Take turns',
+};
+export type PlatformSequence = keyof typeof sequenceLabels;
+
+export function sequenceOptions(pieces: CustomComponent[]): PlatformSequence[] {
+  if (pieces.length < 2) return [];
+  const speed = pieces[0].speed ?? .6;
+  // A pure turntable has no travel clock. A straight route can't take
+  // the negative angular speed of a reversed orbit.
+  if (pieces.every(c => c.t === 'mover' && !c.cue && (c.orbit || ((c.amp ?? 4) > 0 && speed >= 0))))
+    return ['syncTravel', 'spacePhases'];
+  if (pieces.every(c => c.t === 'phasepad' || c.t === 'slotstep'))
+    return pieces.length <= 8 ? ['inSync', 'takeTurns'] : ['inSync'];
+  return [];
+}
+
+/** Selection order is route order. Its first member sets the clock, even
+ * though the inspector's primary selection is the last member. */
+export function sequencePlatforms(pieces: CustomComponent[], mode: PlatformSequence): void {
+  if (!sequenceOptions(pieces).includes(mode)) throw new Error('Incompatible platform sequence');
+  const clock = pieces[0], phase = clock.phase ?? 0;
+  if (mode === 'syncTravel' || mode === 'spacePhases') {
+    const turn = 2 * Math.PI;
+    for (let i = 1; i < pieces.length; ++i) {
+      pieces[i].speed = clock.speed ?? .6;
+      pieces[i].phase = mode === 'syncTravel' ? phase :
+        ((phase + turn * i / pieces.length) % turn + turn) % turn;
+    }
+  } else {
+    const together = mode === 'inSync';
+    const beats = together ? clock.beats ?? 2 : pieces.length;
+    pieces.forEach((step, i) => {
+      step.cycle = clock.cycle ?? 4;
+      step.phase = phase;
+      step.beats = beats;
+      step.beat = together ? clock.beat ?? 0 : i;
+      delete step.amp;
+      if (step.t === 'slotstep') delete step.slide;
+    });
+  }
 }

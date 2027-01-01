@@ -14,7 +14,14 @@ class Element {
   set innerHTML(_value) { this.children = []; }
   appendChild(child) { this.children.push(child); return child; }
   append(...children) { this.children.push(...children); }
-  setAttribute(name, value) { this[name] = value; }
+  setAttribute(name, value) {
+    this[name] = value;
+    if (name === "data-property") this.dataset.property = value;
+  }
+  querySelectorAll(selector) {
+    assert.equal(selector, "input[data-property]");
+    return allElements(this).filter(el => el.tagName === "INPUT" && el.dataset.property);
+  }
   addEventListener(type, fn) { this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]); }
   dispatch(type) { for (const fn of this.listeners.get(type) ?? []) fn({ target: this, preventDefault() {} }); }
   blur() { this.dispatch("blur"); }
@@ -39,7 +46,7 @@ try {
     const editor = Object.create(Editor.prototype);
     Object.assign(editor, { data: clone(data), sel: Array.from({ length: count }, (_, i) => i),
       selVtxs: new Set(), resizeIdx: -1, panel: new Element(), propsEl: new Element(),
-      numberGetters: new WeakMap(), commits: 0, targetId: "__motion_fixture", targetName: data.name,
+      numberGetters: new WeakMap(), numberSetters: new WeakMap(), commits: 0, targetId: "__motion_fixture", targetName: data.name,
       initialJson: JSON.stringify(data), initialTargetId: "__motion_fixture", lastCommitted: JSON.stringify(data),
       commit() { this.commits++; return true; }, renderProps() {},
       getLevel: () => ({ pickRoot: new THREE.Group() }), hooks: { rebuild() {}, resetPreview() {} },
@@ -461,6 +468,56 @@ try {
     assert.ok(nodes().some(n => n["aria-label"] === "orbit"));
     assert.equal(editor.commits, 1);
   });
+  check("API switches and dependent values use the same inspector setters in either key order", () => {
+    const edit = (source, values) => {
+      const editor = editorFor(fixture([source]));
+      editor.renderProps = Editor.prototype.renderProps;
+      editor.renderProps();
+      editor.editSelection(values);
+      assert.equal(editor.commits, 1);
+      assert.ok(normalizeCustomLevelData(editor.data));
+      return editor.data.components[0];
+    };
+    for (const [source, values, expected] of [
+      [{t:"mover"}, {axis:"z",orbit:true,radiusX:3,radiusY:2,speed:-.25,reverseTravel:true},
+        {axis:"z",orbit:[3,2],speed:-.25,travelSign:-1}],
+      [{t:"mover",axis:"y",pickupLift:true}, {axis:"x",pickupLift:false,orbit:true,radiusY:7,radiusZ:5},
+        {axis:"x",orbit:[7,5]}],
+      [{t:"mover",axis:"x"}, {travelAxis:"y",pickupPanels:true,travel:3,pickupFloorY:1},
+        {axis:"y",pickupLift:true,amp:3,p:[0,4.5,0]}],
+      [{t:"wallpath",pts:[[0,0],[1,-1]],solid:false}, {solid:true,walkableTop:true}, {pts:[[0,0],[1,-1]],walkableTop:true}],
+      [{t:"wall",invisible:true}, {invisible:false,walkableTop:true}, {walkableTop:true}],
+      [{t:"conveyor"}, {speed:-4,travelAxis:"z",crateChutes:false}, {speed:-4,axis:"z",chutes:false}],
+      [{t:"phasepad"}, {customLitShare:true,litShare:.73}, {amp:.73}],
+      [{t:"phasepad"}, {turns:5,itsTurn:4}, {beats:5,beat:4}],
+      [{t:"slotstep",slide:1}, {autoSlide:true,depth:8}, {s:[3,.5,8]}],
+      [{t:"slotstep"}, {turns:4,itsTurn:3,cycle:8,slide:1.5}, {beats:4,beat:3,cycle:8,slide:1.5}],
+      [{t:"slotstep"}, {slide:1}, {slide:1}],
+    ]) {
+      for (const keys of [values, Object.fromEntries(Object.entries(values).reverse())]) {
+        const result = edit({ p:[0,2,0], ...source }, keys);
+        assert.deepEqual(result,{t:source.t,p:[0,2,0],...expected});
+      }
+    }
+  });
+  check("invalid platform controls reject the whole edit before any write", () => {
+    const data = fixture([{t:"mover",p:[0,1,0],axis:"x",s:[3,.5,5]}]);
+    const editor = editorFor(data);
+    editor.renderProps = Editor.prototype.renderProps;
+    editor.renderProps();
+    for (const values of [
+      {x:8,axis:"diagonal"}, {speed:2,axis:"y",orbit:"true"}, {axis:"z",orbit:true,radiusZ:12},
+      {axis:"y",orbit:true,radiusX:"=bad"}, {axis:"y",pickupLift:true,spin:20},
+      {pickupLift:true}, {orbit:true,pickupLift:true}, {axis:"x",travelAxis:"z"},
+      {lit:true,speed:false}, {walkableTop:true}, {axis:"y",constructor:"foo"},
+    ]) {
+      assert.throws(() => editor.editSelection(values));
+      assert.deepEqual(editor.data,data);
+      assert.equal(editor.commits,0);
+    }
+    editor.editSelection({travel:3});
+    assert.equal(editor.data.components[0].amp,3,"old numeric setters still address the original piece");
+  });
   check("movers sync or stagger their travel without changing routes or spin", () => {
     const data = fixture([
       { t: "mover", p: [0, 1, 0], axis: "x", amp: 3, speed: 1.2, phase: 5, spin: 10 },
@@ -480,6 +537,22 @@ try {
         assert.ok(Math.abs(expected - c.phase) < 1e-7);
         assert.deepEqual(c, {...data.components[i], speed: 1.2, phase: c.phase});
       }
+    }
+  });
+  check("clock actions reject incompatible routes and never truncate a long selection", () => {
+    const mover = {t:"mover",p:[0,1,0],axis:"x",amp:3};
+    const pad = {t:"phasepad",p:[0,1,5],cycle:4};
+    for (const [pieces,mode] of [
+      [[mover],"syncTravel"], [[mover,pad],"syncTravel"], [[pad,pad],"spacePhases"],
+      [[{...mover,orbit:[3,3],speed:-.5},mover],"syncTravel"],
+      [[mover,{...mover,amp:0,spin:25}],"spacePhases"], [[mover,{...mover,lk:true}],"syncTravel"],
+      [[mover,{...mover,cue:{}}],"syncTravel"], [Array(9).fill(pad),"takeTurns"],
+      [[pad,pad],"unknown"],
+    ]) {
+      const data = fixture(pieces), editor = editorFor(data,pieces.length);
+      assert.throws(() => editor.editPlatforms("sequence",mode));
+      assert.deepEqual(editor.data,data);
+      assert.equal(editor.commits,0);
     }
   });
   check("a timed selection can share or alternate a clock in one edit", () => {

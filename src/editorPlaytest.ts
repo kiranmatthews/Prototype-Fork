@@ -1,11 +1,12 @@
-import { isPlatformPreset, makePlatform, placementOffset, platformPresets, type PlatformPreset } from './editorPlatforms';
+import { isPlatformPreset, makePlatform, placementOffset, platformControls, platformFlags, platformPresets,
+  type PlatformPreset } from './editorPlatforms';
 import * as THREE from 'three';
 import { CRATE_SIZE } from './crateDimensions';
 import { buildBendyWallGeometry, type Crate, type CustomComponent, type CustomLevelData, type Level } from './level';
 import type { Player } from './player';
 
 export type EditorTarget = number | 'selected' | 'here' | 'ahead' | 'pointer' | { x: number; y: number };
-export type EditorValues = Record<string, string | number>;
+export type EditorValues = Record<string, string | number | boolean>;
 export type EditorView = 'player' | '3d' | 'x' | 'y' | 'z';
 
 export const liveCrates = {
@@ -72,6 +73,80 @@ export function editorField(label: string): string {
   if (label === 'return (s)') return 'returnSeconds';
   if (label === 'slide (s)') return 'slide';
   return label.replace(/ °$/, '').replace(/ (\w)/g, (_, c: string) => c.toUpperCase());
+}
+
+// Retain the original numeric field keys for v2 clients. Also accept the
+// short names used by the other decks and the inspector's switch labels.
+export function platformAliases(c: CustomComponent): Record<string, string> {
+  switch (c.t) {
+    case 'conveyor': return { travelAxis: 'axis', speed: 'speedM/s', crateChutes: 'chutes' };
+    case 'mover': return { travelAxis: 'axis', pickupPanels: 'pickupLift', burning: 'lit', bounce: 'bounceM/s' };
+    case 'slotstep': return { depth: 'depthOutOfTheWall' };
+    case 'wallpath': return { solidCollision: 'solid' };
+    case 'spinbridge': return { openingTime: editorField('opening time (s)'), openDuration: editorField('open duration (s; 0 = latched)') };
+    case 'trampoline': return { bounce: 'bounceM/s', heldJump: 'heldJump ×' };
+    default: return {};
+  }
+}
+
+/** Plan switches against an isolated piece before looking up the numeric
+ * setters. The available axes, radii and lift controls depend on the final
+ * configuration, never on the caller's object key order. */
+export function planPlatformEdit(c: CustomComponent, values: EditorValues) {
+  const aliases = platformAliases(c);
+  const inputs = new Map<string, EditorValues[string]>();
+  for (const [name, value] of Object.entries(values)) {
+    const key = Object.prototype.hasOwnProperty.call(aliases, name) ? aliases[name] : name;
+    if (inputs.has(key)) throw new Error('Duplicate field ' + key);
+    inputs.set(key, value);
+  }
+  if (c.t === 'phasepad' || c.t === 'slotstep') {
+    // A turn index and a slide duration are bounded by the new clock.
+    // Reapply a fixed slide after both bounds change, even when an
+    // intermediate, shorter turn would have clamped the previous value.
+    if (c.t === 'slotstep' && inputs.get('autoSlide') !== true) {
+      if (inputs.has('slide')) {
+        if (!inputs.has('autoSlide')) inputs.set('autoSlide', false);
+      } else if (c.slide !== undefined && inputs.has('turns') && inputs.has('cycle')) inputs.set('slide', c.slide);
+    }
+    for (const key of ['itsTurn', 'slide']) {
+      if (!inputs.has(key)) continue;
+      const value = inputs.get(key)!;
+      inputs.delete(key);
+      inputs.set(key, value);
+    }
+  }
+  if (!inputs.has('axis') && !platformFlags.some(key => inputs.has(key))) return { inputs };
+  if (inputs.get('autoSlide') === true && inputs.has('slide'))
+    throw new Error('Choose automatic slide or a slide duration');
+  const draft = structuredClone(c);
+  let changed = false;
+  const apply = (key: typeof platformFlags[number]) => {
+    if (!inputs.has(key)) return;
+    const flag = platformControls(draft).flags[key], value = inputs.get(key);
+    if (!flag) throw new Error('Unavailable control: ' + key);
+    if (typeof value !== 'boolean') throw new Error('Expected true or false for ' + key);
+    if (flag.value !== value) {
+      flag.set(value);
+      changed = true;
+    }
+    inputs.delete(key);
+  };
+  // A split lift has no axis or orbit control until its panels are removed.
+  // In the other direction, set the route before checking panel eligibility.
+  if (inputs.get('pickupLift') === false) apply('pickupLift');
+  if (inputs.has('axis')) {
+    const { axis } = platformControls(draft);
+    if (!axis) throw new Error('Unavailable control: axis');
+    if (axis.value !== inputs.get('axis')) {
+      axis.set(inputs.get('axis'));
+      changed = true;
+    }
+    inputs.delete('axis');
+  }
+  for (const key of platformFlags) if (key !== 'pickupLift') apply(key);
+  apply('pickupLift');
+  return { inputs, draft: changed ? draft : undefined };
 }
 
 // These are existing inspector fields. A field may be exposed during play

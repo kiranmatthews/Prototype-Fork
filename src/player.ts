@@ -28290,7 +28290,14 @@ export class Player {
    * identical. Transfer the player's contact before the next carry tick. */
   rebindPlaytestDecks(previous: Level, level: Level, decks: ReadonlyMap<THREE.Object3D, THREE.Mesh>): void {
     const hit = this.groundHit;
-    if (hit?.mesh && (hit.moverId !== undefined || hit.conveyorId !== undefined || hit.crumbleId !== undefined ||
+    if (hit?.mesh && this.grounded && hit.mesh.userData.editorIdx !== undefined &&
+        !decks.has(hit.mesh) && previous.groundMeshes.includes(hit.mesh as THREE.Mesh)) {
+      // Even a stationary floor is a new mesh after a structural edit. An
+      // immediate follow-up API call must see the real contact, not a
+      // disposed mesh or the old index. Never snap to a lower or raised deck.
+      const next = this.queryGround(level, 0, 0, hit.y + .001);
+      this.groundHit = next && Math.abs(next.y - hit.y) <= .001 ? next : null;
+    } else if (hit?.mesh && (hit.moverId !== undefined || hit.conveyorId !== undefined || hit.crumbleId !== undefined ||
         hit.mesh.userData.phasePad || hit.mesh.userData.slotStepId !== undefined || hit.mesh.userData.spinBridge)) {
       const mesh = decks.get(hit.mesh);
       hit.mesh = mesh;

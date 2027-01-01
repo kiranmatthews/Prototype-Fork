@@ -1,37 +1,12 @@
 // End-to-end placement, composite history, export and re-import at native resolution.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const url = new URL(process.argv[2] || 'http://127.0.0.1:5173/').href;
-const browser = await chromium.launch({
-  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
-  args: ['--enable-unsafe-swiftshader','--disable-dev-shm-usage','--use-angle=swiftshader'],
-});
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-page.setDefaultTimeout(360000);
-const errors = [];
-page.on('pageerror', e => { errors.push(e.message); console.error(e); });
-page.on('console', m => { if (m.type() === 'error') { errors.push(m.text()); console.error(m.text().slice(0,300)); } });
-const api = (method,...args) => page.evaluate(([m,a]) => window.__game.editorApi[m](...a), [method,args]);
-// Loading MAX/native shaders twice can be slow under software rendering.
-const ready = () => page.waitForFunction(
-  () => window.__game && !__game.gameFlow.blocksGameplay && __game.player.grounded,
-  null, {timeout:600000},
-);
-const panel = page.locator('#level-editor-inspector');
-const button = name => panel.getByRole('button',{name,exact:true});
-const frame = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+import { withPlatformCourse } from './editor-platform-browser.mjs';
+
 const fixture = {v:1, name:'Editor motion lab', spawn:[0,.1,6],killY:-30, components:[
   {t:'platform',p:[0,-.5,4],s:[14,1,14]}, {t:'gate',p:[0,0,-60]},
 ]};
-try {
-  const id = 'deck-lab';
-  await page.addInitScript(entry => {
-    if (localStorage.getItem('solProtoUserLevels') === null)
-      localStorage.setItem('solProtoUserLevels', JSON.stringify([entry]));
-  }, {id,name:fixture.name,data:fixture});
-  await page.goto(url + '?playtest&level=' + id + '&tool=editor&section=playtest', {waitUntil:'domcontentloaded'});
-  await ready();
+await withPlatformCourse(fixture, {visible:true}, async ({page,api,panel,button,frame,ready,id}) => {
   await panel.waitFor();
   assert.ok((await api('help')).placement.includes('slotstep'));
   await api('context');
@@ -266,11 +241,5 @@ try {
   assert.equal(game.active,false);
   assert.equal(game.lifts,1);
   assert.deepEqual(game.mechanisms,[7,3,1,1,1,1]);
-  assert.deepEqual(errors,[]);
-  console.log('PASS TEST kept all native mechanisms in normal gameplay with a clean console');
-} catch(error) {
-  console.error(error);
-  console.error(await panel.innerText({timeout:2000}).catch(()=>null));
-  if (process.env.EDITOR_SCREENSHOT) await page.screenshot({path:process.env.EDITOR_SCREENSHOT});
-  throw error;
-} finally { await browser.close(); }
+  console.log('PASS TEST kept all native mechanisms in normal gameplay');
+});

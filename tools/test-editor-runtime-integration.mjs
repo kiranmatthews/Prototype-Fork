@@ -54,6 +54,7 @@ try {
       worldMapController: { deactivate: mark("map.deactivate") }, worldMapUI: { hide: mark("map.hide") },
       player: { pos: new THREE.Vector3(), hubMode: false, competitionMode: isCompetitionLevel(from),
         fruitCollectionRevision: 0, enterLevel: mark("player.enter"),
+        rebindPlaytestDecks: mark("player.rebind"),
         respawn(candidate) { this.pos.copy(candidate.spawnPos); mark("player.respawn")(this.competitionMode); } },
       input: { inventoryHeld: false },
       ui: { setLevel: mark("ui.level"), setHUD: mark("ui.hud"), restoreMessage: mark("message.restore"),
@@ -128,6 +129,11 @@ try {
   live.playPointers.set(activeLevel, { x: 50, y: 80 });
   live.rebuildLevel();
   assert.notEqual(live.level, activeLevel);
+  const rebinds = live.events.filter(([event]) => event === "player.rebind");
+  assert.equal(rebinds.length, 1);
+  assert.equal(rebinds[0][1], activeLevel);
+  assert.equal(rebinds[0][2], live.level);
+  assert.ok(rebinds[0][3] instanceof Map);
   assert.deepEqual(live.playPointers.get(live.level), { x: 50, y: 80 });
   assert.deepEqual(live.player.pos.toArray(), [1, 3, -11]);
   assert.equal(live.events.some(event => event[0] === "player.respawn" || event[0] === "record.start"), false);

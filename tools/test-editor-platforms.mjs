@@ -93,7 +93,7 @@ await withSkateRuntime(async ({ server, THREE, Level, player, level, CONST }) =>
       try {
         const decks = shifted.inheritPlaytestProgress(l);
         player.rebindPlaytestDecks(l, shifted, decks);
-        const now = decks.get(mesh);
+        const now = decks.get(mesh) ?? shifted.groundMeshes.find(m => m.userData.editorIdx === ids[key]+1);
         assert.equal(now?.userData.editorIdx,ids[key]+1,'owner index after insertion');
         assert.equal(player.state,state);
         if (state === 'hang') assert.equal(player.ledgeMoverId,now.userData.moverId);
@@ -104,6 +104,7 @@ await withSkateRuntime(async ({ server, THREE, Level, player, level, CONST }) =>
           player.rebindPlaytestDecks(shifted,removed,removed.inheritPlaytestProgress(shifted));
           if (state === 'hang' || state === 'grind') assert.equal(player.state,'air','deleted '+state+' support');
           else {
+            assert.equal(player.playtestSupport(removed),undefined,'deleted surface must release immediately');
             player.step(CONST.fixedStep,makeInput(),removed);
             assert.equal(player.grounded,false,'deleted floor');
           }
@@ -263,7 +264,7 @@ await withSkateRuntime(async ({ server, THREE, Level, player, level, CONST }) =>
           else {
             assert.ok(player.grounded, key + ' missed the top');
             close(player.pos.y,box.max.y,key + ' landing');
-            if (key === 'mover') reindex(key,mesh,player.state);
+            if (['platform','wall','path','mover'].includes(key)) reindex(key,mesh,player.state);
             if (key === 'phasepad') {
               const start = player.pos.clone();
               component(key).p[0] += 3;
