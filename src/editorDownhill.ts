@@ -1,4 +1,4 @@
-import { validDownhill, type DownhillData, type DownhillRoad } from "./downhill/road";
+import { validDownhill, type DownhillRoad } from "./downhill/road";
 import { ROAD_TRAFFIC, type RoadMeeting } from "./downhill/traffic";
 import type { CustomComponent, CustomLevelData } from "./level";
 import type { ProjectRows } from "./editorMinefields";
