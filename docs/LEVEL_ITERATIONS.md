@@ -25660,3 +25660,52 @@ extends 45 cm farther into the tank.
   in Chromium (1600 × 900), the run earned 32/32 and the gem in 5,928
   steps with no deaths or console errors.
   The linked ride banked 32 for 146/146, the crystal and the gem.
+
+## 2027-01-01 — Tribal Run (Grey Box) Bonus · Jump over green
+
+The first 52-crate clear took about **three minutes from the prompt**.
+The raised balcony was playable at **five minutes**.
+
+Holding right and tapping Spin used to clear the opening five crates,
+all six on the gallery and the green switch. In [The Resonance Vault](../src/levels/tribal-run-greybox-bonus.json)
+the red stripes mark both takeoffs. Bounce on the first wooden arrow
+for the overhead pair, then break the arrow. A backward jump from the
+drum used to recover the pair. After I raised the balcony and moved it
+back, all 21 return attempts fell short.
+
+After the bell and five blasts, follow the fruit over green onto the
+wooden arrow. Hold Jump on contact, double jump near the top and spin
+through the three crates. Turn back to hit green. The blast breaks the
+Nitro and the wooden spacer, dropping the arrow onto the gallery.
+
+| Move | Crates at the exit |
+| --- | ---: |
+| Break the first arrow early | 50/52 |
+| Hit green before using the gallery arrow | 49/52 |
+| Make both mistakes | 47/52 |
+| Use both arrows before breaking them | 52/52 |
+
+I held right and tried 18 jump and spin patterns at each spring. None
+reached the overhead crates. With the stack intact, 24 of 25 deliberate
+timings cleared the high trio. The earliest double jump missed, leaving
+the spring in place for another attempt.
+
+The BONUS lettering covered the top of the high trio during the jump.
+I raised the striped takeoff by 0.46 m and lowered the trio by 0.28 m.
+The best of 126 boosted double jumps from the fallen arrow reached
+21.80 m. The crates start at 22.44 m.
+
+The level and crate checks passed. All 28 outlines had switches. The
+collision pass found support at 53,934 points and passed 430 movement
+checks, 600 moving side contacts and 108 landings on switches and arrows.
+The face scan found no visible coplanar overlaps. Falling after 47 banked
+nothing. The retry banked 52 at Rainwash and kept them through respawn.
+
+On six approaches the player's feet briefly entered the takeoff step.
+Extending the side collision to the lip kept all 13 approaches clear.
+Eleven landed directly or caught the edge. Two late jumps dropped to
+the lower route.
+
+Both keyboard and analog runs earned all 52 crates. In Chromium at MAX
+(1600 × 900), the final run earned the gem in 36.88 seconds with no
+deaths, bails, failed loads or console errors.
