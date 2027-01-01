@@ -1326,10 +1326,9 @@ function assertCoastalStreet(data, level) {
   );
 }
 
-// The frozen pack keeps the legacy Test Course roster, sentries included. The
-// source-owned course is what the game ships: its Uga Ambush crate-bible
-// refresh (e1049dd8) cut 28 actors of eight kinds to twenty crabs and spikers,
-// retiring the sentry at -252 and the spinner at -556 with the rest.
+// The frozen pack keeps the legacy Test Course roster, sentries included.
+// The campaign reuses the ID for Uga Ambush. Compare its actors to the
+// current source, since their reset homes change with the layout.
 const LEGACY_TEST_ROSTER = {
   corrected: [
     [0, -8.69, -252],
@@ -1339,20 +1338,10 @@ const LEGACY_TEST_ROSTER = {
   ],
   sentryFixture: true,
 };
-const REFRESHED_TEST_ROSTER = {
-  corrected: [
-    [109, -16, -1720],
-    [152, -26, -2270],
-  ],
-  actors: 20,
-  kinds: ["grunt", "spiker"],
-  sentryFixture: false,
-};
+const testEnemies = data => data.components.filter(c => c.t === "enemy");
 
 function assertTestEnemyReset(data, level, roster) {
-  const enemyComponents = data.components.filter(
-    (component) => component.t === "enemy",
-  );
+  const enemyComponents = testEnemies(data);
   for (const stale of [
     [0, -252, 4],
     [0, -556, 5],
@@ -1366,7 +1355,7 @@ function assertTestEnemyReset(data, level, roster) {
       false,
       `legacy malformed enemy survived migration: ${stale.join(",")}`,
     );
-  for (const expected of roster.corrected)
+  for (const expected of roster.corrected ?? [])
     assert.equal(
       enemyComponents.some((component) =>
         component.p.every((value, index) => value === expected[index]),
@@ -1374,13 +1363,9 @@ function assertTestEnemyReset(data, level, roster) {
       true,
       `corrected Test Course enemy is missing: ${expected.join(",")}`,
     );
-  if (roster.actors !== undefined) {
-    assert.equal(enemyComponents.length, roster.actors, "refreshed Test Course roster drifted");
-    assert.deepEqual(
-      [...new Set(enemyComponents.map((component) => component.foe ?? "grunt"))].sort(),
-      roster.kinds,
-      "refreshed Test Course fields only crabs and spikers",
-    );
+  if (roster.source) {
+    assert.deepStrictEqual(enemyComponents, roster.source, "editor changed the campaign patrols");
+    if (level) assert.equal(level.enemies.length, roster.source.length, "play dropped a campaign patrol");
   }
   if (!level) return;
 
@@ -1430,10 +1415,7 @@ function assertTestEnemyReset(data, level, roster) {
   }
 
   const sentry = level.enemies.find((enemy) => enemy.kind === "sentry");
-  if (!roster.sentryFixture) {
-    assert.equal(sentry, undefined, "refreshed Test Course regained a sentry");
-    return;
-  }
+  if (!roster.sentryFixture) return;
   assert.ok(sentry, "Test Course sentry fixture is missing");
   const muzzle = sentry.group.position.clone().add(new THREE.Vector3(0, 0.72, 0));
   level.spawnProjectile(
@@ -1685,7 +1667,8 @@ try {
     (entry) => entry.id === "test" && entry.source === "source-owned built-in",
   );
   assert.ok(sourceTest, "source-owned Test Course is missing");
-  sourceTest.verify = (data, level) => assertTestEnemyReset(data, level, REFRESHED_TEST_ROSTER);
+  const sourcePatrols = clone(testEnemies(sourceTest.data));
+  sourceTest.verify = (data, level) => assertTestEnemyReset(data, level, { source: sourcePatrols });
 
   // Existing browsers can retain the pre-fix synced Test Course indefinitely.
   // Migration must heal those exact stale signatures without a cloud restore.

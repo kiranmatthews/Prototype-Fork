@@ -97,6 +97,14 @@ that a save survives reload and that a rejected change leaves the previous
 level usable. Use the smallest matching test, for example
 `node tools/test-editor-transactions.mjs` for an edit or undo change.
 
+`npm run check:editor-traversal` compares live placement with the native
+component list and tests the resulting geometry with the player. Scenery
+has its own library. The campaign owns the map table. The old `pipe`,
+`outline` and faceted `rock` records stay readable for existing levels.
+`npm run check:editor-traversal-browser -- <url>` exercises the two
+placement menus and Skydive together, then exports the course, imports
+the file and reopens the edited copy.
+
 For a browser check, pass the running game URL to
 `node tools/test-editor-compatibility-browser.mjs <url> --level=flats`.
 Repeat `--level=<id>` to inspect more built-ins. The default is Flats & Pipes.
@@ -107,7 +115,10 @@ The broader suites are available for changes that span several systems.
 `npm run check:editor-roundtrip` exercises gameplay, storage, migration,
 capture, transforms and materials across source and starter fixtures in both
 render modes. Its frozen pack is a compatibility fixture. Current layouts
-come from `src/levels/`.
+come from `src/levels/`. For the shared `test` ID, the audit compares
+Uga Ambush patrols with the current course and checks their homes through
+repeated resets. The old Test Course in the frozen pack retains the checks
+for misplaced enemies and sentry projectiles.
 
 **The Last Straw** uses a 34 km kite tow. Its two-point Hank encounter
 can import and export a straight run up to 40 km when it has no scripted
