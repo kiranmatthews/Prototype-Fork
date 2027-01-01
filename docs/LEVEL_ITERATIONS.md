@@ -23948,6 +23948,21 @@ the cable early banked nothing at Mill Pool. The retry banked all 28.
 The level validator, editor reload, 765 deck probes and 26 drop tests
 passed. A scan of 17,053 triangles found no competing faces.
 
+**Spine transfer to the rope grid.** About three minutes from the
+follow-up to a playable 28/28 run. The cable now leads into two timber
+halfpipes. The two crates from the landing stack sit one in each bowl.
+Hold Right and tap Jump in the air over the shared spine. Tap again
+over the far lip to catch the rope grid, then climb up and right along
+the fruit. The board comes back underfoot on a walk 7.9 m above the
+cable landing. The last two ollies and the return pad stay up there.
+
+Chromium at MAX from MENU earned the gem with one grind, one spine
+transfer, one airborne grid catch and no bails, deaths or console
+errors. Missing either launch and taking another swing still gave
+28/28. All 918 deck probes, 720 pipe probes and 32 drops passed.
+Lowered the trim below the bowl floors and checked 22,028 triangles
+including the generated pipe surfaces. No competing faces remained.
+
 ## 2027-01-01 — Cinder Sanctum (Grey Box) Bonus · Cinder Vault
 
 About **14 minutes from the prompt to the first playable 27-box clear**.
