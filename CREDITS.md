@@ -9,13 +9,13 @@ or replacement before production release.
 The user-supplied controller/keyboard pack provides the selected Dark,
 Stylized and Default PNG variants. Original files and variant provenance are
 retained in `public/input-prompts`; see [the asset notice](public/input-prompts/NOTICE.md).
-These third-party images are not relicensed under Apache. Small missing Menu
+These third-party images are not project-owned and remain subject to their original rights. Small missing Menu
 and Steam Deck shoulder/trigger glyphs are project-owned SVG supplements.
 
 ## Staging-only secondary UI font
 
 CCGeekSpeakTweak Bold is a user-supplied, non-commercial placeholder for the
-current low-traffic staging site, not an Apache-licensed project asset.
+current low-traffic staging site, not a project-owned asset.
 See [the font notice](public/fonts/SECONDARY-FONT-NOTICE.md). Replace it or obtain
 appropriate rights before commercial or production distribution.
 

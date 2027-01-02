@@ -23,5 +23,5 @@ bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=str(WORK/'stucco-body-lods.glb'),export_format='GLB',use_selection=True,export_yup=True,export_animations=False)
 (ROOT/'public/coastal-town/stucco-body.json').write_text(json.dumps({'name':'stucco-body',
  'source':'tools/coastal-town-assets/make-body.py','sourceSize':[1,1,1],'sizeAtDefaultWidth':[8,8,8],
- 'nearTriangles':near,'farTriangles':12,'materials':1,'geometryLicense':'Apache-2.0',
+ 'nearTriangles':near,'farTriangles':12,'materials':1,'geometryLicense':'All Rights Reserved',
  'provider':'Code-authored geometry with built-in Imagegen stucco','consumedCredits':0},indent=2)+'\n')

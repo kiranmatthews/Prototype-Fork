@@ -1,8 +1,9 @@
 Carlisle Coast higher-fidelity original generated sculpture kit
 
 This Meshy attribution notice applies to ledge-root.glb and canyon-buttress.glb.
-The separately code-authored grass-tuft-a.glb and grass-tuft-b.glb are Apache-2.0;
-their authoring source and individual manifests record their separate license.
+The separately code-authored grass-tuft-a.glb and grass-tuft-b.glb are original
+project assets (All Rights Reserved); their authoring source and individual
+manifests record their provenance.
 
 The project owner commissioned these original concept references through OpenAI
 image generation and the 3D scenery models through their existing Meshy credits.

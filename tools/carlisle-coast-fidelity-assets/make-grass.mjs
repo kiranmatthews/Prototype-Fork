@@ -130,7 +130,7 @@ function packGlb(name, lods) {
   const bin = Buffer.concat(binary);
   const document = {
     asset: { version: '2.0', generator: 'Carlisle Coast code-authored opaque curved grass',
-      copyright: 'Apache-2.0; authored for Prototype Fork.',
+      copyright: 'Copyright (c) Kiran Matthews. All Rights Reserved. Authored for Prototype Fork.',
       extras: { textureBytes: 0, codeAuthored: true, atlasRequired: false } },
     scene: 0, scenes: [{ nodes: [0, 1] }],
     nodes: meshes.map((mesh, index) => ({ name: mesh.name, mesh: index })), meshes,
@@ -165,7 +165,7 @@ for (const [name, seed, straw] of [['grass-tuft-a', 811, .085], ['grass-tuft-b',
   const glb = packGlb(name, lods), sha256 = crypto.createHash('sha256').update(glb).digest('hex');
   await fs.writeFile(path.join(destination, `${name}.glb`), glb);
   const manifest = {
-    name, codeAuthored: true, license: 'Apache-2.0', authoringSource: 'tools/carlisle-coast-fidelity-assets/make-grass.mjs',
+    name, codeAuthored: true, license: 'All Rights Reserved', authoringSource: 'tools/carlisle-coast-fidelity-assets/make-grass.mjs',
     triangles: lods[0].indices.length / 3, lodTriangles: lods[1].indices.length / 3,
     blades: lods[0].blades, lodBlades: lods[1].blades,
     bendSegments: 4, lodBendSegments: 3, foldedNearBlades: 24,

@@ -25,4 +25,4 @@ bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=str(WORK/'stucco-trim-lods.glb'),export_format='GLB',use_selection=True,export_yup=True,export_animations=False)
 (ROOT/'public/coastal-town/stucco-trim.json').write_text(json.dumps({'name':'stucco-trim','source':'tools/coastal-town-assets/make-trim.py',
  'sourceSize':[8.35,8.15,8.35],'sizeAtDefaultWidth':[8.35,8.15,8.35],'nearTriangles':counts[0],'farTriangles':counts[1],
- 'materials':1,'geometryLicense':'Apache-2.0','provider':'Code-authored geometry with built-in Imagegen plaster','consumedCredits':0},indent=2)+'\n')
+ 'materials':1,'geometryLicense':'All Rights Reserved','provider':'Code-authored geometry with built-in Imagegen plaster','consumedCredits':0},indent=2)+'\n')

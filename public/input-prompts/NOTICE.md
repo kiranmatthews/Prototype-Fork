@@ -10,7 +10,7 @@ owner in `Downloads/Source`. Selected variants:
 - Nintendo Switch: Default
 
 No license or attribution text was included in the supplied Source directory.
-These third-party PNGs are not covered by the repository's Apache license;
+These third-party PNGs are not project-owned assets;
 retain the pack's original rights and confirm its distribution terms before
 production release. This notice does not grant additional rights.
 

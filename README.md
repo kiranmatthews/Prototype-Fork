@@ -339,3 +339,8 @@ the project reads were moved out of the working tree on 17 November 2026
 `git show --name-only --diff-filter=D bc41b016` and restore a folder with
 `git checkout bc41b016^ -- docs/<folder>`. Keep new review captures outside the
 repository unless a page or tool needs them.
+
+## Copyright & License
+
+Copyright (c) 2026-2027 Kiran Matthews. **All Rights Reserved.**
+See [LICENSE](LICENSE) for terms and [CREDITS.md](CREDITS.md) for third-party asset attributions.

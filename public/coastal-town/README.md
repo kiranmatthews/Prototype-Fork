@@ -35,6 +35,6 @@ Model created with [Meshy](https://www.meshy.ai/) —
 This follows the repository's conservative asset publication convention;
 the task ledger does not record the account tier. See the
 [Meshy ownership terms](https://help.meshy.ai/en/articles/10137554-what-is-the-ownership-of-the-generated-models).
-The two structural primitive meshes and their source code use the
-repository's Apache-2.0 licence. Raster art was produced with built-in
+The two structural primitive meshes and their source code are original
+project assets (All Rights Reserved). Raster art was produced with built-in
 Imagegen from the project's own views and the recorded style briefs.
